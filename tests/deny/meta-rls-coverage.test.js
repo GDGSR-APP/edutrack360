@@ -6,6 +6,11 @@
  * tard sans qu'on y pense.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+// A1 restreint "pg" a src/data-access pour le code APPLICATIF - ce test
+// doit se connecter directement comme plusieurs roles Postgres distincts
+// pour prouver des perimetres RLS/GRANT, ce qu'aucune couche d'acces ne
+// permettrait.
+// eslint-disable-next-line no-restricted-imports
 import { Client } from "pg";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.test" });
@@ -33,7 +38,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
     expect(rows).toEqual([]);
   });
 
-  it("confirme les tables attendues avec unit_id + RLS forcee (4 unit-scopees + user_unit_grants + grant_audit_log, Phase 4)", async () => {
+  it("confirme les tables attendues avec unit_id + RLS forcee (4 unit-scopees + user_unit_grants + grant_audit_log + source_unit_mappings, Phase 4/7)", async () => {
     const { rows } = await superuser.query(`
       SELECT c.relname
       FROM pg_class c
@@ -47,6 +52,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
       "grades",
       "grant_audit_log",
       "periods",
+      "source_unit_mappings",
       "student_averages",
       "user_unit_grants",
     ]);

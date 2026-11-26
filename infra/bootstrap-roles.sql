@@ -100,3 +100,22 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grants_admin_owner') AS e
 \endif
 
 GRANT CREATE ON SCHEMA public TO grants_admin_owner;
+
+-- Ajoute en Phase 7, meme cause mecanique que auth_bootstrap_owner/
+-- grants_admin_owner : edutrack_schema_owner n'a pas BYPASSRLS, et
+-- FORCE ROW LEVEL SECURITY sur classes/periods/grades/student_averages
+-- (unit_isolation_select) bloquerait un rechargement complet multi-unites
+-- en un seul run sans poser le contexte unite par unite. etl_loader_role
+-- lui-meme n'a et n'aura jamais de GRANT table direct (meme principe que
+-- A1 pour app_role) - il appelle uniquement les fonctions de chargement
+-- dediees (migration 20261126000015), possedees par ce role BYPASSRLS.
+-- Voir docs/architecture/adr-0003-structure-de-chargement-etl.md.
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'etl_loader_owner') AS exists \gset
+\if :exists
+  \echo 'etl_loader_owner existe deja, ignore.'
+\else
+  CREATE ROLE etl_loader_owner NOLOGIN BYPASSRLS;
+  GRANT etl_loader_owner TO edutrack_schema_owner;
+\endif
+
+GRANT CREATE ON SCHEMA public TO etl_loader_owner;

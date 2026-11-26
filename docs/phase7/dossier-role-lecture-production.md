@@ -1,11 +1,17 @@
 # Dossier - creation du role de lecture dedie sur la base source (production)
 
-**Statut : scripts prepares et verifies par execution reelle sur un
-gabarit de source local (conteneur PostgreSQL 15 jetable, detruit apres
-chaque execution, topologie de roles reproduite d'apres la mesure reelle
-du directeur de projet). Cette session n'a JAMAIS eu de connexion a la
-base source de production et n'en aura jamais** (rappel explicite du
-directeur de projet).
+**Statut : JOUR 1 EXECUTE EN PRODUCTION LE 26/11/2026, CONFORME**
+(`etl_source_reader_role` cree, zero droit, voir "Calendrier d'execution"
+plus bas pour les sorties observees). **Jour 2 prevu le 27/11/2026** (une
+modification de production par jour, regle du directeur de projet).
+Scripts prepares et verifies par execution reelle sur un gabarit de
+source local (conteneur PostgreSQL 15 jetable, detruit apres chaque
+execution, topologie de roles reproduite d'apres la mesure reelle du
+directeur de projet). Cette session n'a JAMAIS eu de connexion a la base
+source de production et n'en aura jamais (rappel explicite du directeur
+de projet) - le jour 1 a ete execute par le directeur de projet
+lui-meme, les sorties ci-dessous lui sont rapportees telles quelles, pas
+observees directement par cette session.
 
 **Mise a jour (2026-11-26) : le catalogue colonne par colonne reel des 14
 tables a ete obtenu** (`docs/phase7/catalogue-source.txt`) et tous les
@@ -43,7 +49,7 @@ source du perimetre de la base applicative.
 
 | Fichier | Role | Depend de la cartographie A5 (section 0) |
 |---|---|---|
-| `infra/prod-etl-reader/002-create-role.sql` | Jour 1 : cree le role, sans aucun droit | Non |
+| `infra/prod-etl-reader/002-create-role.sql` | Jour 1 : cree le role, sans aucun droit - **EXECUTE EN PRODUCTION, 26/11/2026, CONFORME** | Non |
 | `infra/prod-etl-reader/003-grants.sql` | Jour 2 (partie 1) : octroie les droits colonne par colonne | **Oui** |
 | `infra/prod-etl-reader/004-post-check.sql` | Jour 2 (partie 2) : controle d'apres-grant, connecte comme le role | **Oui** (meme cartographie que 003) |
 | `infra/prod-etl-reader/001a-rollback-grants-only.sql` | Retire tous les droits, conserve le role | Non |
@@ -87,6 +93,22 @@ dans qui les execute et comment :**
   inattendue ; Supabase en installe pour certains usages internes, pas
   verifie comme absent ici.
 
+**Resultat reel des pre-controles du jour 1 (directeur de projet,
+26/11/2026), sur la vraie source, lecture seule :**
+
+- `supabase_admin` : `rolsuper = t`, `rolcreaterole = t`. Confirme
+  superutilisateur, comme mesure le 05/11/2026.
+- PostgreSQL **15.8**.
+- **Neuf event triggers DDL, tous actifs, tous d'origine Supabase**
+  (`pgrst_ddl_watch`, `pgrst_drop_watch`, `graphql_watch_ddl`,
+  `graphql_watch_drop`, `issue_pg_net_access`, `issue_pg_graphql_access`,
+  `issue_graphql_placeholder`, `issue_pg_cron_access`,
+  `pgsodium_trg_mask_update`) - **aucun etranger a la pile**. Le risque
+  signale plus haut (event trigger interceptant `GRANT`/`REVOKE` de
+  maniere inattendue) est donc ecarte pour ce qui est connu de la source
+  a ce jour : les neuf sont des mecanismes internes Supabase documentes,
+  pas un controle ajoute par un tiers.
+
 ## 0. Points a lever AVANT le jour 2 (pas avant le jour 1)
 
 ### Point 1 - `code_massar` et le texte de l'autorisation (RESOLU, 2026-11-25)
@@ -118,12 +140,16 @@ accorde - ce point n'est plus bloquant.**
 - **L'invariant reel, que NI `003-grants.sql` NI `004-post-check.sql` ne
   peuvent garantir a eux seuls** : `code_massar` ne doit JAMAIS atteindre
   la base applicative, sous aucune forme - seul le code eleve OPAQUE,
-  aleatoire, non calculable (`student_code`, A5) y entre. Cet invariant
-  se construit et se teste en Phase 7 (fonction de chargement qui ne
-  recoit que le code opaque ; test qui balaie la base applicative a la
-  recherche de toute valeur de `code_massar`) - PAS par ce dossier, qui
-  ne couvre que la lecture depuis la source. Inscrit dans
-  `docs/phase0/controles-en-attente.md` tant que ce test n'existe pas.
+  aleatoire, non calculable (`student_code`, A5) y entre. **Construit et
+  teste (Phase 7, depot EduTrack360, 2026-11-26)**, PAS par ce dossier
+  qui ne couvre que la lecture depuis la source : store de
+  pseudonymisation separe (`get_or_create_student_code`, conteneur
+  distinct, `app_role` n'y a aucune route) ; fonctions de chargement
+  (`load_grade`/`load_student_average`) qui ne recoivent jamais
+  `code_massar` en parametre ; `tests/deny/sentinel-code-massar-sweep.test.js`,
+  qui fait transiter une sentinelle par ce chemin puis balaie toutes les
+  colonnes texte de la base applicative, decouvertes depuis le catalogue -
+  zero occurrence, verifie par execution.
 - **Ce que ce dossier a corrige en consequence** : le placeholder
   s'appelle desormais `<COLONNE_CODE_MASSAR>`, jamais `<COLONNE_STUDENT_CODE>`
   - dans ce projet, `student_code` designe EXCLUSIVEMENT le code opaque
@@ -232,6 +258,47 @@ execution reelle :
   colonnes pour que le controle 1ter soit exerce par execution reelle
   (Mutation 7 du protocole de verification, pas seulement suppose
   fonctionner par construction).
+
+### Point 8 - `moyennes_semestrielles_officielles` appartient a `postgres`, pas a `supabase_admin` comme les 13 autres (RESOLU, 2026-11-26 - aucune etape distincte requise)
+
+Releve par le directeur de projet lors des pre-controles du jour 1
+(26/11/2026) : sur les 14 tables du perimetre confirme, 13 appartiennent
+a `supabase_admin` et **une seule**, `moyennes_semestrielles_officielles`,
+appartient a `postgres`.
+
+**Question posee : seul le proprietaire peut accorder des droits sur une
+table - cela impose-t-il une etape distincte dans `003-grants.sql` pour
+cette table ?**
+
+**Reponse, verifiee par execution isolee, pas supposee a partir de la
+documentation seule** : non. La regle "seul le proprietaire accorde" a une
+exception documentee en PostgreSQL - **un superutilisateur peut `GRANT`
+sur un objet qu'il ne possede pas**, le controle d'ACL est entierement
+contourne pour lui, au niveau table comme au niveau colonne. `supabase_admin`
+EST superutilisateur (`rolsuper = t`, confirme par les deux mesures du
+05/11/2026 et du 26/11/2026) - `003-grants.sql`, execute entierement sous
+`supabase_admin`, peut donc accorder `SELECT` colonne par colonne sur
+`moyennes_semestrielles_officielles` exactement comme sur les 13 autres
+tables, sans etape distincte.
+
+Verifie deux fois :
+
+1. **Isolement, execution dediee a cette question precise** : un role
+   superutilisateur accorde `GRANT SELECT (colonne)` sur une table
+   appartenant a un AUTRE role (`ALTER TABLE ... OWNER TO` prealable) -
+   succeeds reellement, confirme par relecture de
+   `information_schema.column_privileges` apres coup.
+2. **Generalisation deja couverte, sans le savoir, par le protocole de
+   verification locale au complet** : dans le gabarit local, les 14
+   tables sont TOUTES possedees par `postgres` (non-superutilisateur), et
+   `supabase_admin` (superutilisateur) les accorde TOUTES depuis le
+   debut de cette session - un cas plus general que celui de
+   `moyennes_semestrielles_officielles` seule (desaccord de propriete sur
+   une table contre quatorze), qui le couvre donc comme sous-cas. Chaque
+   execution reussie de `003-grants-commit.sql` dans le protocole local
+   est, retrospectivement, une demonstration repetee de ce point.
+
+Aucune modification de `003-grants.sql` n'est necessaire pour ce point.
 
 ## 1. Script de creation du role - `002-create-role.sql` (jour 1)
 
@@ -507,9 +574,65 @@ topologie `supabase_admin`/`postgres` incluse.**
 
 - **Avant le jour 1** : executer les pre-controles en lecture seule de
   `000-snapshot-catalogue.sql` (identite/`rolsuper` du compte reel,
-  version, event triggers), et consigner le resultat.
+  version, event triggers), et consigner le resultat - **FAIT**, voir
+  "Resultat reel des pre-controles du jour 1" plus haut.
 - **Jour 1** : `002-create-role.sql`, sous `supabase_admin`, sur la base
-  source, connexion SQL directe dans le conteneur.
+  source, connexion SQL directe dans le conteneur. Commande exacte
+  (remplacer `<NOM_CONTENEUR_POSTGRES>` par le nom reel du conteneur sur
+  le VPS - cette session ne le connait pas et ne peut pas le deviner) :
+
+  ```sh
+  docker cp infra/prod-etl-reader/002-create-role.sql <NOM_CONTENEUR_POSTGRES>:/tmp/002-create-role.sql
+  docker exec -it <NOM_CONTENEUR_POSTGRES> psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -f /tmp/002-create-role.sql
+  ```
+
+  **A verifier juste apres**, dans le meme `psql` (toujours connecte comme
+  `supabase_admin`) :
+
+  ```sql
+  -- 1. Le role existe, sans AUCUN droit elargi, pas encore LOGIN.
+  SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin,
+         rolreplication, rolbypassrls, rolconnlimit
+  FROM pg_roles WHERE rolname = 'etl_source_reader_role';
+  -- Attendu : une ligne, tous les booleens a false sauf... aucun a true,
+  -- rolconnlimit = 5, rolcanlogin = false (LOGIN pose plus tard, jour 2).
+
+  -- 2. Zero droit de table ou de colonne a ce stade.
+  SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'etl_source_reader_role';
+  SELECT count(*) FROM information_schema.column_privileges WHERE grantee = 'etl_source_reader_role';
+  -- Attendu : 0 et 0 dans les deux cas.
+
+  -- 3. N'appartient a aucun groupe, aucun groupe ne lui appartient.
+  SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+    JOIN pg_roles me ON me.oid = m.member WHERE me.rolname = 'etl_source_reader_role';
+  SELECT me.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+    JOIN pg_roles me ON me.oid = m.member WHERE r.rolname = 'etl_source_reader_role';
+  -- Attendu : aucune ligne dans les deux cas.
+  ```
+
+  Rejouer `002-create-role.sql` une seconde fois doit afficher "existe
+  deja" (idempotence) sans modifier aucun des trois resultats ci-dessus.
+
+  **EXECUTE EN PRODUCTION LE 26/11/2026, CONFORME - sorties observees par
+  le directeur de projet, rapportees telles quelles :**
+
+  - `etl_source_reader_role` cree. Tous les attributs de role a `f`
+    (`rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolcanlogin`,
+    `rolreplication`, `rolbypassrls`) - en particulier `rolcanlogin = f`,
+    conforme a `NOLOGIN` pose par le script, LOGIN volontairement pas
+    encore active.
+  - `rolconnlimit = 5`, conforme a `CONNECTION LIMIT 5`.
+  - Zero droit de table et zero droit de colonne
+    (`information_schema.table_privileges`/`column_privileges` : 0
+    ligne chacune).
+  - Aucune appartenance de groupe dans les deux sens (ni membre d'un
+    autre role, ni aucun autre role membre de lui).
+  - Rejeu idempotent confirme : seconde execution -> "existe deja",
+    aucun des resultats ci-dessus modifie.
+
+  **Jour 1 clos. Prochaine operation de production : jour 2, le
+  27/11/2026** (regle du directeur de projet : une modification de
+  production par jour).
 - **Jour 2** : completer `<SCHEMA_PLACEHOLDER>` (seul placeholder
   restant) dans `003-grants.sql` ET `004-post-check.sql` ; executer
   `003-grants.sql` en dry-run (`ROLLBACK`), puis en reel (`COMMIT`) ;
@@ -543,3 +666,10 @@ topologie `supabase_admin`/`postgres` incluse.**
 - N'a pas modifie `docs/phase0/autorisation-etl-source-lecture.md` -
   l'amendement du texte (section 0, point 1) a ete fait par le directeur
   de projet lui-meme.
+- Ne touche pas, ne corrige pas, les deux acces de lecture etendue
+  preexistants trouves par le directeur de projet le 26/11/2026
+  (`powerbi_readonly`, `supabase_read_only_user` - voir
+  `docs/phase0/signalement-etat-source.md` et
+  `docs/phase0/controles-en-attente.md`) - leur assainissement est hors
+  perimetre de ce dossier, mais devient une condition avant toute donnee
+  reelle a un utilisateur, pas seulement un constat de securite generale.

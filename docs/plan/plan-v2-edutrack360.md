@@ -27,6 +27,8 @@ de conversation de planification et repris ici dans ses points structurants.
   calculable** depuis l'identifiant national (pas de hash). Table de
   correspondance hors base applicative, jamais accessible a `app_role`,
   stockee sur le reseau ETL uniquement (voir `docs/architecture/topologie-reseau.md`).
+  **Construit et verifie localement en Phase 7** (conteneur Postgres
+  separe, `infra/pseudonym-store/`, `docs/phase7/notes-phase7.md`).
   Colonnes calculees (`rank`, `cohort_size`, `support_capacity_signal`)
   **jamais repliquees** depuis la source - calculees en base applicative.
 - **A6** - Mention obligatoire sur tout classement : "capacite
@@ -59,7 +61,7 @@ de conversation de planification et repris ici dans ses points structurants.
     documente. Un recalcul a partir des elements cites aboutit au meme
     signalement.
 
-## Roles Postgres (4 actes + 2 ajoutes en Phase 3/4, par necessite mecanique)
+## Roles Postgres (4 actes + 3 ajoutes en Phase 3/4/7, par necessite mecanique)
 
 `edutrack_schema_owner` (possede tout, migrations DDL, jamais utilise par
 l'app en execution) / `app_role` (EXECUTE seul, aucun GRANT table, RLS
@@ -95,6 +97,21 @@ confirme sur le fond par le directeur de projet, l'attribution initiale
 non verifiee restant consignee separement pour la relecture de Phase 6
 (section "Confirmation explicite" du document). Perimetre garanti par
 `tests/deny/meta-grants-admin-owner-perimeter.test.js`.
+
+**7e role, `etl_loader_owner`** (`NOLOGIN`, `BYPASSRLS`) : ajoute en
+Phase 7, meme cause mecanique que les 5e/6e - `edutrack_schema_owner` ne
+peut pas ecrire a travers plusieurs unites en un seul run sans
+`BYPASSRLS` (recharge complete, decision du directeur de projet,
+2026-11-26). Possede exactement `source_unit_mappings`/`load_quarantine`
+et 5 fonctions (`start_school_year_reload`, `load_grade`,
+`load_student_average`, `finish_school_year_reload`, `list_quarantine`),
+`EXECUTE` accorde uniquement a `etl_loader_role` - qui n'a et n'aura
+jamais de GRANT table direct, meme principe que A1 pour `app_role`.
+Detail empirique et regression trouvee en le construisant (policy RLS
+`FOR ALL` reintroduisant la fuite deja corrigee en Phase 2) :
+`docs/architecture/adr-0003-structure-de-chargement-etl.md`,
+`docs/phase7/notes-phase7.md`. Perimetre garanti par
+`tests/deny/meta-etl-loader-owner-perimeter.test.js`.
 
 ## Hebergement
 

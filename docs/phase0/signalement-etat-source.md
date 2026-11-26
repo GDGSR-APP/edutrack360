@@ -22,6 +22,30 @@ accede ou non.
 - Une **route d'administration de la passerelle** avait ete exposee sans
   protection ; elle est **desormais fermee**.
 
+## Constats mesures le 26/11/2026 (pre-controles du jour 1, lecture seule) - acces de lecture etendue preexistants, a assainir
+
+- **`powerbi_readonly`** : droit de lecture sur **pratiquement toutes les
+  tables et vues du schema `public`**, y compris celles portant des
+  donnees d'eleves - alors que **le projet Power BI est arrete depuis
+  octobre 2026**. Un acces large, cree pour un usage qui n'existe plus,
+  jamais retire.
+- **`supabase_read_only_user`** : membre du role `pg_read_all_data` -
+  **lecteur universel** sur toute la base, par heritage de ce role
+  predefini, pas par une liste de GRANT explicite a auditer table par
+  table.
+- **Ni l'un ni l'autre n'est touche par ce signalement ni par le dossier
+  `docs/phase7/dossier-role-lecture-production.md`** - leur assainissement
+  est hors du perimetre de la creation de `etl_source_reader_role`, qui
+  n'y change rien et ne depend pas d'eux.
+- **Consequence a noter, pas a corriger ici** : ces deux acces relativisent
+  la portee de l'effort de minimisation colonne par colonne mene pour
+  `etl_source_reader_role` - un nouveau role est decoupe tres finement
+  pendant que deux anciens lisent l'integralite de la base. Leur
+  assainissement devient une **condition a part entiere avant toute mise
+  a disposition de donnees reelles a un utilisateur** du module notes, pas
+  seulement une observation de securite generale (voir
+  `docs/phase0/controles-en-attente.md`).
+
 ## Pourquoi ce signalement
 
 Ces constats depassent le perimetre d'EduTrack360 (qui ne demande, via le

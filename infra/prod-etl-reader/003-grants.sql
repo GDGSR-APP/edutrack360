@@ -29,10 +29,17 @@
 -- L'INVARIANT REEL, QUE CE SCRIPT NE PEUT PAS A LUI SEUL GARANTIR :
 -- code_massar ne doit JAMAIS atteindre la base applicative. Seul le code
 -- eleve OPAQUE, aleatoire, non calculable (student_code, A5) y entre.
--- Cet invariant se construit et se teste en Phase 7 (fonction de
--- chargement qui ne recoit que le code opaque ; test qui balaie la base
--- applicative) - pas par ce script. Inscrit dans
--- docs/phase0/controles-en-attente.md tant que ce test n'existe pas.
+-- Cet invariant est desormais construit ET teste cote base applicative
+-- (Phase 7, depot EduTrack360) : get_or_create_student_code (store de
+-- pseudonymisation, hors de ce depot) ne renvoie que le code opaque ;
+-- load_grade/load_student_average ne recoivent jamais code_massar en
+-- parametre ; tests/deny/sentinel-code-massar-sweep.test.js fait
+-- transiter une sentinelle par ce chemin et balaie ensuite toutes les
+-- colonnes texte de la base applicative - zero occurrence. Plus un
+-- controle en attente - ce commentaire annoncait une inscription dans
+-- docs/phase0/controles-en-attente.md qui n'a en realite jamais ete
+-- faite (verifie par relecture directe du fichier, pas suppose) ; sans
+-- objet desormais, le test existe et passe.
 --
 -- PERIMETRE DES TABLES CONFIRME (directeur de projet, 2026-11-25), 14
 -- tables pour le module notes :

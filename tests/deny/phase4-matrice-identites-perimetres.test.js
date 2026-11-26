@@ -25,6 +25,11 @@
  * decision actee, Phase 3 section 9).
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+// A1 restreint "pg" a src/data-access pour le code APPLICATIF - ce test
+// doit se connecter directement comme plusieurs roles Postgres distincts
+// pour prouver des perimetres RLS/GRANT, ce qu'aucune couche d'acces ne
+// permettrait.
+// eslint-disable-next-line no-restricted-imports
 import { Client } from "pg";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.test" });
@@ -79,10 +84,10 @@ beforeAll(async () => {
   periodC = periods.rows.find((r) => r.unit_id === unitC).id;
 
   const grades = await superuser.query(
-    `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale)
-     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10, 20),
-            (gen_random_uuid(), $2, $5, $7, $9, 11, 20),
-            (gen_random_uuid(), $3, $6, $7, $10, 12, 20)
+    `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale, school_year)
+     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10, 20, '2025-2026'),
+            (gen_random_uuid(), $2, $5, $7, $9, 11, 20, '2025-2026'),
+            (gen_random_uuid(), $3, $6, $7, $10, 12, 20, '2025-2026')
      RETURNING id, unit_id`,
     [unitA, unitB, unitC, classA, classB, classC, subjectId, periodA, periodB, periodC]
   );
@@ -91,10 +96,10 @@ beforeAll(async () => {
   gradeC = grades.rows.find((r) => r.unit_id === unitC).id;
 
   const averages = await superuser.query(
-    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value)
-     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10),
-            (gen_random_uuid(), $2, $5, $7, $9, 11),
-            (gen_random_uuid(), $3, $6, $7, $10, 12)
+    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year)
+     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10, '2025-2026'),
+            (gen_random_uuid(), $2, $5, $7, $9, 11, '2025-2026'),
+            (gen_random_uuid(), $3, $6, $7, $10, 12, '2025-2026')
      RETURNING id, unit_id`,
     [unitA, unitB, unitC, classA, classB, classC, subjectId, periodA, periodB, periodC]
   );
@@ -168,6 +173,7 @@ async function visibleUnitScopedIds(userId) {
 
 describe("Phase 4 - matrice de refus par etat de perimetre x par vue", () => {
   it("R1 - aucun contexte applicatif pose : app_role seul, sans passer par withAuthenticatedContext, ne voit rien", async () => {
+    // eslint-disable-next-line no-restricted-syntax -- A1 : voir le commentaire sur l'import statique en tete de fichier.
     const { Client: PgClient } = await import("pg");
     const appRole = new PgClient({ connectionString: process.env.APP_ROLE_DATABASE_URL });
     await appRole.connect();

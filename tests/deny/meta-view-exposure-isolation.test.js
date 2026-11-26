@@ -34,6 +34,11 @@
  * le test - fermeture par defaut, pas par omission.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+// A1 restreint "pg" a src/data-access pour le code APPLICATIF - ce test
+// doit se connecter directement comme plusieurs roles Postgres distincts
+// pour prouver des perimetres RLS/GRANT, ce qu'aucune couche d'acces ne
+// permettrait.
+// eslint-disable-next-line no-restricted-imports
 import { Client } from "pg";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.test" });
@@ -208,9 +213,9 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
     periodB = periods.rows.find((r) => r.unit_id === unitB).id;
 
     const grades = await superuser.query(
-      `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale)
-       VALUES (gen_random_uuid(), $1, $3, $5, $6, 15, 20),
-              (gen_random_uuid(), $2, $4, $5, $7, 12, 20)
+      `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale, school_year)
+       VALUES (gen_random_uuid(), $1, $3, $5, $6, 15, 20, '2025-2026'),
+              (gen_random_uuid(), $2, $4, $5, $7, 12, 20, '2025-2026')
        RETURNING id, unit_id`,
       [unitA, unitB, classA, classB, subjectId, periodA, periodB]
     );
@@ -218,9 +223,9 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
     gradeB = grades.rows.find((r) => r.unit_id === unitB).id;
 
     const avgs = await superuser.query(
-      `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value)
-       VALUES (gen_random_uuid(), $1, $3, $5, $6, 14),
-              (gen_random_uuid(), $2, $4, $5, $7, 11)
+      `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year)
+       VALUES (gen_random_uuid(), $1, $3, $5, $6, 14, '2025-2026'),
+              (gen_random_uuid(), $2, $4, $5, $7, 11, '2025-2026')
        RETURNING id, unit_id`,
       [unitA, unitB, classA, classB, subjectId, periodA, periodB]
     );

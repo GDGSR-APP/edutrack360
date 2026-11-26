@@ -35,6 +35,21 @@ jobs:
         options: >-
           --health-cmd="pg_isready -U edutrack_super_test -d edutrack_test"
           --health-interval=2s --health-timeout=2s --health-retries=20
+      # Store de correspondance pseudonymisation (Phase 7) - CONTENEUR
+      # SEPARE, meme principe que infra/docker-compose.test.yml : aucun
+      # role applicatif n'existe dans ce conteneur, l'isolation est
+      # physique, pas un GRANT a verifier.
+      postgres-pseudonym:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pseudonym_super_test
+          POSTGRES_PASSWORD: pseudonym_super_test_local_only
+          POSTGRES_DB: edutrack_pseudonym_test
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd="pg_isready -U pseudonym_super_test -d edutrack_pseudonym_test"
+          --health-interval=2s --health-timeout=2s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,6 +68,13 @@ jobs:
             -v etl_loader_role_password=etl_loader_local_only \
             -v test_rls_probe_password=test_rls_probe_local_only \
             -f infra/bootstrap-roles.sql
+      - name: Bootstrap du store de correspondance pseudonymisation
+        env:
+          PGPASSWORD: pseudonym_super_test_local_only
+        run: |
+          psql -h localhost -p 55433 -U pseudonym_super_test -d edutrack_pseudonym_test \
+            -v pseudonym_store_role_password=pseudonym_store_local_only \
+            -f infra/pseudonym-store/bootstrap.sql
       - name: Migrations
         env:
           DATABASE_URL: postgresql://edutrack_schema_owner:schema_owner_local_only@localhost:55432/edutrack_test
@@ -64,4 +86,6 @@ jobs:
           APP_ROLE_DATABASE_URL: postgresql://app_role:app_role_local_only@localhost:55432/edutrack_test
           ETL_LOADER_DATABASE_URL: postgresql://etl_loader_role:etl_loader_local_only@localhost:55432/edutrack_test
           TEST_RLS_PROBE_DATABASE_URL: postgresql://test_rls_probe:test_rls_probe_local_only@localhost:55432/edutrack_test
+          PSEUDONYM_SUPERUSER_URL: postgresql://pseudonym_super_test:pseudonym_super_test_local_only@localhost:55433/edutrack_pseudonym_test
+          PSEUDONYM_MAPPING_STORE_URL: postgresql://pseudonym_store_role:pseudonym_store_local_only@localhost:55433/edutrack_pseudonym_test
         run: npx vitest run tests/deny tests/auth

@@ -10,6 +10,11 @@
  * seulement une fixture cassee, pas une isolation reelle.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+// A1 restreint "pg" a src/data-access pour le code APPLICATIF - ce test
+// doit se connecter directement comme plusieurs roles Postgres distincts
+// pour prouver des perimetres RLS/GRANT, ce qu'aucune couche d'acces ne
+// permettrait.
+// eslint-disable-next-line no-restricted-imports
 import { Client } from "pg";
 import { randomBytes } from "crypto";
 import * as client from "openid-client";
@@ -76,9 +81,9 @@ beforeAll(async () => {
   periodB = periods.rows.find((r) => r.unit_id === unitB).id;
 
   const grades = await superuser.query(
-    `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale)
-     VALUES (gen_random_uuid(), $1, $3, $5, $6, 16, 20),
-            (gen_random_uuid(), $2, $4, $5, $7, 9, 20)
+    `INSERT INTO grades (student_code, unit_id, class_id, subject_id, period_id, grade_value, grade_scale, school_year)
+     VALUES (gen_random_uuid(), $1, $3, $5, $6, 16, 20, '2025-2026'),
+            (gen_random_uuid(), $2, $4, $5, $7, 9, 20, '2025-2026')
      RETURNING id, unit_id`,
     [unitA, unitB, classA, classB, subjectId, periodA, periodB]
   );
@@ -86,9 +91,9 @@ beforeAll(async () => {
   gradeB = grades.rows.find((r) => r.unit_id === unitB).id;
 
   const averages = await superuser.query(
-    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value)
-     VALUES (gen_random_uuid(), $1, $3, $5, $6, 13),
-            (gen_random_uuid(), $2, $4, $5, $7, 8)
+    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year)
+     VALUES (gen_random_uuid(), $1, $3, $5, $6, 13, '2025-2026'),
+            (gen_random_uuid(), $2, $4, $5, $7, 8, '2025-2026')
      RETURNING id, unit_id`,
     [unitA, unitB, classA, classB, subjectId, periodA, periodB]
   );
@@ -247,10 +252,15 @@ describe("Invariant central : compte valide sans grant => aucune donnee", () => 
       ORDER BY 1
     `);
     const tableNames = studentDataTables.rows.map((r) => r.table_name);
-    // Verrou de coherence : si ce test cesse de trouver les deux tables
+    // Verrou de coherence : si ce test cesse de trouver les trois tables
     // connues, c'est que le schema a change sans que ce test ait ete
     // revu - echec explicite plutot qu'un test qui ne verifie plus rien.
-    expect(tableNames).toEqual(["grades", "student_averages"]);
+    // load_quarantine (Phase 7) porte aussi student_code (le code opaque,
+    // jamais code_massar - voir migration 20261126000015) mais n'a NI vue
+    // NI aucun GRANT a app_role, verifie separement par
+    // tests/deny/load-quarantine.test.js - exclu du controle par vue
+    // ci-dessous pour cette raison, pas par omission.
+    expect(tableNames).toEqual(["grades", "load_quarantine", "student_averages"]);
 
     const exposedStudentViews = await superuser.query(`
       SELECT DISTINCT c.relname AS view_name
