@@ -5,6 +5,11 @@
  * avoir deux unites distinctes a isoler l'une de l'autre.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+// A1 restreint "pg" a src/data-access pour le code APPLICATIF - ce test
+// doit se connecter directement comme plusieurs roles Postgres distincts
+// pour prouver des perimetres RLS/GRANT, ce qu'aucune couche d'acces ne
+// permettrait.
+// eslint-disable-next-line no-restricted-imports
 import { Client } from "pg";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.test" });
