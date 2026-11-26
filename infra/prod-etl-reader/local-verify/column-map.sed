@@ -1,0 +1,1 @@
+s/<SCHEMA_PLACEHOLDER>/public/g

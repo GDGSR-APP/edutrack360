@@ -1,0 +1,7 @@
+# Fichiers generes par run.sh (resolus, logs, snapshots) - jamais a
+# committer, recrees et detruits a chaque execution.
+*-resolved.sql
+*-commit.sql
+diff-*.txt
+log-*.txt
+snap-*.txt

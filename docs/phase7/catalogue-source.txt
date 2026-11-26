@@ -1,0 +1,121 @@
+dim_annee_scolaire|1|annee_scolaire|character varying|NO
+dim_annee_scolaire|2|annee_debut|integer|YES
+dim_annee_scolaire|3|annee_fin|integer|YES
+dim_classes|1|id|integer|NO
+dim_classes|2|code_massar|character varying|NO
+dim_classes|3|annee_scolaire|character varying|NO
+dim_classes|4|classe|character varying|NO
+dim_classes|5|code_classe|character varying|YES
+dim_classes|6|niveau|character varying|YES
+dim_classes|7|cycle|character varying|YES
+dim_classes|8|etablissement|character varying|YES
+dim_classes|10|filiere|character varying|YES
+dim_classes|11|created_at|timestamp without time zone|YES
+dim_classes|12|updated_at|timestamp without time zone|YES
+dim_classes|13|cohorte|character varying|YES
+dim_classes|17|nouveau_arrivant|boolean|YES
+dim_classes|18|statut_ebs|boolean|YES
+dim_classes|19|dossier_ebs|character varying|YES
+dim_eleves|1|id_eleve|integer|NO
+dim_eleves|2|code_massar|character varying|NO
+dim_eleves|3|nom|character varying|YES
+dim_eleves|4|prenom|character varying|YES
+dim_eleves|5|created_at|timestamp without time zone|YES
+dim_eleves|6|cohorte|character varying|YES
+dim_eleves|7|statut_ebs|boolean|YES
+dim_eleves|8|nouveau_arrivant|boolean|YES
+dim_eleves|9|dossier_ebs|character varying|YES
+dim_etablissement|1|id_etablissement|integer|NO
+dim_etablissement|2|code_etablissement|character varying|NO
+dim_etablissement|3|nom_etablissement|character varying|NO
+dim_etablissement|4|ville|character varying|YES
+dim_etablissement|14|statut|character varying|YES
+dim_etablissement|15|cycle|character varying|YES
+dim_evaluations|1|code_evaluation|character varying|NO
+dim_evaluations|2|ordre_eval|smallint|NO
+dim_evaluations|3|semestre|character varying|NO
+dim_evaluations|4|libelle_evaluation|character varying|NO
+dim_evaluations|5|libelle_semestre|character varying|NO
+dim_evaluations|6|nature|character varying|YES
+dim_evaluations|7|coefficient_defaut|numeric|YES
+dim_evaluations|8|obligatoire|boolean|YES
+dim_evaluations|9|niveaux_concernes|text|YES
+dim_evaluations|10|description|text|YES
+dim_evaluations|11|created_at|timestamp with time zone|YES
+dim_evaluations|12|updated_at|timestamp with time zone|YES
+dim_matieres|1|id_matiere|integer|NO
+dim_matieres|2|code_matiere|character varying|NO
+dim_matieres|3|nom_matiere|character varying|NO
+dim_matieres|4|created_at|timestamp without time zone|YES
+dim_niveau|1|niveau|character varying|NO
+dim_niveau|2|cycle|character varying|NO
+dim_niveau|3|ordre_niveau|integer|NO
+dim_semestre|1|semestre|character varying|NO
+dim_semestre|2|ordre_semestre|integer|NO
+moyennes_semestrielles_officielles|1|id_moyenne_sem|integer|NO
+moyennes_semestrielles_officielles|2|code_massar|character varying|NO
+moyennes_semestrielles_officielles|3|annee_scolaire|character varying|NO
+moyennes_semestrielles_officielles|4|semestre|character varying|NO
+moyennes_semestrielles_officielles|5|niveau|character varying|NO
+moyennes_semestrielles_officielles|6|classe|character varying|YES
+moyennes_semestrielles_officielles|8|moyenne_officielle|numeric|NO
+moyennes_semestrielles_officielles|13|mention_officielle|character varying|YES
+moyennes_semestrielles_officielles|15|decision_conseil|character varying|YES
+notes_composantes|1|id_composante|integer|NO
+notes_composantes|2|code_massar|character varying|NO
+notes_composantes|3|annee_scolaire|character varying|NO
+notes_composantes|4|semestre|character varying|NO
+notes_composantes|5|code_matiere|character varying|NO
+notes_composantes|6|niveau|character varying|NO
+notes_composantes|7|code_evaluation|character varying|NO
+notes_composantes|8|note_lecture|numeric|YES
+notes_composantes|9|note_production_ecrite|numeric|YES
+notes_composantes|10|note_oral|numeric|YES
+notes_composantes|11|moyenne_composantes|numeric|YES
+notes_composantes|13|etablissement|character varying|YES
+notes_composantes|20|date_maj|timestamp without time zone|YES
+notes_matieres|1|id_note|integer|NO
+notes_matieres|2|code_massar|character varying|NO
+notes_matieres|3|annee_scolaire|character varying|NO
+notes_matieres|4|code_periode|character varying|YES
+notes_matieres|5|code_matiere|character varying|NO
+notes_matieres|6|code_evaluation|character varying|YES
+notes_matieres|7|ordre_eval|smallint|YES
+notes_matieres|8|note|numeric|YES
+notes_matieres|9|note_sur|numeric|YES
+notes_matieres|10|absent|boolean|YES
+notes_matieres|11|created_at|timestamp without time zone|YES
+notes_matieres|12|semestre|character varying|YES
+notes_matieres|13|classe|character varying|YES
+notes_matieres|16|cohorte|character varying|YES
+notes_matieres|17|niveau|character varying|YES
+notes_matieres|18|cycle|character varying|YES
+notes_matieres|19|updated_at|timestamp without time zone|YES
+notes_matieres|20|etablissement|character varying|YES
+ref_coefficients_evaluations|1|id|integer|NO
+ref_coefficients_evaluations|2|niveau|character varying|NO
+ref_coefficients_evaluations|3|code_evaluation|character varying|NO
+ref_coefficients_evaluations|4|coefficient|numeric|NO
+ref_coefficients_evaluations|5|ordre_calcul|integer|YES
+ref_coefficients_evaluations|6|description|text|YES
+ref_coefficients_evaluations|7|type_evaluation|character varying|YES
+ref_coefficients_evaluations|8|created_at|timestamp without time zone|YES
+ref_coefficients_matieres|1|id_coefficient|integer|NO
+ref_coefficients_matieres|2|niveau|character varying|NO
+ref_coefficients_matieres|3|filiere|character varying|YES
+ref_coefficients_matieres|4|code_matiere|character varying|NO
+ref_coefficients_matieres|5|coefficient|numeric|YES
+ref_coefficients_matieres|6|annee_scolaire|character varying|NO
+ref_coefficients_matieres|7|created_at|timestamp without time zone|YES
+ref_coefficients_matieres|8|updated_at|timestamp without time zone|YES
+seuils_reussite|1|id_seuil|uuid|NO
+seuils_reussite|2|categorie|character varying|NO
+seuils_reussite|3|code_seuil|character varying|NO
+seuils_reussite|4|libelle|character varying|NO
+seuils_reussite|5|valeur_min|numeric|NO
+seuils_reussite|6|valeur_max|numeric|YES
+seuils_reussite|7|ordre_affichage|integer|NO
+seuils_reussite|8|couleur|character varying|YES
+seuils_reussite|9|description|text|YES
+seuils_reussite|10|created_at|timestamp with time zone|YES
+seuils_reussite|11|updated_at|timestamp with time zone|YES
