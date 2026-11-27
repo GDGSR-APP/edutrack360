@@ -15,14 +15,22 @@ import { runSchoolYearReload } from "./run";
 async function main(): Promise<void> {
   const schoolYear = process.argv[2];
   if (!schoolYear) {
-    throw new Error("Usage : node cli.js <annee-scolaire, ex. 2025-2026>");
+    throw new Error(
+      "Usage : node cli.js <annee-scolaire, ex. 2025-2026> [code-unite-source, ex. ECOLE_LAAYOUNE_PRIMAIRE]"
+    );
   }
+  // Troisieme argument optionnel : filtre la lecture source a une seule
+  // unite (code EXACT de dim_classes.etablissement, pas le code unite
+  // applicative) - demande du directeur de projet pour le premier
+  // chargement pilote. Omis, le comportement est inchange (toutes les
+  // unites de l'annee scolaire donnee).
+  const sourceUnitCode = process.argv[3];
 
   const env = loadEtlEnv();
   const clients = await connectEtlClients(env);
   try {
-    const grades = await readSourceGrades(clients.source, schoolYear);
-    const averages = await readSourceAverages(clients.source, schoolYear);
+    const grades = await readSourceGrades(clients.source, schoolYear, sourceUnitCode);
+    const averages = await readSourceAverages(clients.source, schoolYear, sourceUnitCode);
     const result = await runSchoolYearReload(clients, schoolYear, grades, averages);
     if (result.status === "failed") {
       process.exitCode = 1;

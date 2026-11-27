@@ -20,6 +20,21 @@ base applicative, reseaux + test de connectivite negatif, sauvegarde/retour
 arriere, le chargement lui-meme et ce qu'il faut verifier, les criteres
 d'annulation.
 
+**Point de vigilance (note par le directeur de projet, 27/11/2026,
+DEUXIEME occurrence le meme jour)** : un bug reel trouve dans la
+redaction de la verification 4.5.e comparait `u.code` (espace de noms
+UNITE APPLICATIVE) a une valeur du namespace SOURCE
+(`ECOLE_LAAYOUNE_PRIMAIRE`) - deux espaces de noms qu'on croit
+comparables alors qu'ils ne le sont jamais directement, EXACTEMENT du
+meme ordre que l'ecart de noms d'etablissements mesure plus tot ce
+jour-la (section 4.1, 3 differences constantes entre
+`dim_classes.etablissement` et `dim_etablissement.code_etablissement`).
+**A chaque fois qu'une requete ou une comparaison traverse la frontiere
+source/applicative, verifier EXPLICITEMENT de quel cote chaque valeur
+vient avant de les comparer - ne jamais supposer qu'un meme mot
+("Laayoune", "etablissement") designe la meme chaine exacte des deux
+cotes.**
+
 ---
 
 ## 1. Deploiement de la base applicative en production
@@ -213,6 +228,29 @@ DELETE FROM load_quarantine WHERE run_id = '<run_id>';
 DELETE FROM etl_load_runs WHERE id = '<run_id>';
 ```
 
+**Retrait cible PAR UNITE** (exigence du directeur de projet, 27/11/2026) :
+le run qui charge les 12 autres unites (etape 13 du recapitulatif) en
+charge PLUSIEURS a la fois - annuler ce run entier pour un probleme
+isole a une seule unite emporterait aussi les 11 autres. Le meme
+retrait, filtre en plus par `unit_id`, annule UNE SEULE unite sans
+toucher aux autres chargees dans le meme run :
+
+```sql
+DELETE FROM grades
+  WHERE loaded_in_run_id = '<run_id>'
+    AND unit_id = (SELECT id FROM units WHERE code = '<code_unite_applicative, ex. LAAYOUNE-PRIMAIRE>');
+DELETE FROM student_averages
+  WHERE loaded_in_run_id = '<run_id>'
+    AND unit_id = (SELECT id FROM units WHERE code = '<code_unite_applicative>');
+DELETE FROM load_quarantine
+  WHERE run_id = '<run_id>'
+    AND source_unit_code = (SELECT source_unit_code FROM source_unit_mappings
+                             WHERE unit_id = (SELECT id FROM units WHERE code = '<code_unite_applicative>'));
+-- etl_load_runs n'est PAS supprime ici (le run couvre plusieurs unites,
+-- dont certaines restent valides) - seulement si TOUTES les unites du
+-- run sont retirees une a une.
+```
+
 A executer avec un role `BYPASSRLS` (superutilisateur ou `etl_loader_owner`),
 sinon `FORCE ROW LEVEL SECURITY` bloque silencieusement une partie du retrait
 selon les unites.
@@ -365,9 +403,25 @@ Code unite applicative (colonne 4) : proposition de cette session, pas
 une mesure - a ajuster librement avant la saisie, elle ne sort de rien
 du catalogue source.
 
-**Unite pilote : toujours pas nommee** (le directeur de projet la
-communiquera) - les sections 4.1 (requetes c/d/e, ciblees sur une seule
-unite) et 4.2 restent en attente de ce choix.
+**Unite pilote : DECIDEE (directeur de projet, 27/11/2026) - Laayoune.**
+`dim_classes.etablissement` = `ECOLE_LAAYOUNE_PRIMAIRE`,
+`dim_etablissement.code_etablissement` = `ÉCOLE LAAYOUNE_PRIMAIRE`, 6644
+lignes dans `dim_classes` (voir le tableau des 13 ci-dessus). Choisie
+pour son volume - le plus petit des deux unites primaires a cycle
+unique (El Jadida et Laayoune), donc le plus facile a verifier chiffre
+par chiffre pour ce premier chargement reel.
+
+**Precision du directeur de projet, a noter explicitement : le pilote
+porte sur ce PREMIER CHARGEMENT, pas sur le perimetre du projet.** Les
+treize unites seront chargees - Laayoune d'abord, pour verifier les
+chiffres sur un volume maitrisable, les douze autres ensuite avec la
+MEME commande (section 4.4) une fois la verification de Laayoune faite
+(section 4.5, criteres de la section 5 tous francs). "Pilote" ne
+signifie donc pas "peut-etre les autres, peut-etre pas" - c'est l'ordre
+d'execution, pas une reduction de perimetre.
+
+Code unite applicative retenu pour Laayoune (colonne 4 du tableau
+ci-dessus) : `LAAYOUNE-PRIMAIRE`.
 
 **Nouveau controle demande - echoue si une valeur de `dim_classes` n'a
 aucune correspondance declaree.** Deux bases distinctes (source et
@@ -408,39 +462,44 @@ pilote est chargee cette fois - pour confirmer que les 12 autres sont
 bien identifiees comme "non mappees encore", pas "oubliees sans le
 savoir") et **apres**, comme verification finale.
 
-**c) Niveaux reellement utilises, pour le cycle de l'unite pilote** (le
-libelle exact du cycle primaire dans la source doit d'abord etre lu, pas
-suppose - comparer au resultat de (a), colonne `cycle`, pour l'unite
-pilote choisie) :
+**c) Niveaux reellement utilises, pour le cycle de l'unite pilote
+(Laayoune, primaire)** (le libelle exact du cycle "primaire" dans
+`dim_etablissement.cycle` doit d'abord etre lu pour la ligne Laayoune,
+pas suppose - le tableau de correspondance ci-dessus donne le
+`code_etablissement`, pas la valeur de la colonne `cycle` elle-meme) :
 
 ```sql
+-- D'abord, lire le libelle exact du cycle pour Laayoune :
+SELECT cycle FROM dim_etablissement WHERE code_etablissement = 'ÉCOLE LAAYOUNE_PRIMAIRE';
+
+-- Puis, avec ce libelle exact :
 SELECT niveau, cycle, ordre_niveau FROM dim_niveau
-WHERE cycle = '<libelle exact du cycle de l''unite pilote, lu au point a>'
+WHERE cycle = '<libelle exact obtenu ci-dessus>'
 ORDER BY ordre_niveau;
 ```
 
-**d) Matieres reellement utilisees par l'unite pilote pour l'annee
-chargee** (pas le catalogue global `dim_matieres` - seulement ce qui est
-reellement note pour CETTE unite, pour eviter de peupler des matieres
-jamais utilisees ici) :
+**d) Matieres reellement utilisees par l'unite pilote (Laayoune) pour
+l'annee chargee** (pas le catalogue global `dim_matieres` - seulement ce
+qui est reellement note pour CETTE unite, pour eviter de peupler des
+matieres jamais utilisees ici) :
 
 ```sql
 SELECT DISTINCT m.code_matiere, m.nom_matiere
 FROM notes_matieres n
 JOIN dim_matieres m ON m.code_matiere = n.code_matiere
-WHERE n.etablissement = '<code_etablissement de l''unite pilote>'
+WHERE n.etablissement = 'ECOLE_LAAYOUNE_PRIMAIRE'
   AND n.annee_scolaire = '2025-2026'
 ORDER BY m.code_matiere;
 ```
 
-**e) Periodes reellement utilisees par l'unite pilote pour l'annee
-chargee** (meme logique : ce qui est reellement note, pas le catalogue
-global des evaluations) :
+**e) Periodes reellement utilisees par l'unite pilote (Laayoune) pour
+l'annee chargee** (meme logique : ce qui est reellement note, pas le
+catalogue global des evaluations) :
 
 ```sql
 SELECT DISTINCT n.code_periode
 FROM notes_matieres n
-WHERE n.etablissement = '<code_etablissement de l''unite pilote>'
+WHERE n.etablissement = 'ECOLE_LAAYOUNE_PRIMAIRE'
   AND n.annee_scolaire = '2025-2026'
 ORDER BY n.code_periode;
 
@@ -456,17 +515,17 @@ les `INSERT` suivants transcrivent directement ces resultats - zero
 valeur inventee :
 
 ```sql
--- units/levels/subjects/periods : SEULEMENT l'unite pilote pour ce
--- premier chargement (section 4.2) - les 12 autres suivront une fois ce
--- chargement confirme bon.
-INSERT INTO units (code, name) VALUES ('<code unite applicative, ex. BENGUERIR-COLLEGE>', '<nom lisible>');
+-- units/levels/subjects/periods : SEULEMENT Laayoune pour ce premier
+-- chargement (section 4.2) - les 12 autres suivront, meme methode,
+-- une fois ce chargement confirme bon.
+INSERT INTO units (code, name) VALUES ('LAAYOUNE-PRIMAIRE', 'École Laâyoune - Primaire');
 
-INSERT INTO levels (code, name) VALUES ('<niveau, resultat c>', '<niveau, resultat c>');  -- une ligne par niveau trouve
+INSERT INTO levels (code, name) VALUES ('<niveau, resultat c>', '<niveau, resultat c>');  -- une ligne par niveau trouve au point c
 
-INSERT INTO subjects (code, name) VALUES ('<code_matiere, resultat d>', '<nom_matiere, resultat d>');  -- une ligne par matiere trouvee
+INSERT INTO subjects (code, name) VALUES ('<code_matiere, resultat d>', '<nom_matiere, resultat d>');  -- une ligne par matiere trouvee au point d
 
 INSERT INTO periods (unit_id, code, label)
-  VALUES ((SELECT id FROM units WHERE code = '<code unite applicative>'), '<code_evaluation, resultat e>', '<libelle_evaluation, resultat e>');  -- une ligne par periode trouvee
+  VALUES ((SELECT id FROM units WHERE code = 'LAAYOUNE-PRIMAIRE'), '<code_evaluation, resultat e>', '<libelle_evaluation, resultat e>');  -- une ligne par periode trouvee au point e
 ```
 
 **`source_unit_mappings` : les TREIZE correspondances, saisies
@@ -503,17 +562,22 @@ A executer avec un role ayant `INSERT` sur ces tables (`edutrack_schema_owner`
 ou superutilisateur - ces 5 tables n'ont pas de RLS, "referentiels globaux,
 non sensibles", migration 1 et commentaire de migration 15).
 
-### 4.2 Etablissement pilote - DECIDE, reste a nommer precisement
+### 4.2 Etablissement pilote - DECIDE : Laayoune
 
-**Decision du directeur de projet (27/11/2026) : une unite PRIMAIRE**,
-seul cycle ou les composantes de matieres existent et ou le depistage
-actuel fonctionne. Cinq unites primaires existent (Benguerir, Safi,
-Youssoufia, El Jadida, Laayoune) - **laquelle precisement reste a
-nommer** avant d'executer les requetes de la section 4.1 (elles ont
-besoin du `code_etablissement` exact de l'unite choisie). Le reste des
-12 autres unites suivra une fois ce premier chargement pilote confirme
-bon - meme principe que jour 1/jour 2 pour le role de lecture : une
-etape verifiee avant la suivante, pas tout d'un coup.
+**Decision du directeur de projet (27/11/2026) : Laayoune**
+(`ECOLE_LAAYOUNE_PRIMAIRE` / `ÉCOLE LAAYOUNE_PRIMAIRE`, code unite
+applicative `LAAYOUNE-PRIMAIRE`, 6644 lignes dans `dim_classes`). Une
+unite PRIMAIRE - seul cycle ou les composantes de matieres existent et
+ou le depistage actuel fonctionne - et, parmi les deux unites primaires
+a cycle unique (El Jadida et Laayoune), la plus petite en volume : la
+plus facile a verifier chiffre par chiffre pour ce premier chargement.
+
+**Le pilote porte sur l'ORDRE D'EXECUTION de ce premier chargement, pas
+sur le perimetre du projet** (precision explicite du directeur de
+projet) : les 13 unites seront toutes chargees. Laayoune d'abord, pour
+verifier les chiffres sur un volume maitrisable ; les 12 autres ensuite,
+avec la MEME commande (section 4.4), une fois la verification de
+Laayoune faite (section 4.5) et aucun critere de la section 5 rencontre.
 
 ### 4.3 Annee scolaire - DECIDEE
 
@@ -522,6 +586,57 @@ complete dans la source, permettant une comparaison chiffree avec la
 base d'origine (voir la verification (e) de la section 4.5, ajoutee a sa
 demande). L'annee en cours, 2026-2027, n'a que les premieres evaluations
 et ne permettrait pas cette comparaison.
+
+### 4.3bis RESOLU - filtre d'unite implemente (option A)
+
+**Trouve en verifiant le plan pilote contre le code reel, pas suppose.**
+`readSourceGrades`/`readSourceAverages` (`src/etl/source.ts`) ne filtrent
+QUE par `annee_scolaire` - aucun parametre d'unite. Lancer
+`node dist/etl/cli.js "2025-2026"` lirait et tenterait de charger les
+notes des **13 unites**, pas seulement Laayoune.
+
+`load_grade`/`load_student_average` (migration
+`20261126000015_etl_loader_owner_and_load_functions.cjs`) resolvent la
+PERIODE par `WHERE unit_id = v_unit_id AND code = p_period_code` - un
+niveau/matiere/periode inconnu leve `RAISE EXCEPTION`, pas une
+quarantaine (decision deliberee : "referentiels petits et controles,
+une absence est un probleme de configuration"). Puisque seule Laayoune
+aura des lignes `periods`, **la premiere ligne source appartenant a une
+des 12 autres unites (dont le mapping existe desormais, voir section
+4.1) leve une exception et annule TOUTE la transaction - y compris les
+lignes de Laayoune deja traitees.** Le job est atomique par construction
+(une seule transaction, verifie par `tests/deny/etl-job-atomicity.test.js`) -
+cette meme garantie qui protege contre un etat mixte rend aussi
+impossible un chargement partiel involontaire : soit tout, soit rien.
+
+**Le plan "Laayoune d'abord" tel que decide ne peut donc pas s'executer
+avec la commande actuelle.** Deux options, ni l'une ni l'autre deja
+faite :
+
+**Option A choisie et realisee (27/11/2026)** : `readSourceGrades`/
+`readSourceAverages` (`src/etl/source.ts`) acceptent desormais un
+troisieme parametre optionnel `sourceUnitCode` qui filtre la lecture
+ELLE-MEME (`AND etablissement = $2` / `AND dc.etablissement = $2`),
+jamais un filtrage apres coup - aucune ligne d'une autre unite ne
+transite jamais en memoire. Omis (ou `undefined`), le comportement est
+inchange - retro-compatible, confirme par les tests existants (152/152
+toujours verts). Repercute au CLI (`src/etl/cli.ts`) comme troisieme
+argument optionnel.
+
+**Verifie par un nouveau test, dans les deux sens**
+(`tests/deny/etl-job-source-unit-filter.test.js`) : une deuxieme unite
+fictive ajoutee au gabarit de source persistant, puis confirme que
+filtrer sur une unite ne fait disparaitre aucune de ses propres lignes
+ET ne fait apparaitre aucune ligne de l'autre - pour `notes_matieres`
+(role reel `etl_source_reader_role`) et pour les moyennes (limite deja
+documentee : `dim_classes` n'a aucune policy RLS pour ce role, verifie
+donc via le superutilisateur source, pas via le role reel - meme
+limite que `etl-job-source-read.test.js`).
+
+**Option B (peupler aussi les 12 autres unites avant ce premier run,
+chargeant les 13 d'un coup) reste ecartee** - elle contredisait le plan
+"Laayoune d'abord" tel que decide ; l'option A le respecte
+litteralement.
 
 ### 4.4 Commande du chargement
 
@@ -534,8 +649,16 @@ export ETL_SOURCE_READER_DATABASE_URL="<url reelle, etl_source_reader_role, mot 
 export PSEUDONYM_MAPPING_STORE_URL="<url reelle du conteneur store de pseudonymisation, reseau-etl>"
 export ETL_LOADER_DATABASE_URL="<url reelle, etl_loader_role, base applicative>"
 
-# 3. Le chargement lui-meme - UNE annee scolaire, UN run complet (notes + moyennes)
-node dist/etl/cli.js "<annee-scolaire-reelle>"
+# 3. Le chargement lui-meme - UNE annee scolaire, UN run complet (notes + moyennes).
+#    Le filtre d'unite (section 4.3bis, option A, pas encore realise) est
+#    OBLIGATOIRE pour ce premier run - sans lui, les 13 unites sont lues,
+#    pas seulement Laayoune.
+node dist/etl/cli.js "2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"
+
+# Une fois Laayoune verifiee bonne (section 4.5), le MEME run sans le
+# troisieme argument charge les 12 autres unites (leurs referentiels et
+# correspondances deja en place depuis la section 4.1) :
+node dist/etl/cli.js "2025-2026"
 ```
 
 Le job est atomique (une seule transaction du premier `BEGIN` au `COMMIT`
@@ -633,27 +756,28 @@ verification secondaire - voir le critere d'annulation correspondant,
 section 5.
 
 **e) Comparaison du nombre de notes charge au nombre de notes de la
-source, pour l'unite pilote** (controle ajoute a la demande explicite du
+source, pour Laayoune** (controle ajoute a la demande explicite du
 directeur de projet, 27/11/2026 : "un ecart silencieux est le defaut le
 plus probable d'un premier chargement") :
 
 ```sql
 -- Sur la SOURCE, connecte comme etl_source_reader_role :
 SELECT count(*) FROM notes_matieres
-WHERE etablissement = '<code_etablissement de l''unite pilote>'
+WHERE etablissement = 'ECOLE_LAAYOUNE_PRIMAIRE'
   AND annee_scolaire = '2025-2026';
 
 -- Sur la base APPLICATIVE, apres le run, connecte comme etl_loader_role
--- ou superutilisateur :
+-- ou superutilisateur - u.code est le code UNITE APPLICATIVE
+-- (LAAYOUNE-PRIMAIRE), PAS le code source (ECOLE_LAAYOUNE_PRIMAIRE) :
 SELECT count(*) FROM grades g
 JOIN classes c ON c.id = g.class_id
 JOIN units u ON u.id = c.unit_id
-WHERE u.code = '<code_etablissement de l''unite pilote>'
+WHERE u.code = 'LAAYOUNE-PRIMAIRE'
   AND g.school_year = '2025-2026';
 ```
 
 **Ces deux chiffres doivent etre EXACTEMENT egaux, pas seulement
-proches** - raisonnement par construction : pour l'unite pilote
+proches** - raisonnement par construction : pour Laayoune
 specifiquement, le mapping (`source_unit_mappings`) vient d'etre pose
 (section 4.1), donc aucune ligne de CETTE unite ne devrait partir en
 quarantaine pour cause d'unite non mappable ; et un niveau/matiere/
@@ -734,24 +858,38 @@ cette date) est connue et explicable.
 3. Deployer la base applicative sur `reseau-base-applicative` (section 1.1),
    `infra/bootstrap-roles.sql` puis les migrations (section 1.2).
 4. Deployer/confirmer le store de pseudonymisation sur `reseau-etl` (section 1.4).
-5. Nommer precisement l'unite primaire pilote (section 4.2), puis extraire
-   du catalogue reel de la source (requetes a/b/c/d/e, section 4.1) les
-   codes a peupler - jamais une saisie a la main.
-6. Peupler les referentiels reels pour cette seule unite pilote, et les
+5. Unite pilote decidee - Laayoune (section 4.2). Extraire du catalogue
+   reel de la source (requetes c/d/e, section 4.1, deja ciblees sur
+   `ECOLE_LAAYOUNE_PRIMAIRE`) les niveaux/matieres/periodes a peupler -
+   jamais une saisie a la main.
+6. Peupler les referentiels reels pour Laayoune uniquement, et les
    TREIZE correspondances dans `source_unit_mappings` (decision du
    27/11/2026 - section 4.1), a partir des resultats de ces requetes.
 7. Rejouer le controle de couverture des correspondances (section 4.1) -
    zero ligne attendue pour les 13 valeurs. Ne pas continuer sinon.
-8. Sauvegarder la base applicative (section 3.1).
-9. Construire le job (`npx tsc ...`) et lancer le chargement pour
-   l'annee scolaire 2025-2026 (section 4.4).
-10. Verifier les sept points de la section 4.5 avant de considerer le run
+8. **RESOLU** : filtre d'unite optionnel ajoute a `readSourceGrades`/
+   `readSourceAverages` et au CLI (section 4.3bis, option A), verifie
+   par un test dedie dans les deux sens.
+9. Sauvegarder la base applicative (section 3.1).
+10. Construire le job et lancer le chargement filtre sur Laayoune -
+    commande exacte (section 4.4) :
+    ```sh
+    npx tsc --project tsconfig.json --outDir dist --module commonjs --noEmit false --declaration false
+    node dist/etl/cli.js "2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"
+    ```
+11. Verifier les sept points de la section 4.5 avant de considerer le run
     bon - en particulier (e), la comparaison du nombre de notes au
-    nombre de notes de la source pour cette unite.
-11. Si un des criteres de la section 5 est rencontre : retour arriere par
+    nombre de notes de la source pour Laayoune.
+12. Si un des criteres de la section 5 est rencontre : retour arriere par
     retrait cible (section 3.2, option A), investiguer, corriger,
     recommencer a partir de l'etape 5, 6 ou 7 selon la cause.
-12. Une fois ce chargement pilote confirme bon, etendre aux 12 autres
-    unites ecole-cycle (meme methode, section 4.1, un etablissement a la
-    fois ou par lot, au choix du directeur de projet) - leurs
-    correspondances sont deja saisies depuis l'etape 6.
+13. Une fois ce chargement pilote confirme bon, lancer le MEME chargement
+    SANS le troisieme argument (section 4.4) pour les 12 autres unites -
+    leurs correspondances sont deja saisies depuis l'etape 6, leurs
+    referentiels propres restent a peupler avant ce second run, meme
+    methode qu'a l'etape 5/6 pour Laayoune :
+    ```sh
+    node dist/etl/cli.js "2025-2026"
+    ```
+    Retour arriere d'une seule unite dans ce second run, si besoin :
+    retrait cible PAR UNITE (section 3.2).

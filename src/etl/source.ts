@@ -12,10 +12,28 @@
  */
 import type { QueryableClient, SourceGradeRow, SourceAverageRow } from "./types";
 
+/*
+ * sourceUnitCode (optionnel, retro-compatible - omis ou undefined, le
+ * comportement est inchange) : filtre la lecture ELLE-MEME par
+ * etablissement, pas un filtrage apres coup - demande explicite du
+ * directeur de projet (27/11/2026, premier chargement pilote) pour ne
+ * jamais faire transiter en memoire les lignes d'unites hors perimetre.
+ * La valeur doit etre le code EXACT de dim_classes.etablissement (le
+ * namespace source, pas le code unite applicative - voir la note sur
+ * les deux espaces de noms dans
+ * docs/phase7/dossier-premier-chargement-reel.md, section 4.1).
+ */
 export async function readSourceGrades(
   source: QueryableClient,
-  schoolYear: string
+  schoolYear: string,
+  sourceUnitCode?: string
 ): Promise<SourceGradeRow[]> {
+  const conditions = ["annee_scolaire = $1"];
+  const params: unknown[] = [schoolYear];
+  if (sourceUnitCode) {
+    conditions.push(`etablissement = $${params.length + 1}`);
+    params.push(sourceUnitCode);
+  }
   const { rows } = await source.query<SourceGradeRow>(
     `SELECT code_massar AS "codeMassar",
             annee_scolaire AS "schoolYear",
@@ -29,8 +47,8 @@ export async function readSourceGrades(
             id_note::text AS "sourceRowVersion",
             updated_at AS "sourceUpdatedAt"
      FROM notes_matieres
-     WHERE annee_scolaire = $1`,
-    [schoolYear]
+     WHERE ${conditions.join(" AND ")}`,
+    params
   );
   return rows;
 }
@@ -43,8 +61,15 @@ export async function readSourceGrades(
  */
 export async function readSourceAverages(
   source: QueryableClient,
-  schoolYear: string
+  schoolYear: string,
+  sourceUnitCode?: string
 ): Promise<SourceAverageRow[]> {
+  const conditions = ["m.annee_scolaire = $1"];
+  const params: unknown[] = [schoolYear];
+  if (sourceUnitCode) {
+    conditions.push(`dc.etablissement = $${params.length + 1}`);
+    params.push(sourceUnitCode);
+  }
   const { rows } = await source.query<SourceAverageRow>(
     `SELECT m.code_massar AS "codeMassar",
             m.annee_scolaire AS "schoolYear",
@@ -56,8 +81,8 @@ export async function readSourceAverages(
             NULL::numeric AS "passThreshold"
      FROM moyennes_semestrielles_officielles m
      JOIN dim_classes dc ON dc.code_massar = m.code_massar AND dc.annee_scolaire = m.annee_scolaire
-     WHERE m.annee_scolaire = $1`,
-    [schoolYear]
+     WHERE ${conditions.join(" AND ")}`,
+    params
   );
   return rows;
 }
