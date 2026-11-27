@@ -281,7 +281,6 @@ Si ce nombre n'est PAS 13, c'est un ecart reel avec l'attendu du directeur
 de projet a eclaircir avant de continuer - pas a ignorer.
 
 **b) Verification de correspondance - le pont `dim_classes.etablissement` <-> `dim_etablissement.code_etablissement`.**
-C'est le point precis que `source_unit_mappings` doit faire correspondre ;
 `dim_classes.etablissement` est un texte libre (`character varying`), pas
 une cle etrangere declaree vers `dim_etablissement` dans le catalogue -
 la correspondance doit donc etre VERIFIEE, jamais supposee identique par
@@ -294,10 +293,120 @@ WHERE annee_scolaire = '2025-2026'
 ORDER BY etablissement;
 ```
 
-Comparer cette liste, valeur par valeur, a la colonne `code_etablissement`
-du resultat (a). **Toute valeur presente dans l'une et absente de l'autre
-est un ecart reel** (orthographe, casse, code legacy) a resoudre avant de
-construire `source_unit_mappings` - jamais a deviner ou a arrondir.
+**Mesure reelle (directeur de projet, 27/11/2026, lecture seule en
+production) : AUCUNE des 13 valeurs ne correspond exactement entre
+`dim_classes.etablissement` et `dim_etablissement.code_etablissement`.**
+L'ecart est systematique, trois differences constantes sur les treize :
+
+1. Accent sur `ECOLE` - absent dans `dim_classes`, present
+   (`ÉCOLE`) dans `dim_etablissement`.
+2. Separateur apres `ECOLE`/`ÉCOLE` - soulignage (`_`) dans
+   `dim_classes`, espace dans `dim_etablissement`.
+3. Accent sur `LYCEE` - absent dans `dim_classes`, present
+   (`LYCÉE`) dans `dim_etablissement`, pour les unites college/lycee.
+
+Exemple confirme : `dim_classes` = `ECOLE_BENGUERIR_COLLEGE`,
+`dim_etablissement.code_etablissement` = `ÉCOLE BENGUERIR_COLLEGE`.
+**Une correspondance stricte (`=`) aurait envoye la TOTALITE des lignes
+en quarantaine, sans erreur bruyante** - exactement le risque silencieux
+que ce dossier existe pour prevenir.
+
+**Decision du directeur de projet** : l'ecart est absorbe par
+`source_unit_mappings`, PAS par une modification de la base source (hors
+de portee et hors d'autorite de ce dossier) ni par une normalisation
+automatique (suppression d'accents, remplacement de separateurs) dans le
+code ou la requete - "une correspondance explicite et verifiable vaut
+mieux qu'une regle qui marcherait par accident". Les 13 correspondances
+sont saisies **une par une**, valeur exacte de `dim_classes` d'un cote,
+unite applicative de l'autre.
+
+**Tableau de correspondance - les 13 paires, mesurees reellement en
+production (directeur de projet, lecture seule, 27/11/2026).** Zero
+valeur deduite du motif a 3 differences - chacune vient de la mesure.
+**Verification de couverture faite par le directeur de projet en
+mesurant** : les 13 unites du referentiel sont presentes et couvrent
+exactement les six villes attendues, aucune unite orpheline d'un cote
+ou de l'autre.
+
+La troisieme colonne est le nombre de LIGNES dans `dim_classes` pour
+cette unite (annee scolaire mesuree) - **une inscription, pas un
+effectif d'eleves distincts** (une meme eleve peut, en principe,
+correspondre a plusieurs lignes - changement de classe en cours
+d'annee, etc. ; cette colonne ne doit jamais etre lue comme "nombre
+d'eleves" sans verification supplementaire). Sert de point de
+comparaison brut pour la verification 4.5.e, pas de recensement
+d'effectifs.
+
+| `dim_classes.etablissement` (exact) | `dim_etablissement.code_etablissement` (exact) | Lignes `dim_classes` | Code unite applicative |
+|---|---|---|---|
+| `ECOLE_BENGUERIR_COLLEGE` | `ÉCOLE BENGUERIR_COLLEGE` | 1841 | `BENGUERIR-COLLEGE` |
+| `ECOLE_BENGUERIR_LYCEE` | `ÉCOLE BENGUERIR_LYCÉE` | 926 | `BENGUERIR-LYCEE` |
+| `ECOLE_BENGUERIR_PRIMAIRE` | `ÉCOLE BENGUERIR_PRIMAIRE` | 4065 | `BENGUERIR-PRIMAIRE` |
+| `ECOLE_ELJADIDA_PRIMAIRE` | `ÉCOLE ELJADIDA_PRIMAIRE` | 10063 | `EL_JADIDA-PRIMAIRE` |
+| `ECOLE_KHOURIBGA_COLLEGE` | `ÉCOLE KHOURIBGA_COLLEGE` | 6813 | `KHOURIBGA-COLLEGE` |
+| `ECOLE_KHOURIBGA_LYCEE` | `ÉCOLE KHOURIBGA_LYCÉE` | 2705 | `KHOURIBGA-LYCEE` |
+| `ECOLE_LAAYOUNE_PRIMAIRE` | `ÉCOLE LAAYOUNE_PRIMAIRE` | 6644 | `LAAYOUNE-PRIMAIRE` |
+| `ECOLE_SAFI_COLLEGE` | `ÉCOLE SAFI_COLLEGE` | 2353 | `SAFI-COLLEGE` |
+| `ECOLE_SAFI_LYCEE` | `ÉCOLE SAFI_LYCÉE` | 1814 | `SAFI-LYCEE` |
+| `ECOLE_SAFI_PRIMAIRE` | `ÉCOLE SAFI_PRIMAIRE` | 8391 | `SAFI-PRIMAIRE` |
+| `ECOLE_YOUSSOUFIA_COLLEGE` | `ÉCOLE YOUSSOUFIA_COLLEGE` | 3626 | `YOUSSOUFIA-COLLEGE` |
+| `ECOLE_YOUSSOUFIA_LYCEE` | `ÉCOLE YOUSSOUFIA_LYCÉE` | 1280 | `YOUSSOUFIA-LYCEE` |
+| `ECOLE_YOUSSOUFIA_PRIMAIRE` | `ÉCOLE YOUSSOUFIA_PRIMAIRE` | 7883 | `YOUSSOUFIA-PRIMAIRE` |
+
+Note orthographique mesuree, a reporter telle quelle : `ELJADIDA` est
+accole (sans soulignage ni espace interne) dans les deux colonnes
+source, a la difference des autres villes - a ne pas "corriger" en
+`EL_JADIDA` ou `EL JADIDA` dans les valeurs saisies en colonnes 1/2 (le
+code unite applicative, colonne 4, reste un choix de cette session,
+donc peut garder `EL_JADIDA-PRIMAIRE` sans que cela contredise la
+valeur source).
+
+Code unite applicative (colonne 4) : proposition de cette session, pas
+une mesure - a ajuster librement avant la saisie, elle ne sort de rien
+du catalogue source.
+
+**Unite pilote : toujours pas nommee** (le directeur de projet la
+communiquera) - les sections 4.1 (requetes c/d/e, ciblees sur une seule
+unite) et 4.2 restent en attente de ce choix.
+
+**Nouveau controle demande - echoue si une valeur de `dim_classes` n'a
+aucune correspondance declaree.** Deux bases distinctes (source et
+applicative), donc deux requetes, jamais une jointure directe entre les
+deux (pas de `dblink`/FDW - voir le signalement du 27/11/2026 sur
+`dblink_connect_u`, hors de portee pour ce role de toute maniere) :
+
+```sql
+-- 1. Sur la SOURCE (etl_source_reader_role) - obtenir la liste exacte
+SELECT DISTINCT etablissement FROM dim_classes
+WHERE annee_scolaire = '2025-2026'
+ORDER BY etablissement;
+
+-- 2. Sur la base APPLICATIVE - comparer au resultat mesure (13 valeurs,
+--    voir le tableau de correspondance ci-dessous). Zero ligne attendue.
+WITH valeurs_source(valeur) AS (
+  VALUES
+    ('ECOLE_BENGUERIR_COLLEGE'), ('ECOLE_BENGUERIR_LYCEE'), ('ECOLE_BENGUERIR_PRIMAIRE'),
+    ('ECOLE_ELJADIDA_PRIMAIRE'), ('ECOLE_KHOURIBGA_COLLEGE'), ('ECOLE_KHOURIBGA_LYCEE'),
+    ('ECOLE_LAAYOUNE_PRIMAIRE'), ('ECOLE_SAFI_COLLEGE'), ('ECOLE_SAFI_LYCEE'),
+    ('ECOLE_SAFI_PRIMAIRE'), ('ECOLE_YOUSSOUFIA_COLLEGE'), ('ECOLE_YOUSSOUFIA_LYCEE'),
+    ('ECOLE_YOUSSOUFIA_PRIMAIRE')
+    -- Si une execution future de la requete 1 renvoie une 14e valeur
+    -- (nouvelle unite reelle), l'ajouter ici d'abord par mesure, jamais
+    -- par deduction.
+)
+SELECT valeur AS "non mappee - echec"
+FROM valeurs_source
+WHERE valeur NOT IN (SELECT source_unit_code FROM source_unit_mappings);
+```
+
+**Toute ligne renvoyee par cette deuxieme requete est un echec de ce
+controle** - une valeur reelle de `dim_classes.etablissement` sans
+correspondance declaree dans `source_unit_mappings`, qui partirait en
+quarantaine silencieusement au chargement. A executer **avant** le
+chargement (sur le perimetre complet des 13, meme si seule l'unite
+pilote est chargee cette fois - pour confirmer que les 12 autres sont
+bien identifiees comme "non mappees encore", pas "oubliees sans le
+savoir") et **apres**, comme verification finale.
 
 **c) Niveaux reellement utilises, pour le cycle de l'unite pilote** (le
 libelle exact du cycle primaire dans la source doit d'abord etre lu, pas
@@ -347,17 +456,47 @@ les `INSERT` suivants transcrivent directement ces resultats - zero
 valeur inventee :
 
 ```sql
-INSERT INTO units (code, name) VALUES ('<code_etablissement, resultat a>', '<nom_etablissement, resultat a>');
+-- units/levels/subjects/periods : SEULEMENT l'unite pilote pour ce
+-- premier chargement (section 4.2) - les 12 autres suivront une fois ce
+-- chargement confirme bon.
+INSERT INTO units (code, name) VALUES ('<code unite applicative, ex. BENGUERIR-COLLEGE>', '<nom lisible>');
 
 INSERT INTO levels (code, name) VALUES ('<niveau, resultat c>', '<niveau, resultat c>');  -- une ligne par niveau trouve
 
 INSERT INTO subjects (code, name) VALUES ('<code_matiere, resultat d>', '<nom_matiere, resultat d>');  -- une ligne par matiere trouvee
 
 INSERT INTO periods (unit_id, code, label)
-  VALUES ((SELECT id FROM units WHERE code = '<code_etablissement>'), '<code_evaluation, resultat e>', '<libelle_evaluation, resultat e>');  -- une ligne par periode trouvee
+  VALUES ((SELECT id FROM units WHERE code = '<code unite applicative>'), '<code_evaluation, resultat e>', '<libelle_evaluation, resultat e>');  -- une ligne par periode trouvee
+```
 
-INSERT INTO source_unit_mappings (source_unit_code, unit_id)
-  VALUES ('<valeur verifiee au point b>', (SELECT id FROM units WHERE code = '<code_etablissement>'));
+**`source_unit_mappings` : les TREIZE correspondances, saisies
+maintenant** (decision du directeur de projet, 27/11/2026) - independant
+de combien d'unites sont effectivement chargees ce tour-ci. Une
+correspondance declaree ne charge rien a elle seule (il faut aussi
+`units`/`levels`/`subjects`/`periods` pour cette unite) ; elle sert
+uniquement a ce que le controle de la page precedente ("echoue si une
+valeur de `dim_classes` n'a aucune correspondance declaree") passe pour
+les 13, pas seulement pour le pilote :
+
+```sql
+-- Les 13 unites, codes de la colonne 4 du tableau mesure ci-dessus.
+-- Prealable : creer les 13 lignes `units` (code, name) avant ce bloc -
+-- sans encore peupler leurs niveaux/matieres/periodes pour les 12
+-- non pilotes, ce qui attend leur propre chargement (section 4.2).
+INSERT INTO source_unit_mappings (source_unit_code, unit_id) VALUES
+  ('ECOLE_BENGUERIR_COLLEGE', (SELECT id FROM units WHERE code = 'BENGUERIR-COLLEGE')),
+  ('ECOLE_BENGUERIR_LYCEE', (SELECT id FROM units WHERE code = 'BENGUERIR-LYCEE')),
+  ('ECOLE_BENGUERIR_PRIMAIRE', (SELECT id FROM units WHERE code = 'BENGUERIR-PRIMAIRE')),
+  ('ECOLE_ELJADIDA_PRIMAIRE', (SELECT id FROM units WHERE code = 'EL_JADIDA-PRIMAIRE')),
+  ('ECOLE_KHOURIBGA_COLLEGE', (SELECT id FROM units WHERE code = 'KHOURIBGA-COLLEGE')),
+  ('ECOLE_KHOURIBGA_LYCEE', (SELECT id FROM units WHERE code = 'KHOURIBGA-LYCEE')),
+  ('ECOLE_LAAYOUNE_PRIMAIRE', (SELECT id FROM units WHERE code = 'LAAYOUNE-PRIMAIRE')),
+  ('ECOLE_SAFI_COLLEGE', (SELECT id FROM units WHERE code = 'SAFI-COLLEGE')),
+  ('ECOLE_SAFI_LYCEE', (SELECT id FROM units WHERE code = 'SAFI-LYCEE')),
+  ('ECOLE_SAFI_PRIMAIRE', (SELECT id FROM units WHERE code = 'SAFI-PRIMAIRE')),
+  ('ECOLE_YOUSSOUFIA_COLLEGE', (SELECT id FROM units WHERE code = 'YOUSSOUFIA-COLLEGE')),
+  ('ECOLE_YOUSSOUFIA_LYCEE', (SELECT id FROM units WHERE code = 'YOUSSOUFIA-LYCEE')),
+  ('ECOLE_YOUSSOUFIA_PRIMAIRE', (SELECT id FROM units WHERE code = 'YOUSSOUFIA-PRIMAIRE'));
 ```
 
 A executer avec un role ayant `INSERT` sur ces tables (`edutrack_schema_owner`
@@ -407,6 +546,11 @@ cas, rien n'a ete ecrit, aucun retour arriere n'est necessaire (voir section
 5).
 
 ### 4.5 Ce qu'il faut verifier juste apres, avant de considerer le run bon
+
+**Prealable, AVANT de lancer le chargement** : rejouer le controle de
+couverture des correspondances (section 4.1 - "echoue si une valeur de
+`dim_classes` n'a aucune correspondance declaree"). Zero ligne attendue
+pour les 13 valeurs, pas seulement celle de l'unite pilote.
 
 **a) Nombre de lignes par unite** :
 
@@ -535,31 +679,39 @@ Par ordre de gravite :
    selon ce qui a ecrit depuis) puis investigation avant toute nouvelle
    tentative - c'est l'invariant que ce dossier ne peut pas se permettre de
    violer, meme une fois.
-2. **Ecart entre le nombre de notes charge et le nombre de notes de la
+2. **Le controle de couverture des correspondances (section 4.1) trouve
+   une valeur `dim_classes.etablissement` sans ligne dans
+   `source_unit_mappings`, EXECUTE AVANT le chargement** - ne pas
+   lancer le chargement avant que ce controle renvoie zero ligne. C'est
+   exactement le defaut mesure le 27/11/2026 (correspondance textuelle
+   stricte qui aurait envoye la totalite des lignes en quarantaine sans
+   erreur visible) ; ce controle existe precisement pour ne jamais le
+   revivre silencieusement.
+3. **Ecart entre le nombre de notes charge et le nombre de notes de la
    source pour l'unite pilote** (verification 4.5.e, ajoutee a la
    demande explicite du directeur de projet - "un ecart silencieux est
    le defaut le plus probable d'un premier chargement") - meme un run
    `status = 'success'` ne garantit pas, a lui seul, que chaque ligne
    source a reellement ete comptee ; ne pas garder le run avant d'avoir
    explique l'ecart (voir le raisonnement complet en 4.5.e).
-3. **`status != 'success'` sur le run** (echec rattrape ou connexion perdue) -
+4. **`status != 'success'` sur le run** (echec rattrape ou connexion perdue) -
    par construction, rien n'est ecrit dans ce cas (transaction atomique) :
    aucun retour arriere technique n'est necessaire, mais le run ne doit pas
    etre retente avant d'avoir compris la cause reelle de l'echec dans les
    journaux du job.
-4. **Proportion de lignes en quarantaine anormalement elevee** (au-dela de ce
+5. **Proportion de lignes en quarantaine anormalement elevee** (au-dela de ce
    qu'un mapping encore incomplet expliquerait raisonnablement) - signale un
    probleme de `source_unit_mappings`/referentiels (section 4.1), pas une
    donnee source reellement a exclure. Ne pas garder tel quel : completer le
    mapping, recharger (le rechargement complet est idempotent - verifie,
    `tests/deny/etl-job-average-idempotency.test.js`), puis reverifier.
-5. **Nombre de lignes par unite manifestement incoherent** avec une
+6. **Nombre de lignes par unite manifestement incoherent** avec une
    connaissance reelle des effectifs (verification 4.5.a) - en trop ou en
    trop peu. Cette session ne peut pas juger ce point elle-meme (aucune
    connaissance des effectifs reels) ; si le directeur de projet juge le
    chiffre aberrant, ne pas garder le run avant d'avoir compris pourquoi
    (mapping, filtre source, ou probleme reel cote source).
-6. **`v_latest_successful_etl_run` ne reflete pas ce qui vient d'etre
+7. **`v_latest_successful_etl_run` ne reflete pas ce qui vient d'etre
    charge** (verification 4.5.c) - signe que quelque chose s'est passe
    differemment de ce que les journaux du job rapportent ; ne pas faire
    confiance a la fraicheur affichee avant d'avoir compris l'ecart.
@@ -585,17 +737,21 @@ cette date) est connue et explicable.
 5. Nommer precisement l'unite primaire pilote (section 4.2), puis extraire
    du catalogue reel de la source (requetes a/b/c/d/e, section 4.1) les
    codes a peupler - jamais une saisie a la main.
-6. Peupler les referentiels reels et `source_unit_mappings` pour cette
-   seule unite pilote, a partir des resultats de ces requetes (section 4.1).
-7. Sauvegarder la base applicative (section 3.1).
-8. Construire le job (`npx tsc ...`) et lancer le chargement pour
+6. Peupler les referentiels reels pour cette seule unite pilote, et les
+   TREIZE correspondances dans `source_unit_mappings` (decision du
+   27/11/2026 - section 4.1), a partir des resultats de ces requetes.
+7. Rejouer le controle de couverture des correspondances (section 4.1) -
+   zero ligne attendue pour les 13 valeurs. Ne pas continuer sinon.
+8. Sauvegarder la base applicative (section 3.1).
+9. Construire le job (`npx tsc ...`) et lancer le chargement pour
    l'annee scolaire 2025-2026 (section 4.4).
-9. Verifier les cinq points de la section 4.5 avant de considerer le run
-   bon - en particulier (e), la comparaison du nombre de notes au
-   nombre de notes de la source pour cette unite.
-10. Si un des criteres de la section 5 est rencontre : retour arriere par
+10. Verifier les sept points de la section 4.5 avant de considerer le run
+    bon - en particulier (e), la comparaison du nombre de notes au
+    nombre de notes de la source pour cette unite.
+11. Si un des criteres de la section 5 est rencontre : retour arriere par
     retrait cible (section 3.2, option A), investiguer, corriger,
-    recommencer a partir de l'etape 5 ou 6 selon la cause.
-11. Une fois ce chargement pilote confirme bon, etendre aux 12 autres
+    recommencer a partir de l'etape 5, 6 ou 7 selon la cause.
+12. Une fois ce chargement pilote confirme bon, etendre aux 12 autres
     unites ecole-cycle (meme methode, section 4.1, un etablissement a la
-    fois ou par lot, au choix du directeur de projet).
+    fois ou par lot, au choix du directeur de projet) - leurs
+    correspondances sont deja saisies depuis l'etape 6.
