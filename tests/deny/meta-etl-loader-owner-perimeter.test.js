@@ -31,6 +31,7 @@ const EXPECTED_OWNED_FUNCTIONS = new Set([
   "load_grade",
   "load_student_average",
   "finish_school_year_reload",
+  "fail_school_year_reload",
   "list_quarantine",
 ]);
 // classes/grades/student_averages/etl_load_runs/units/levels/subjects/periods
@@ -66,11 +67,13 @@ const EXPECTED_ROUTINE_GRANTS = new Set([
   "load_grade.etl_loader_owner.EXECUTE",
   "load_student_average.etl_loader_owner.EXECUTE",
   "finish_school_year_reload.etl_loader_owner.EXECUTE",
+  "fail_school_year_reload.etl_loader_owner.EXECUTE",
   "list_quarantine.etl_loader_owner.EXECUTE",
   "start_school_year_reload.etl_loader_role.EXECUTE",
   "load_grade.etl_loader_role.EXECUTE",
   "load_student_average.etl_loader_role.EXECUTE",
   "finish_school_year_reload.etl_loader_role.EXECUTE",
+  "fail_school_year_reload.etl_loader_role.EXECUTE",
   "list_quarantine.etl_loader_role.EXECUTE",
 ]);
 
@@ -88,7 +91,7 @@ describe("Perimetre de etl_loader_owner - jamais au-dela de la structure de char
     expect(new Set(rows.map((r) => r.relname))).toEqual(EXPECTED_OWNED_RELATIONS);
   });
 
-  it("ne possede exactement que les 5 fonctions de chargement", async () => {
+  it("ne possede exactement que les 6 fonctions de chargement", async () => {
     const { rows } = await superuser.query(`
       SELECT p.proname FROM pg_proc p
       JOIN pg_roles r ON r.oid = p.proowner
@@ -139,10 +142,10 @@ describe("Perimetre de etl_loader_owner - jamais au-dela de la structure de char
     });
   });
 
-  it("les 5 fonctions ne sont EXECUTE-ables QUE par etl_loader_owner et etl_loader_role (jamais app_role, jamais PUBLIC)", async () => {
+  it("les 6 fonctions ne sont EXECUTE-ables QUE par etl_loader_owner et etl_loader_role (jamais app_role, jamais PUBLIC)", async () => {
     const { rows } = await superuser.query(`
       SELECT routine_name, grantee, privilege_type FROM information_schema.routine_privileges
-      WHERE routine_name IN ('start_school_year_reload', 'load_grade', 'load_student_average', 'finish_school_year_reload', 'list_quarantine')
+      WHERE routine_name IN ('start_school_year_reload', 'load_grade', 'load_student_average', 'finish_school_year_reload', 'fail_school_year_reload', 'list_quarantine')
     `);
     const unexpectedGrantees = rows.filter((r) => !LEGITIMATE_GRANTEES.has(r.grantee));
     expect(unexpectedGrantees).toEqual([]);

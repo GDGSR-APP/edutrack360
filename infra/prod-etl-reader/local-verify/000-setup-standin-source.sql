@@ -54,7 +54,14 @@ CREATE TABLE public.notes_matieres (
   code_periode character varying,
   note numeric,
   note_sur numeric,
-  updated_at timestamp without time zone DEFAULT now()
+  updated_at timestamp without time zone DEFAULT now(),
+  -- Ajoutees en construisant le job ETL (point 9, 003-grants.sql) :
+  -- portee et rattachement, sans lesquelles aucune ligne n'est
+  -- chargeable.
+  annee_scolaire character varying NOT NULL,
+  etablissement character varying,
+  niveau character varying,
+  classe character varying
 );
 
 CREATE TABLE public.notes_composantes (
@@ -71,14 +78,22 @@ CREATE TABLE public.notes_composantes (
 CREATE TABLE public.moyennes_semestrielles_officielles (
   id_moyenne_sem integer PRIMARY KEY,
   code_massar character varying NOT NULL,
-  moyenne_officielle numeric NOT NULL
+  moyenne_officielle numeric NOT NULL,
+  -- Ajoutees en construisant le job ETL (point 9, 003-grants.sql) :
+  -- cette table n'a PAS sa propre colonne etablissement, contrairement a
+  -- notes_matieres - son unite se resout par jointure sur dim_classes.
+  annee_scolaire character varying NOT NULL,
+  niveau character varying NOT NULL,
+  classe character varying,
+  semestre character varying NOT NULL
 );
 
 -- RLS active, AUCUNE politique pour etl_source_reader_role - pour tester
 -- le cas "grant correct mais rien de visible" (004, controle 2). Seules
--- id, code_massar, updated_at sont recreees : les seules colonnes de
--- cette table accordees par 003-grants.sql (pass_threshold n'existe pas
--- reellement sur dim_classes - voir GAP en tete de 003-grants.sql).
+-- id, code_massar, updated_at, etablissement sont recreees : les seules
+-- colonnes de cette table accordees par 003-grants.sql (pass_threshold
+-- n'existe pas reellement sur dim_classes - voir GAP en tete de
+-- 003-grants.sql).
 CREATE TABLE public.dim_classes (
   id integer PRIMARY KEY,
   code_massar character varying NOT NULL,
@@ -86,7 +101,9 @@ CREATE TABLE public.dim_classes (
   statut_ebs boolean,
   dossier_ebs character varying,
   cohorte character varying,
-  nouveau_arrivant boolean
+  nouveau_arrivant boolean,
+  etablissement character varying,
+  annee_scolaire character varying
 );
 ALTER TABLE public.dim_classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dim_classes FORCE ROW LEVEL SECURITY;
@@ -185,12 +202,12 @@ CREATE TABLE public.dim_etablissement (
 
 INSERT INTO public.dim_eleves (id_eleve, code_massar, nom, prenom)
 VALUES (1, 'MASSAR-FAKE-0001', 'Fake', 'Student');
-INSERT INTO public.notes_matieres (id_note, code_massar, code_matiere, code_periode, note, note_sur)
-VALUES (1, 'MASSAR-FAKE-0001', 'MAT-FAKE', 'P1', 15.5, 20);
+INSERT INTO public.notes_matieres (id_note, code_massar, code_matiere, code_periode, note, note_sur, annee_scolaire, etablissement, niveau, classe)
+VALUES (1, 'MASSAR-FAKE-0001', 'MAT-FAKE', 'P1', 15.5, 20, '2025-2026', 'ETAB-FAKE', 'NIV-FAKE', 'CLASSE-FAKE');
 INSERT INTO public.notes_composantes (id_composante, code_massar, code_matiere, note_lecture, note_production_ecrite, note_oral, moyenne_composantes)
 VALUES (1, 'MASSAR-FAKE-0001', 'MAT-FAKE', 7.5, 8.0, 8.5, 8.0);
-INSERT INTO public.moyennes_semestrielles_officielles (id_moyenne_sem, code_massar, moyenne_officielle) VALUES (1, 'MASSAR-FAKE-0001', 14.2);
-INSERT INTO public.dim_classes (id, code_massar) VALUES (1, 'MASSAR-FAKE-0001');
+INSERT INTO public.moyennes_semestrielles_officielles (id_moyenne_sem, code_massar, moyenne_officielle, annee_scolaire, niveau, classe, semestre) VALUES (1, 'MASSAR-FAKE-0001', 14.2, '2025-2026', 'NIV-FAKE', 'CLASSE-FAKE', 'P1');
+INSERT INTO public.dim_classes (id, code_massar, etablissement, annee_scolaire) VALUES (1, 'MASSAR-FAKE-0001', 'ETAB-FAKE', '2025-2026');
 
 -- reltuples (utilise par 004-post-check.sql pour distinguer "table vide"
 -- de "RLS sans politique") n'est mis a jour que par ANALYZE/VACUUM - reste

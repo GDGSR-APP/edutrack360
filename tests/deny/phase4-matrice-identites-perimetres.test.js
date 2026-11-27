@@ -96,10 +96,10 @@ beforeAll(async () => {
   gradeC = grades.rows.find((r) => r.unit_id === unitC).id;
 
   const averages = await superuser.query(
-    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year)
-     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10, '2025-2026'),
-            (gen_random_uuid(), $2, $5, $7, $9, 11, '2025-2026'),
-            (gen_random_uuid(), $3, $6, $7, $10, 12, '2025-2026')
+    `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year, average_kind)
+     VALUES (gen_random_uuid(), $1, $4, $7, $8, 10, '2025-2026', 'subject'),
+            (gen_random_uuid(), $2, $5, $7, $9, 11, '2025-2026', 'subject'),
+            (gen_random_uuid(), $3, $6, $7, $10, 12, '2025-2026', 'subject')
      RETURNING id, unit_id`,
     [unitA, unitB, unitC, classA, classB, classC, subjectId, periodA, periodB, periodC]
   );

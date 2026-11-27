@@ -223,9 +223,9 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
     gradeB = grades.rows.find((r) => r.unit_id === unitB).id;
 
     const avgs = await superuser.query(
-      `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year)
-       VALUES (gen_random_uuid(), $1, $3, $5, $6, 14, '2025-2026'),
-              (gen_random_uuid(), $2, $4, $5, $7, 11, '2025-2026')
+      `INSERT INTO student_averages (student_code, unit_id, class_id, subject_id, period_id, average_value, school_year, average_kind)
+       VALUES (gen_random_uuid(), $1, $3, $5, $6, 14, '2025-2026', 'subject'),
+              (gen_random_uuid(), $2, $4, $5, $7, 11, '2025-2026', 'subject')
        RETURNING id, unit_id`,
       [unitA, unitB, classA, classB, subjectId, periodA, periodB]
     );

@@ -33,3 +33,21 @@ services:
       interval: 2s
       timeout: 2s
       retries: 20
+
+  # Gabarit de source PERSISTANT (Phase 7, job ETL) - distinct du
+  # conteneur JETABLE de infra/prod-etl-reader/local-verify/run.sh (qui se
+  # detruit a chaque execution). Celui-ci reste up pour que la suite de
+  # tests du job ETL puisse s'y connecter a repetition. Bootstrap :
+  # infra/etl-job-test/bootstrap.sh. JAMAIS la production - gabarit
+  # synthetique local uniquement.
+  postgres-source-test:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: source_super_test_local_only
+    ports:
+      - "55434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 20

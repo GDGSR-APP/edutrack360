@@ -115,6 +115,22 @@
 -- integralite de leurs colonnes accordee pour les 9 tables desormais
 -- toutes cataloguees, ce sont des tables de configuration sans donnee
 -- individuelle, aucune restriction colonne par colonne necessaire.
+--
+-- POINT 9 - GAP TROUVE EN CONSTRUISANT LE JOB ETL (2026-11-26, AVANT LE
+-- JOUR 2) : aucune colonne de PORTEE (annee scolaire) ni de RATTACHEMENT
+-- (etablissement/niveau/classe) n'etait accordee sur notes_matieres,
+-- moyennes_semestrielles_officielles, ni dim_classes (etablissement
+-- seul y manquait). Sans elles, le job ne peut determiner ni l'annee
+-- scolaire d'une ligne, ni son unite, ni son niveau, ni sa classe -
+-- aucune ligne n'aurait jamais ete chargeable, toutes seraient parties
+-- en quarantaine ou auraient fait echouer le job. Ajoute ci-dessous :
+-- annee_scolaire/etablissement/niveau/classe sur notes_matieres (les 4
+-- existent directement sur cette table, pas de jointure necessaire) ;
+-- annee_scolaire/niveau/classe sur moyennes_semestrielles_officielles
+-- (cette table n'a PAS sa propre colonne etablissement) ; etablissement
+-- sur dim_classes (necessaire pour resoudre l'unite des moyennes par
+-- jointure sur code_massar + annee_scolaire). Trouve avant jour 2 -
+-- amende maintenant, pas rattrape apres coup.
 -- ====================================================================
 
 \set ON_ERROR_STOP on
@@ -146,6 +162,19 @@ BEGIN;
   -- de fichier) - rien n'est accorde ici a ce titre.
   GRANT SELECT (updated_at) ON <SCHEMA_PLACEHOLDER>.dim_classes TO etl_source_reader_role;
   GRANT SELECT (id) ON <SCHEMA_PLACEHOLDER>.dim_classes TO etl_source_reader_role;
+  -- AJOUTE (point 9, 2026-11-26, en construisant le job ETL) : etablissement
+  -- manquait completement du perimetre initial, sur AUCUNE des 3 tables qui
+  -- en ont besoin - sans cette colonne, aucune moyenne (qui n'a pas sa
+  -- propre colonne etablissement) ne peut jamais etre rattachee a une
+  -- unite. Necessaire pour que moyennes_semestrielles_officielles puisse
+  -- resoudre son unite par jointure sur (code_massar, annee_scolaire).
+  GRANT SELECT (etablissement) ON <SCHEMA_PLACEHOLDER>.dim_classes TO etl_source_reader_role;
+  -- annee_scolaire est necessaire ICI AUSSI (trouvaille reelle, en
+  -- ecrivant la requete de jointure du job) : meme une colonne utilisee
+  -- UNIQUEMENT dans une condition de jointure (jamais selectionnee en
+  -- sortie) exige le privilege colonne par colonne - Postgres verifie
+  -- chaque colonne referencee, pas seulement celles de la liste SELECT.
+  GRANT SELECT (annee_scolaire) ON <SCHEMA_PLACEHOLDER>.dim_classes TO etl_source_reader_role;
   -- EXCLUSION EXPLICITE (point 7, voir tete de fichier) : statut_ebs,
   -- dossier_ebs, cohorte, nouveau_arrivant ne sont JAMAIS accordees ici.
 
@@ -159,6 +188,17 @@ BEGIN;
   GRANT SELECT (note_sur) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
   GRANT SELECT (updated_at) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
   GRANT SELECT (id_note) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
+  -- AJOUTE (point 9, 2026-11-26, en construisant le job ETL) : aucune
+  -- colonne de portee (annee scolaire) ni de rattachement (unite, niveau,
+  -- classe) n'etait accordee sur cette table - le job ne pouvait
+  -- litteralement pas savoir a quelle annee scolaire, unite, niveau ou
+  -- classe une note appartenait. Ces 4 colonnes existent directement sur
+  -- notes_matieres (denormalisees, pas besoin d'une jointure vers
+  -- dim_classes pour cette table precise).
+  GRANT SELECT (annee_scolaire) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
+  GRANT SELECT (etablissement) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
+  GRANT SELECT (niveau) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
+  GRANT SELECT (classe) ON <SCHEMA_PLACEHOLDER>.notes_matieres TO etl_source_reader_role;
 
   -- ------------------------------------------------------------------
   -- notes_composantes (voir notes 4 et 5 en tete de fichier : les 4
@@ -189,6 +229,20 @@ BEGIN;
   GRANT SELECT (code_massar) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
   GRANT SELECT (moyenne_officielle) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
   GRANT SELECT (id_moyenne_sem) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
+  -- AJOUTE (point 9, 2026-11-26, en construisant le job ETL) : meme gap
+  -- que notes_matieres - aucune portee ni rattachement n'etait accorde.
+  -- Cette table n'a PAS sa propre colonne etablissement (contrairement a
+  -- notes_matieres) : l'unite se resout par jointure sur dim_classes.etablissement
+  -- via (code_massar, annee_scolaire) - d'ou l'ajout symmetrique sur
+  -- dim_classes ci-dessus.
+  GRANT SELECT (annee_scolaire) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
+  GRANT SELECT (niveau) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
+  GRANT SELECT (classe) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
+  -- AJOUTE (point 9, suite, 2026-11-27, en branchant load_student_average
+  -- dans le job) : semestre manquait aussi - sans lui, le job ne peut
+  -- determiner A QUEL SEMESTRE (periode) une moyenne generale appartient.
+  -- Trouve en ecrivant la lecture reelle, pas suppose a l'avance.
+  GRANT SELECT (semestre) ON <SCHEMA_PLACEHOLDER>.moyennes_semestrielles_officielles TO etl_source_reader_role;
 
   -- ------------------------------------------------------------------
   -- REFERENTIELS : decision confirmee par le directeur de projet
