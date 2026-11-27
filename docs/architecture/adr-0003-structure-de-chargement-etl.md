@@ -26,7 +26,10 @@ incremental (volume : 3-4 imports/mois).
 n'a pas `BYPASSRLS`. `FORCE ROW LEVEL SECURITY` + `unit_isolation_select`
 sur `classes`/`periods`/`grades`/`student_averages` filtrent par
 `app.current_unit_ids` - un rechargement complet traverse plusieurs
-unites (potentiellement les 18 ecoles) dans un seul run, ce qui exigerait
+unites (potentiellement les 13 unites ecole-cycle - correction du
+27/11/2026, voir `docs/phase7/dossier-premier-chargement-reel.md`,
+section 4.1 ; ce document disait a tort "18 ecoles") dans un seul run, ce
+qui exigerait
 de poser et reposer ce contexte unite par unite si l'ecriture passait par
 un role sans `BYPASSRLS`. Meme remede que pour `find_or_create_user`
 (ADR 0001) et l'administration des grants (ADR 0002) : un role

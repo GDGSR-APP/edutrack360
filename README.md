@@ -1,6 +1,9 @@
 # EduTrack360
 
-Plateforme pour un reseau de 18 ecoles privees au Maroc. Base applicative
+Plateforme pour un reseau de 13 unites ecole-cycle privees au Maroc
+(Benguerir, Safi et Youssoufia avec primaire/college/lycee ; Khouribga
+avec college/lycee ; El Jadida et Laayoune avec le primaire seul). Base
+applicative
 PostgreSQL alimentee en lecture seule depuis une Supabase de production
 existante, jamais modifiee par l'application. Portail pour directeurs
 d'unite et direction generale. Premier livrable : le socle (identites,

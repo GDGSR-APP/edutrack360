@@ -213,6 +213,14 @@ chargement, la MEME transaction, la MEME idempotence que les notes.
   la production - le premier chargement reel reste a faire, sous le
   controle du directeur de projet. Tout ce qui precede (section 2) est
   verifie contre un gabarit de source synthetique uniquement.
+- **Phase 7 close cote construction (27/11/2026), les cinq points
+  suivants restes ouverts acceptes par le directeur de projet.**
+  Dossier complet du premier chargement reel (deploiement de la base
+  applicative, reseaux Docker + test de connectivite negatif, sauvegarde/
+  retour arriere, le chargement et ses verifications, criteres
+  d'annulation) prepare dans
+  `docs/phase7/dossier-premier-chargement-reel.md` - rien execute en
+  production, meme principe que le dossier du role de lecture.
 - **`\password` (pose interactive du mot de passe de
   `etl_source_reader_role`) jamais testee** - exige un terminal
   interactif, hors de portee de cette session.

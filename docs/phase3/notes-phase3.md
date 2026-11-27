@@ -262,7 +262,10 @@ sans grant, puis exactement l'unite A apres un grant).
 
 **8f. Question posee au directeur de projet, non tranchee ici.** Un
 utilisateur SANS AUCUN grant voit malgre tout les referentiels globaux
-(`v_units`, `v_levels`, `v_subjects` - noms des 18 ecoles, niveaux,
+(`v_units`, `v_levels`, `v_subjects` - noms des unites (ce document
+disait a tort "18 ecoles" - le reseau compte en realite 13 unites
+ecole-cycle, correction du 27/11/2026,
+`docs/phase7/dossier-premier-chargement-reel.md` section 4.1), niveaux,
 matieres), par design de la categorie `GLOBAL_VIEWS` (Phase 2). Mesure par
 execution, pas decide : est-ce acceptable qu'un compte Google Workspace
 valide mais sans aucune affectation voie la liste des noms d'etablissements

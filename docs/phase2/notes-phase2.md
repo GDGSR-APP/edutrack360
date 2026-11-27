@@ -150,7 +150,10 @@ presque ete le cas : la migration 9, qui cree les 11 vues reelles de la
 couche d'acces, suit immediatement la migration 7 dans la sequence), un
 directeur d'ecole, authentifie et scope normalement a sa seule unite via
 `app.current_unit_ids`, aurait vu les notes, moyennes, classes et periodes
-de **toutes les 18 ecoles**, pas seulement la sienne - une rupture de
+de **toutes les unites** (ce document disait a tort "18 ecoles" - le
+reseau compte en realite 13 unites ecole-cycle, correction du
+27/11/2026, `docs/phase7/dossier-premier-chargement-reel.md` section
+4.1), pas seulement la sienne - une rupture de
 confidentialite inter-unites complete, de la meme nature structurelle que
 le defaut des 33 tables sans RLS mesure sur la Supabase source, que ce
 projet existe precisement pour ne pas reproduire.

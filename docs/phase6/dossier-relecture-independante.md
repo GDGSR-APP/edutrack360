@@ -10,7 +10,10 @@ chercher de nouveaux problemes.
 
 ## 0. Contexte minimal pour orienter la lecture
 
-EduTrack360 est une plateforme pour un reseau de 18 ecoles privees au
+EduTrack360 est une plateforme pour un reseau de 13 unites ecole-cycle
+privees (correction du 27/11/2026 - ce document disait a tort "18
+ecoles" ; voir `docs/phase7/dossier-premier-chargement-reel.md` section
+4.1) au
 Maroc. Elle lit en lecture seule une base Supabase de production
 existante (jamais modifiee) et sert un portail aux directeurs d'unite et
 a la direction generale. Premiere livraison : identites/perimetres +
