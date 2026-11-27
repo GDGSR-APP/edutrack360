@@ -1,10 +1,16 @@
 # Dossier - creation du role de lecture dedie sur la base source (production)
 
-**Statut : JOUR 1 EXECUTE EN PRODUCTION LE 26/11/2026, CONFORME**
-(`etl_source_reader_role` cree, zero droit, voir "Calendrier d'execution"
-plus bas pour les sorties observees). **Jour 2 prevu le 27/11/2026** (une
-modification de production par jour, regle du directeur de projet).
-Scripts prepares et verifies par execution reelle sur un gabarit de
+**Statut : JOUR 1 ET JOUR 2 EXECUTES EN PRODUCTION (26 et 27/11/2026),
+CONFORMES.** Jour 2 avait d'abord trouve un echec reel au controle
+d'apres (44 fonctions `SECURITY DEFINER` apparentes) - **resolu par
+rejeu reel apres correction du test** : seules 10 sont effectivement
+accessibles a `etl_source_reader_role`, toutes par heritage PUBLIC, et
+aucune ne renvoie de donnees d'eleves ou d'enseignants (gestion de cles
+`pgsodium` et version de schema `graphql` - detail complet dans
+`docs/phase0/signalement-etat-source.md`, section du 27/11/2026). Point
+signale au responsable de la base source, non bloquant pour ce
+dossier. Scripts prepares et verifies par execution reelle sur un
+gabarit de
 source local (conteneur PostgreSQL 15 jetable, detruit apres chaque
 execution, topologie de roles reproduite d'apres la mesure reelle du
 directeur de projet). Cette session n'a JAMAIS eu de connexion a la base
@@ -633,13 +639,23 @@ topologie `supabase_admin`/`postgres` incluse.**
   **Jour 1 clos. Prochaine operation de production : jour 2, le
   27/11/2026** (regle du directeur de projet : une modification de
   production par jour).
-- **Jour 2** : completer `<SCHEMA_PLACEHOLDER>` (seul placeholder
-  restant) dans `003-grants.sql` ET `004-post-check.sql` ; executer
-  `003-grants.sql` en dry-run (`ROLLBACK`), puis en reel (`COMMIT`) ;
-  activer `LOGIN` + poser le mot de passe (`\password`, interactif) ;
-  puis `004-post-check.sql` **en se connectant comme
-  `etl_source_reader_role`** - le controle 3bis doit passer `PASS` (aucun
-  acces a la liste d'exclusion explicite).
+- **Jour 2 - EXECUTE LE 27/11/2026, CONFORME.** `003-grants.sql`
+  applique (dry-run puis reel), `LOGIN` + mot de passe poses
+  (`\password`, interactif, jamais dans un fichier - voir l'echange avec
+  le directeur de projet sur la generation/conservation du mot de
+  passe), `004-post-check.sql` execute connecte comme
+  `etl_source_reader_role`. **Premier passage du controle 6 : echec
+  apparent** (44 fonctions `SECURITY DEFINER` rapportees), du a une
+  confusion heritage-PUBLIC/octroi-nomme dans le test, corrigee le jour
+  meme. **Rejeu reel sur production, apres correction : 10 fonctions
+  seulement accessibles (toutes par heritage PUBLIC, zero octroi
+  nomme)** - 7 `pgsodium` (gestion de cles/masquage), 2 `graphql`
+  (version de schema) ; `dblink_connect_u` et `pgbouncer.get_auth`
+  confirmes non accessibles. Tous les autres controles sont passes, y
+  compris le controle 3bis (liste d'exclusion explicite - `PASS`, aucun
+  acces). Analyse complete dans
+  `docs/phase0/signalement-etat-source.md`, section du 27/11/2026 -
+  point signale au responsable de la source, non bloquant.
 - `001a`/`001b` sont prets, verifies localement, utilisables a tout
   moment sous `supabase_admin` si une erreur doit etre annulee -
   comparer le resultat a un snapshot pris avec

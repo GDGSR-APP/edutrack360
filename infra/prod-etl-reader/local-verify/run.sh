@@ -118,7 +118,10 @@ WARN_COUNT=$(grep -c "WARNING:" /tmp/log-004-ref.txt || true)
 echo "Reference 004 : $PASS_COUNT PASS, $WARN_COUNT WARNING (attendu : exactement 3 WARNING - heritage PUBLIC sur la fonction DEFINER factice, RLS active signalee sur dim_classes, et l'echec operationnel qui en decoule)"
 [ "$WARN_COUNT" = "3" ] || { fail "nombre de WARNING inattendu en reference ($WARN_COUNT, attendu 3)"; cat /tmp/log-004-ref.txt; }
 assert_contains /tmp/log-004-ref.txt "ECHEC OPERATIONNEL - public.dim_classes"
-assert_contains /tmp/log-004-ref.txt "ECHEC OU HERITAGE PUBLIC.*admin_reset_password"
+assert_contains /tmp/log-004-ref.txt "CONSTAT - heritage PUBLIC preexistant.*admin_reset_password"
+# Jamais en ECHEC dans la reference : aucun octroi NOMME au role n'existe
+# dans le gabarit tel que 003-grants.sql le construit.
+! grep -q "ECHEC - EXECUTE accorde NOMMEMENT" /tmp/log-004-ref.txt || fail "la reference ne doit jamais avoir d'octroi NOMME au role sur une fonction DEFINER"
 
 echo ""
 echo "=== Preuve de propriete : AUCUN droit existant modifie (passe propre, AVANT toute mutation de test) ==="
@@ -235,8 +238,20 @@ mutate_and_check m5 "Mutation 5 : CREATE herite" \
 echo "--- Mutation 6 (sens inverse) : PUBLIC EXECUTE revoque sur la fonction DEFINER ---"
 psql_super -c "REVOKE EXECUTE ON FUNCTION public.admin_reset_password(uuid) FROM PUBLIC;" > /dev/null
 psql_role -f /tmp/004-post-check-resolved.sql > "$WORKDIR/log-mut6.txt" 2>&1
-assert_contains "$WORKDIR/log-mut6.txt" "PASS - aucun EXECUTE sur les"
+assert_contains "$WORKDIR/log-mut6.txt" "PASS - aucun EXECUTE \(ni PUBLIC ni nomme\) sur les"
 psql_super -c "GRANT EXECUTE ON FUNCTION public.admin_reset_password(uuid) TO PUBLIC;" > /dev/null
+
+echo "--- Mutation 6bis : octroi NOMME au role (pas PUBLIC) sur la fonction DEFINER - doit etre un ECHEC distinct du constat PUBLIC ---"
+psql_super -c "GRANT EXECUTE ON FUNCTION public.admin_reset_password(uuid) TO etl_source_reader_role;" > /dev/null
+psql_role -f /tmp/004-post-check-resolved.sql > "$WORKDIR/log-mut6bis.txt" 2>&1
+assert_contains "$WORKDIR/log-mut6bis.txt" "ECHEC - EXECUTE accorde NOMMEMENT.*admin_reset_password"
+# Le constat PUBLIC doit rester present EN PARALLELE - un octroi nomme
+# en plus de PUBLIC ne doit pas faire disparaitre le constat PUBLIC.
+assert_contains "$WORKDIR/log-mut6bis.txt" "CONSTAT - heritage PUBLIC preexistant.*admin_reset_password"
+psql_super -c "REVOKE EXECUTE ON FUNCTION public.admin_reset_password(uuid) FROM etl_source_reader_role;" > /dev/null
+psql_role -f /tmp/004-post-check-resolved.sql > "$WORKDIR/log-mut6bis-revert.txt" 2>&1
+! grep -q "ECHEC - EXECUTE accorde NOMMEMENT" "$WORKDIR/log-mut6bis-revert.txt" || fail "l'octroi nomme devrait avoir disparu apres REVOKE"
+assert_contains "$WORKDIR/log-mut6bis-revert.txt" "CONSTAT - heritage PUBLIC preexistant.*admin_reset_password"
 
 mutate_and_check m7 "Mutation 7 : colonne de la liste d'exclusion explicite (statut_ebs)" \
   "GRANT SELECT (statut_ebs) ON public.dim_eleves TO etl_source_reader_role;" \

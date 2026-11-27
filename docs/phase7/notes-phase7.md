@@ -14,11 +14,18 @@ premier uniquement pour le contexte.
 ### 1.1 Volet source (resume - detail dans le dossier dedie)
 
 - `etl_source_reader_role` : lecture colonne par colonne, perimetre A5,
-  14 tables confirmees. **Jour 1 execute en production (26/11/2026),
-  conforme.** Jour 2 (octroi des droits + controle d'apres) prevu le
-  27/11/2026, sous le controle du directeur de projet - **cette session
-  ne s'est jamais connectee a la production et ne s'y connectera
-  jamais.**
+  14 tables confirmees. **Jour 1 (26/11/2026) et jour 2 (27/11/2026)
+  executes en production, conformes.** Jour 2 avait d'abord trouve un
+  echec apparent au controle d'apres (44 fonctions `SECURITY DEFINER`
+  rapportees) - du a une confusion heritage-PUBLIC/octroi-nomme dans le
+  test, corrigee le jour meme et **verifiee par rejeu reel sur
+  production** : seules 10 fonctions sont effectivement accessibles,
+  toutes par heritage PUBLIC, aucune ne renvoyant de donnees d'eleves ou
+  d'enseignants (detail complet dans
+  `docs/phase0/signalement-etat-source.md`, section du 27/11/2026).
+  Cette session ne s'est jamais connectee a la production et ne s'y
+  connectera jamais - jour 1 et jour 2 ont ete executes par le directeur
+  de projet lui-meme.
 - `003-grants.sql` corrige trois fois en construisant le volet
   applicatif (point 9) : `annee_scolaire`/`etablissement`/`niveau`/
   `classe` sur `notes_matieres` et `moyennes_semestrielles_officielles`,
@@ -190,10 +197,22 @@ chargement, la MEME transaction, la MEME idempotence que les notes.
 
 ## 3. Ce qui reste ouvert
 
-- **Jour 2 de la lecture source pas encore execute en production**
-  (prevu le 27/11/2026, sous le controle du directeur de projet) - le
-  job ETL n'a donc jamais lu une seule ligne reelle. Tout ce qui precede
-  est verifie contre un gabarit de source synthetique.
+- **RESOLU - le controle d'apres du jour 2 avait rapporte 44 fonctions
+  `SECURITY DEFINER` apparentes, chiffre gonfle par une confusion
+  heritage-PUBLIC/octroi-nomme dans le test (`004-post-check.sql`,
+  controle 6), corrigee le jour meme et verifiee par rejeu reel sur
+  production.** Seules 10 fonctions sont effectivement accessibles,
+  toutes par heritage PUBLIC (zero octroi nomme) - 7 `pgsodium`
+  (gestion de cles/masquage), 2 `graphql` (version de schema).
+  `dblink_connect_u` et `pgbouncer.get_auth` confirmes non accessibles.
+  Aucune des 10 ne renvoie de donnees d'eleves ou d'enseignants - point
+  signale au responsable de la source, non bloquant. Detail complet
+  (les trois questions du directeur de projet et leurs reponses) dans
+  `docs/phase0/signalement-etat-source.md`, section du 27/11/2026.
+- Le job ETL n'a cependant toujours jamais lu une seule ligne reelle de
+  la production - le premier chargement reel reste a faire, sous le
+  controle du directeur de projet. Tout ce qui precede (section 2) est
+  verifie contre un gabarit de source synthetique uniquement.
 - **`\password` (pose interactive du mot de passe de
   `etl_source_reader_role`) jamais testee** - exige un terminal
   interactif, hors de portee de cette session.

@@ -450,30 +450,85 @@ END $$;
 -- ------------------------------------------------------------------
 -- 6. Fonctions SECURITY DEFINER : balayage par pg_proc.prosecdef, pas une
 -- liste de noms a tenir a jour a la main.
+--
+-- CORRECTION (point signale par le directeur de projet, 2026-11-27,
+-- apres le jour 2 reel) : has_function_privilege(signature, 'EXECUTE')
+-- SANS argument de role verifie le privilege EFFECTIF du role courant -
+-- il NE DISTINGUE PAS un octroi herite de PUBLIC d'un octroi NOMME au
+-- role. Verifie par execution locale (deux fixtures, l'une accordee a
+-- PUBLIC, l'autre nommement a un role de test) : la version precedente
+-- de ce controle rapportait les deux de maniere identique, sans aucun
+-- moyen de les separer dans sa sortie. Corrige en explosant proacl
+-- directement (aclexplode) : grantee = 0 est PUBLIC (confirme par
+-- execution - aucune ligne pg_roles ne correspond a l'oid 0), tout
+-- autre grantee est un role nomme.
+--
+-- SECONDE TROUVAILLE, EN VERIFIANT CETTE CORRECTION PAR EXECUTION (pas
+-- seulement relue) : proacl est NULL par defaut tant qu'aucun GRANT/
+-- REVOKE n'a jamais touche une fonction - aclexplode(NULL) ne renvoie
+-- AUCUNE ligne, alors que has_function_privilege() renvoie bien TRUE
+-- pour un role quelconque dans ce cas (la regle par defaut de Postgres,
+-- "PUBLIC a EXECUTE sur les fonctions", s'applique sans jamais etre
+-- materialisee en ligne d'ACL). Confirme par deux fonctions de test :
+-- l'une jamais touchee (proacl NULL, EXECUTE visible pour un role
+-- quelconque) et l'autre explicitement restreinte
+-- (REVOKE ... FROM PUBLIC puis GRANT a un seul role nomme - proacl
+-- devient {ce_role=X/...}, EXECUTE invisible pour un role quelconque).
+-- C'est exactement le motif qui explique dblink_connect_u : si son ACL
+-- reelle est restreinte comme le releve du 26/11 le montre, elle ne
+-- doit PAS apparaitre dans via_public ci-dessous - seul un veritable
+-- NULL (jamais touche) ou une ligne PUBLIC explicite doit y apparaitre.
+--
+-- Un heritage PUBLIC preexistant (NULL ou explicite) n'est PAS un echec
+-- de cette operation - c'est l'etat de la base source, hors perimetre
+-- de ce dossier (corriger modifierait un droit existant sur la source) :
+-- AVERTISSEMENT, avec son propre decompte, a signaler dans
+-- docs/phase0/signalement-etat-source.md. Seul un octroi NOMME au role
+-- (qui viendrait de ce dossier ou d'une erreur de GRANT) est un ECHEC
+-- reel de ce controle.
 -- ------------------------------------------------------------------
 DO $$
 DECLARE
   r RECORD;
-  bad TEXT[];
+  via_public TEXT[];
+  via_role_nomme TEXT[];
   total INT := 0;
 BEGIN
   FOR r IN
-    SELECT p.oid::regprocedure AS signature
+    SELECT p.oid::regprocedure AS signature, p.proacl
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE p.prosecdef
       AND n.nspname NOT IN ('pg_catalog', 'information_schema')
   LOOP
     total := total + 1;
-    IF has_function_privilege(r.signature, 'EXECUTE') THEN
-      bad := array_append(bad, r.signature::TEXT);
+
+    IF r.proacl IS NULL OR EXISTS (
+      SELECT 1 FROM aclexplode(r.proacl) ae
+      WHERE ae.grantee = 0 AND ae.privilege_type = 'EXECUTE'
+    ) THEN
+      via_public := array_append(via_public, r.signature::TEXT);
+    END IF;
+
+    IF r.proacl IS NOT NULL AND EXISTS (
+      SELECT 1 FROM aclexplode(r.proacl) ae
+      JOIN pg_roles gr ON gr.oid = ae.grantee
+      WHERE gr.rolname = 'etl_source_reader_role' AND ae.privilege_type = 'EXECUTE'
+    ) THEN
+      via_role_nomme := array_append(via_role_nomme, r.signature::TEXT);
     END IF;
   END LOOP;
 
-  IF bad IS NOT NULL THEN
-    RAISE WARNING 'ECHEC OU HERITAGE PUBLIC PREEXISTANT - EXECUTE accorde sur % fonction(s) SECURITY DEFINER sur % trouvees : % - a signaler dans docs/phase0/signalement-etat-source.md, PAS a corriger ici (corriger modifierait un droit existant sur la base source)', array_length(bad, 1), total, bad;
-  ELSE
-    RAISE NOTICE 'PASS - aucun EXECUTE sur les % fonctions SECURITY DEFINER trouvees', total;
+  IF via_public IS NOT NULL THEN
+    RAISE WARNING 'CONSTAT - heritage PUBLIC preexistant sur % fonction(s) SECURITY DEFINER sur % trouvees (pas un echec de cette operation, etat de la source) : % - a signaler dans docs/phase0/signalement-etat-source.md', array_length(via_public, 1), total, via_public;
+  END IF;
+
+  IF via_role_nomme IS NOT NULL THEN
+    RAISE WARNING 'ECHEC - EXECUTE accorde NOMMEMENT a etl_source_reader_role (pas par heritage PUBLIC) sur % fonction(s) SECURITY DEFINER : % - viendrait de ce dossier ou d''une erreur de GRANT, a corriger', array_length(via_role_nomme, 1), via_role_nomme;
+  END IF;
+
+  IF via_public IS NULL AND via_role_nomme IS NULL THEN
+    RAISE NOTICE 'PASS - aucun EXECUTE (ni PUBLIC ni nomme) sur les % fonctions SECURITY DEFINER trouvees', total;
   END IF;
 END $$;
 
