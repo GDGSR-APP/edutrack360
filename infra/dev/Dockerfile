@@ -12,9 +12,10 @@ RUN npx tsc --project tsconfig.json --outDir dist --module commonjs --noEmit fal
 
 FROM ${NODE_IMAGE} AS generateur
 WORKDIR /app
-ENV NODE_ENV=production
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+# Dependances de DEV conservees : exceljs (ecriture des classeurs .xlsx) est une dependance de dev.
+# Image de dev local uniquement, jamais deployee (distincte de infra/etl/Dockerfile).
+RUN npm ci --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
 RUN mkdir -p /sortie && chown node:node /sortie
 USER node

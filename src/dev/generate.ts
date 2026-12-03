@@ -92,11 +92,24 @@ export interface Assignment {
   nom: string;
   prenom: string;
   anneeScolaire: string;
+  /** AAAA-MM-JJ (dates Excel reelles dans le classeur). */
   dateDebut: string;
+  /** AAAA-MM-JJ, ou "" = jusqu'a la fin de l'annee scolaire. */
   dateFin: string;
 }
+/** Referentiel officiel des enseignants (fictif ici) : source de verite, l'import ne cree jamais d'enseignant. */
+export interface TeacherRef {
+  matricule: string;
+  nom: string;
+  prenom: string;
+  emploi: string;
+  discipline: string;
+  codeDiscipline: string;
+  site: string;
+  cycle: string;
+}
 export interface CasLimite {
-  cas: "notes_manquantes" | "arrivee_s2" | "zero" | "transfert_sortant" | "transfert_inter_unite" | "classe_petit_effectif" | "enseignant_deux_unites";
+  cas: "notes_manquantes" | "arrivee_s2" | "zero" | "transfert_sortant" | "transfert_inter_unite" | "classe_petit_effectif" | "enseignant_deux_unites" | "enseignant_sans_affectation";
   unit: string;
   className: string;
   student: string | null;
@@ -111,8 +124,13 @@ export interface Dataset {
   grades: GradeRec[];
   averages: AvgRec[];
   assignments: Assignment[];
+  /** Referentiel des enseignants : tous les enseignants affectes + un enseignant SANS affectation. */
+  teachers: TeacherRef[];
   casLimites: CasLimite[];
 }
+
+/** Disciplines fermees du canevas (liste deroulante) : code interne -> libelle sans accent. */
+export const DISCIPLINES_CANEVAS: Record<string, string> = { ARABE: "Arabe", FRANCAIS: "Francais", MATHS: "Mathematiques" };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -133,6 +151,7 @@ export function generate(partial: Partial<Params> = {}): Dataset {
     grades: [],
     averages: [],
     assignments: [],
+    teachers: [],
     casLimites: [],
   };
 
@@ -242,19 +261,23 @@ export function generate(partial: Partial<Params> = {}): Dataset {
       .filter((c) => c.unit === unit.code)
       .forEach((cls, ci) => {
         subjects.forEach((subject, si) => {
+          // Liste fermee du canevas : Francais, Arabe, Mathematiques (sans accent). Les autres
+          // matieres du cycle existent pour les notes mais ne sont pas des disciplines du canevas.
+          if (!(subject in DISCIPLINES_CANEVAS)) return;
           const n = String(((ci + si) % POOL) + 1).padStart(3, "0");
           ds.assignments.push({
             unit: unit.code,
             level: cls.level,
             className: cls.name,
-            subject,
+            subject: DISCIPLINES_CANEVAS[subject],
             matricule: `FICT-${String(UNITS.indexOf(unit) + 1).padStart(2, "0")}-${n}`,
             nom: `Fictif ${unit.code} ${n}`,
             prenom: "Enseignant",
             anneeScolaire: params.anneeScolaire,
             // Periode de l'affectation : hypothese de dev (annee scolaire entiere), pas une regle metier.
-            dateDebut: `${params.anneeScolaire.slice(0, 4)}-09-01`,
-            dateFin: `${params.anneeScolaire.slice(5, 9)}-06-30`,
+            dateDebut: `${params.anneeScolaire.slice(0, 4)}-09-07`,
+            // date_fin vide = jusqu'a la fin de l'annee scolaire ; une ligne sur sept a une fin anticipee.
+            dateFin: (ci + si) % 7 === 0 ? `${params.anneeScolaire.slice(5, 9)}-01-30` : "",
           });
         });
       });
@@ -266,7 +289,7 @@ export function generate(partial: Partial<Params> = {}): Dataset {
     const unites = ["BENGUERIR-COLLEGE", "BENGUERIR-LYCEE"];
     const partage = { matricule: "FICT-PARTAGE-001", nom: "Fictif Partage 001", prenom: "Enseignant" };
     for (const u of unites) {
-      const a = ds.assignments.find((x) => x.unit === u && x.subject === "ANGLAIS")!;
+      const a = ds.assignments.find((x) => x.unit === u && x.subject === "Francais")!;
       Object.assign(a, partage);
     }
     ds.casLimites.push({
@@ -274,8 +297,29 @@ export function generate(partial: Partial<Params> = {}): Dataset {
       unit: unites[0],
       className: "",
       student: null,
-      detail: `${partage.matricule} affecte dans ${unites.join(" et ")} (ANGLAIS, premiere classe de chaque unite)`,
+      detail: `${partage.matricule} affecte dans ${unites.join(" et ")} (Francais, premiere classe de chaque unite)`,
     });
   }
+
+  // Referentiel officiel (fictif) : un enregistrement par matricule affecte...
+  const vus = new Map<string, TeacherRef>();
+  for (const a of ds.assignments) {
+    if (vus.has(a.matricule)) continue;
+    const u = UNITS.find((x) => x.code === a.unit)!;
+    vus.set(a.matricule, {
+      matricule: a.matricule, nom: a.nom, prenom: a.prenom, emploi: "Enseignant",
+      discipline: a.subject, codeDiscipline: `DISC-${a.subject.toUpperCase()}`, site: a.unit, cycle: u.cycle,
+    });
+  }
+  ds.teachers = [...vus.values()];
+  // ... plus un enseignant SANS affectation : invisible des vues de perimetre, visible de l'administrateur central.
+  ds.teachers.push({
+    matricule: "FICT-00-001", nom: "Fictif Sans Affectation 001", prenom: "Enseignant", emploi: "Enseignant",
+    discipline: "Francais", codeDiscipline: "DISC-FRANCAIS", site: "BENGUERIR-COLLEGE", cycle: "COLLEGE",
+  });
+  ds.casLimites.push({
+    cas: "enseignant_sans_affectation", unit: "BENGUERIR-COLLEGE", className: "", student: null,
+    detail: "FICT-00-001 present dans le referentiel, aucune affectation : invisible des vues de perimetre",
+  });
   return ds;
 }

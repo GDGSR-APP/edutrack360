@@ -141,8 +141,29 @@ hors zone validee, fichier refait a la main), pas la saisie libre.
 6. **Pas de regle pour un fichier a plusieurs unites** : le controle de perimetre suffit. « Un
    etablissement par fichier » est une consigne aux directeurs, pas un invariant technique.
 
-**QUESTION OUVERTE (a trancher par le directeur de projet)** : l'import cree-t-il les enseignants, ou
-doivent-ils preexister (referentiel officiel : matricule, nom, prenom, emploi, discipline, code
-discipline, site, cycle) ? Implications dans chaque cas : voir le message de l'etape. Tant que ce n'est
-pas tranche, le modele de donnees de l'import n'est pas ecrit.
+**Enseignants : option A retenue (03/12/2026).** Le referentiel officiel (matricule, nom, prenom, emploi, discipline,
+code discipline, site, cycle) est charge d'abord ; l'import ne cree JAMAIS d'enseignant (l'option B aurait
+fabrique une source de verite parallele, et une faute de matricule aurait cree un enseignant fantome).
+- Nouveau motif `matricule_inconnu`. Message impose : « matricule absent du referentiel enseignants, faire
+  mettre a jour le referentiel avant de relancer ».
+- L'administrateur central doit pouvoir voir la table entiere des enseignants (c'est lui qui la tient) ; un
+  enseignant sans affectation reste invisible des vues de perimetre. A prevoir : vue/fonction reservee au role.
+- Le referentiel contient de vrais noms : donnee de production. En dev, un referentiel FICTIF est genere.
 
+**Le canevas est un classeur .xlsx** (onglets Consignes/Affectations/Listes ; en-tete ligne 3 ; aide ligne 4 ;
+exemples lignes 5-7 ; donnees ligne 8 ; listes deroulantes ; vraies dates ; `date_fin` vide = fin d'annee ;
+annee = 2026-2027 seulement ; disciplines = Francais, Arabe, Mathematiques ; niveaux 4AP..2BAC). L'import le lit
+directement.
+
+**A TRANCHER pour l'import (les classeurs generes les couvrent, `motif_vise` = `a_decider`)** :
+1. Lignes d'exemple non supprimees : IGNOREES silencieusement, ignorees avec mention au rapport, ou en
+   quarantaine ? Proposition : reconnaitre les trois lignes d'exemple EXACTES (toutes les cellules identiques)
+   et les ignorer en le disant ; toute ligne partiellement modifiee est une donnee.
+2. Lignes d'exemple SUPPRIMEES (et non videes) : les donnees ne commencent plus ligne 8. Proposition : ne pas
+   figer la ligne 8 ; retrouver l'en-tete par son contenu, ignorer la ligne d'aide, lire jusqu'a la fin.
+3. Dates collees comme TEXTE : les accepter (JJ/MM/AAAA, AAAA-MM-JJ) ou les mettre en quarantaine ?
+4. Annee hors liste (2025-2026) : motif propose `annee_scolaire_inconnue` (absent de la liste du directeur).
+5. Onglet ou en-tete renomme : fichier entier rejete (structure invalide), pas ligne par ligne.
+6. Lignes vides intercalees : ignorees.
+7. Les autres disciplines du cycle (Physique-chimie, SVT...) n'ont pas d'affectation : la liste fermee a trois
+   valeurs est-elle complete ?

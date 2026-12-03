@@ -8,7 +8,7 @@
  * n'est pas local/le conteneur de dev.
  *
  *   --classes-par-niveau=N  --eleves-par-classe=N  --graine=TEXTE
- *   --sortie=DOSSIER  (ecrit affectations.csv + affectations/<UNITE>.csv, cas-limites.json, [evaluations.json])
+ *   --sortie=DOSSIER  (ecrit affectations/<UNITE>.xlsx, affectations-reconstruits/, referentiel-enseignants.csv, cas-limites.json, [evaluations.json])
  *   --evaluations     (exporte aussi le detail CC1..EXCERT, sans table cible en base)
  *   --sans-base       (n'ecrit PAS en base : fichiers seulement)
  */
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { generate, DEFAUTS, type Dataset, type Params } from "./generate";
 import { detUuid } from "./prng";
-import { toCsv, fichiersReconstruits } from "./affectations";
+import { classeurUnite, fichiersReconstruits, referentielCsv } from "./affectations";
 import { LEVEL_NAMES, SUBJECT_NAMES, PERIODS, UNITS } from "./structure";
 
 function parseArgs(argv: string[]) {
@@ -141,24 +141,26 @@ async function main() {
   };
   if (typeof o["sortie"] === "string") {
     mkdirSync(o["sortie"], { recursive: true });
-    writeFileSync(join(o["sortie"], "affectations.csv"), toCsv(ds.assignments), "utf8");
-    // Un fichier par unite : le canevas arrive de chaque directeur separement.
+    // Un classeur .xlsx par unite : le canevas arrive de chaque directeur separement.
     // Dossier vide a chaque execution : un canevas d'une unite renommee/retiree ne doit pas survivre.
     rmSync(join(o["sortie"], "affectations"), { recursive: true, force: true });
+    rmSync(join(o["sortie"], "affectations.csv"), { force: true });
     mkdirSync(join(o["sortie"], "affectations"), { recursive: true });
     for (const u of ds.units)
-      writeFileSync(join(o["sortie"], "affectations", `${u.code}.csv`), toCsv(ds.assignments.filter((a) => a.unit === u.code)), "utf8");
-    // Fichiers RECONSTRUITS (valeurs collees, hors zone validee, refaits a la main) : dossier a part,
-    // vide a chaque execution, avec un index.
+      writeFileSync(join(o["sortie"], "affectations", `${u.code}.xlsx`), await classeurUnite(ds.assignments.filter((a) => a.unit === u.code)));
+    // Classeurs RECONSTRUITS (structure abimee, valeurs collees, hors zone validee, refaits a la main,
+    // un par motif de quarantaine) : dossier a part, vide a chaque execution, avec un index.
     rmSync(join(o["sortie"], "affectations-reconstruits"), { recursive: true, force: true });
     mkdirSync(join(o["sortie"], "affectations-reconstruits"), { recursive: true });
-    const rec = fichiersReconstruits(ds.assignments);
-    for (const f of rec) writeFileSync(join(o["sortie"], "affectations-reconstruits", f.fichier), f.contenu, "utf8");
+    const rec = await fichiersReconstruits(ds.assignments);
+    for (const f of rec) writeFileSync(join(o["sortie"], "affectations-reconstruits", f.fichier), f.contenu);
     writeFileSync(
       join(o["sortie"], "affectations-reconstruits", "index.json"),
       JSON.stringify(rec.map((f) => ({ fichier: f.fichier, cas: f.cas, motif_vise: f.motifVise, description: f.description })), null, 2),
       "utf8"
     );
+    // Referentiel officiel des enseignants (FICTIF, format provisoire) : l'import ne cree jamais d'enseignant.
+    writeFileSync(join(o["sortie"], "referentiel-enseignants.csv"), referentielCsv(ds.teachers), "utf8");
     writeFileSync(join(o["sortie"], "cas-limites.json"), JSON.stringify(ds.casLimites, null, 2), "utf8");
     writeFileSync(join(o["sortie"], "inscriptions.json"), JSON.stringify(ds.enrollments, null, 2), "utf8");
     if (o["evaluations"]) writeFileSync(join(o["sortie"], "evaluations.json"), JSON.stringify(ds.evals), "utf8");

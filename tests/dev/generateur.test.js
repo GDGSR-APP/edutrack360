@@ -3,10 +3,14 @@
  * Prouve la structure demandee ET la presence des cas limites - un
  * generateur qui ne produirait que des donnees propres ne prouverait rien.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { generate } from "../../src/dev/generate.ts";
 import { evaluationsFor, UNITS, LEVELS_BY_CYCLE } from "../../src/dev/structure.ts";
-import { toCsv, COLONNES, LIBELLE_CANEVAS, libelleCanevas, fichiersReconstruits } from "../../src/dev/affectations.ts";
+import ExcelJS from "exceljs";
+import {
+  COLONNES, ONGLETS, ANNEES, DISCIPLINES, NIVEAUX, EXEMPLES, FORMAT_DATE, LIBELLE_CANEVAS, libelleCanevas,
+  classeurUnite, fichiersReconstruits, referentielCsv,
+} from "../../src/dev/affectations.ts";
 
 const ds = generate();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -126,12 +130,6 @@ describe("fictif, deterministe, rejouable", () => {
     expect(big.casLimites.length).toBe(ds.casLimites.length);
     expect(() => generate({ elevesParClasse: 3 })).toThrow();
   });
-  it("canevas d'affectations : une ligne par classe x matiere, colonnes du modele", () => {
-    const csv = toCsv(ds.assignments).replace(/^﻿/, "").trim().split("\r\n");
-    expect(csv[0]).toBe(COLONNES.join(";"));
-    expect(csv.length - 1).toBe(ds.assignments.length);
-  });
-
   // Les 13 valeurs EXACTES de la colonne code_etablissement du canevas (directeur de projet, 03/12/2026).
   const CANEVAS_13 = [
     "ECOLE BENGUERIR_PRIMAIRE", "ECOLE BENGUERIR_COLLEGE", "ECOLE BENGUERIR_LYCEE",
@@ -142,38 +140,130 @@ describe("fictif, deterministe, rejouable", () => {
   const ENTETE_REEL =
     "annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin";
   const K = { annee: 0, unite: 1, matricule: 2, nom: 3, prenom: 4, discipline: 5, niveau: 6, classe: 7, debut: 8, fin: 9 };
-  // Lignes de donnees (sans en-tete), separateur ';' ou ','.
-  const lignes = (csv, sep = ";") => csv.replace(/^﻿/, "").trim().split("\r\n").slice(1).map((l) => l.split(sep));
-  const cellulesUnite = (csv, sep = ";") => lignes(csv, sep).map((c) => c[K.unite]);
 
-  it("canevas : EN-TETE EXACT du modele reel (10 colonnes, dans l'ordre)", () => {
+  // --- lecture d'un classeur (aller-retour reel : on relit les octets produits)
+  const lire = async (buf) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    return wb;
+  };
+  const val = (c) => (c.value === undefined ? null : c.value);
+  const ligne = (ws, r) => Array.from({ length: 10 }, (_, i) => val(ws.getCell(r, i + 1)));
+  const vide = (l) => l.every((v) => v === null || (typeof v === "string" && v.trim() === ""));
+  const donnees = (ws, debut) => {
+    const out = [];
+    for (let r = debut; r <= ws.rowCount; r++) {
+      const l = ligne(ws, r);
+      if (!vide(l)) out.push({ r, c: l });
+    }
+    return out;
+  };
+  const jjmmaaaa = (d) => (d instanceof Date ? `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}` : d ?? "");
+  const enTexte = (l) => l.map((v) => (v instanceof Date ? jjmmaaaa(v) : v ?? "")).join(";");
+
+  const laayoune = () => ds.assignments.filter((a) => a.unit === "LAAYOUNE-PRIMAIRE");
+
+  it("classeur : trois onglets Consignes, Affectations, Listes, dans cet ordre", async () => {
+    const wb = await lire(await classeurUnite(laayoune()));
+    expect(wb.worksheets.map((w) => w.name)).toEqual([...ONGLETS]);
+    expect(ONGLETS).toEqual(["Consignes", "Affectations", "Listes"]);
+  });
+
+  it("classeur : titre et sous-titre FUSIONNES (lignes 1-2), EN-TETE exact en ligne 3, aide en italique ligne 4", async () => {
+    const ws = (await lire(await classeurUnite(laayoune()))).getWorksheet("Affectations");
+    expect(Object.keys(ws._merges).sort()).toEqual(["A1", "A2"]);
+    expect(ws.getCell("A1").isMerged && ws.getCell("J2").isMerged).toBe(true);
     expect(COLONNES.join(";")).toBe(ENTETE_REEL);
-    expect(toCsv(ds.assignments).replace(/^﻿/, "").split("\r\n")[0]).toBe(ENTETE_REEL);
-    for (const c of lignes(toCsv(ds.assignments))) expect(c).toHaveLength(10);
-  });
-
-  it("canevas : la colonne d'unite porte le libelle du canevas, JAMAIS le code applicatif", () => {
-    expect(Object.values(LIBELLE_CANEVAS).sort()).toEqual([...CANEVAS_13].sort());
-    for (const u of ds.units) expect(LIBELLE_CANEVAS[u.code], u.code).toBeTruthy();
-    const valeurs = new Set(cellulesUnite(toCsv(ds.assignments)));
-    expect([...valeurs].sort()).toEqual([...CANEVAS_13].sort());
-    for (const v of valeurs) expect(v).not.toMatch(/-/); // les codes applicatifs portent un tiret
-  });
-
-  it("canevas : annee en colonne, matricule ENSEIGNANT renseigne, dates ISO coherentes, identites fictives", () => {
-    for (const c of lignes(toCsv(ds.assignments))) {
-      expect(c[K.annee]).toBe("2026-2027");
-      expect(c[K.matricule]).toMatch(/^FICT-/);
-      expect(c[K.nom]).toMatch(/^Fictif /);
-      expect(c[K.debut]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(c[K.fin]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(c[K.debut] < c[K.fin]).toBe(true);
+    expect(ligne(ws, 3).join(";")).toBe(ENTETE_REEL);
+    for (let c = 1; c <= 10; c++) {
+      expect(typeof ws.getCell(4, c).value, `aide col ${c}`).toBe("string");
+      expect(ws.getCell(4, c).font?.italic, `italique col ${c}`).toBe(true);
     }
   });
 
-  it("canevas : la cle naturelle matricule + classe + discipline + annee est UNIQUE dans le jeu normal", () => {
-    const cles = lignes(toCsv(ds.assignments)).map((c) => [c[K.matricule], c[K.classe], c[K.discipline], c[K.annee]].join("|"));
-    // un meme enseignant dans deux UNITES a deux lignes mais des classes distinctes
+  it("classeur : lignes 5 a 7 = exemples grises (videes ici), donnees a partir de la LIGNE 8", async () => {
+    const ws = (await lire(await classeurUnite(laayoune()))).getWorksheet("Affectations");
+    for (const r of [5, 6, 7]) {
+      expect(vide(ligne(ws, r)), `ligne ${r}`).toBe(true);
+      expect(ws.getCell(r, 1).fill?.fgColor?.argb, `gris ${r}`).toBe("FFD9D9D9");
+    }
+    const d = donnees(ws, 5);
+    expect(d[0].r).toBe(8);
+    expect(d).toHaveLength(laayoune().length);
+    expect(d.map((x) => x.r)).toEqual(d.map((_, i) => 8 + i)); // contigu : aucune ligne vide intercalee
+  });
+
+  it("les trois lignes d'exemple sont celles du directeur de projet, TELLES QUELLES", () => {
+    expect(EXEMPLES.map(enTexte)).toEqual([
+      "2026-2027;ECOLE LAAYOUNE_PRIMAIRE;X000001;EXEMPLE;Enseignant 1;Francais;6AP;6AP-A;07/09/2026;",
+      "2026-2027;ECOLE LAAYOUNE_PRIMAIRE;X000001;EXEMPLE;Enseignant 1;Francais;6AP;6AP-B;07/09/2026;",
+      "2026-2027;ECOLE LAAYOUNE_PRIMAIRE;X000002;EXEMPLE;Enseignant 2;Mathematiques;5AP;5AP-A;07/09/2026;30/01/2027",
+    ]);
+  });
+
+  it("dates : VRAIES dates Excel affichees JJ/MM/AAAA ; date_fin vide = jusqu'a la fin de l'annee", async () => {
+    expect(FORMAT_DATE).toBe("dd/mm/yyyy");
+    let avecFin = 0;
+    for (const u of ds.units) {
+      const ws = (await lire(await classeurUnite(ds.assignments.filter((a) => a.unit === u.code)))).getWorksheet("Affectations");
+      for (const { c, r } of donnees(ws, 8)) {
+        expect(c[K.debut] instanceof Date, `debut ${u.code} l.${r}`).toBe(true);
+        expect(ws.getCell(r, 9).numFmt).toBe(FORMAT_DATE);
+        expect(ws.getCell(r, 10).numFmt).toBe(FORMAT_DATE);
+        if (c[K.fin] === null) continue;
+        avecFin++;
+        expect(c[K.fin] instanceof Date).toBe(true);
+        expect(c[K.fin] > c[K.debut]).toBe(true);
+      }
+    }
+    expect(avecFin).toBeGreaterThan(0); // des fins anticipees existent
+    expect(avecFin).toBeLessThan(ds.assignments.length / 2); // mais la plupart sont vides
+  });
+
+  it("listes deroulantes : validation de donnees liee a l'onglet Listes (annee, etablissement, discipline, niveau)", async () => {
+    const wb = await lire(await classeurUnite(laayoune()));
+    const ws = wb.getWorksheet("Affectations");
+    const f = (a) => ws.getCell(a).dataValidation;
+    for (const a of ["A8", "A504", "A5"]) expect(f(a)).toMatchObject({ type: "list", formulae: ["Listes!$A$2:$A$2"] });
+    expect(f("B8")).toMatchObject({ type: "list", formulae: ["Listes!$B$2:$B$14"] });
+    expect(f("F8")).toMatchObject({ type: "list", formulae: ["Listes!$C$2:$C$4"] });
+    expect(f("G8")).toMatchObject({ type: "list", formulae: ["Listes!$D$2:$D$10"] });
+    expect(f("I8")?.type).toBe("date");
+    expect(f("J8")?.type).toBe("date");
+    expect(f("A505")).toBeFalsy(); // en dehors de la zone validee : rien n'est protege
+    const L = wb.getWorksheet("Listes");
+    const col = (c, n) => Array.from({ length: n }, (_, i) => L.getCell(i + 2, c).value);
+    expect(col(1, 1)).toEqual(["2026-2027"]);
+    expect(col(2, 13)).toEqual(Object.values(LIBELLE_CANEVAS));
+    expect(col(3, 3)).toEqual(["Francais", "Arabe", "Mathematiques"]);
+    expect(col(4, 9)).toEqual(["4AP", "5AP", "6AP", "1AC", "2AC", "3AC", "TC", "1BAC", "2BAC"]);
+  });
+
+  it("valeurs fermees respectees dans les 13 classeurs normaux ; unite = libelle du canevas, JAMAIS le code applicatif", async () => {
+    expect(ANNEES).toEqual(["2026-2027"]);
+    expect([...DISCIPLINES]).toEqual(["Francais", "Arabe", "Mathematiques"]);
+    expect(Object.values(LIBELLE_CANEVAS).sort()).toEqual([...CANEVAS_13].sort());
+    const unites = new Set();
+    let n = 0;
+    for (const u of ds.units) {
+      const ws = (await lire(await classeurUnite(ds.assignments.filter((a) => a.unit === u.code)))).getWorksheet("Affectations");
+      for (const { c } of donnees(ws, 8)) {
+        n++;
+        unites.add(c[K.unite]);
+        expect(ANNEES).toContain(c[K.annee]);
+        expect(DISCIPLINES).toContain(c[K.discipline]);
+        expect(NIVEAUX).toContain(c[K.niveau]);
+        expect(c[K.matricule]).toMatch(/^FICT-/);
+        expect(c[K.nom]).toMatch(/^Fictif /);
+        expect(c[K.unite]).not.toMatch(/-/);
+      }
+    }
+    expect([...unites].sort()).toEqual([...CANEVAS_13].sort());
+    expect(n).toBe(ds.assignments.length);
+  });
+
+  it("la cle naturelle matricule + classe + discipline + annee est UNIQUE dans le jeu normal", () => {
+    const cles = ds.assignments.map((a) => [a.matricule, a.className, a.subject, a.anneeScolaire].join("|"));
     expect(new Set(cles).size).toBe(cles.length);
   });
 
@@ -183,69 +273,137 @@ describe("fictif, deterministe, rejouable", () => {
     expect(() => libelleCanevas("INCONNU-PRIMAIRE")).toThrow();
   });
 
-  describe("fichiers reconstruits (le mode de defaillance reel) et un fichier par motif de quarantaine", () => {
-    const rec = fichiersReconstruits(ds.assignments);
+  describe("referentiel des enseignants (fictif) : l'import ne cree jamais d'enseignant", () => {
+    it("tout matricule affecte est au referentiel, plus un enseignant SANS affectation", () => {
+      const refs = new Set(ds.teachers.map((t) => t.matricule));
+      expect(refs.size).toBe(ds.teachers.length);
+      for (const a of ds.assignments) expect(refs.has(a.matricule), a.matricule).toBe(true);
+      const affectes = new Set(ds.assignments.map((a) => a.matricule));
+      const sans = ds.teachers.filter((t) => !affectes.has(t.matricule));
+      expect(sans.map((t) => t.matricule)).toEqual(["FICT-00-001"]);
+      expect(ds.casLimites.filter((c) => c.cas === "enseignant_sans_affectation")).toHaveLength(1);
+      for (const t of ds.teachers) expect(t.matricule + t.nom).toMatch(/FICT-.*Fictif/);
+    });
+    it("CSV de referentiel : 8 colonnes de la liste officielle, rien de reel", () => {
+      const lignes = referentielCsv(ds.teachers).trim().split("\r\n");
+      expect(lignes[0]).toBe("matricule;nom;prenom;emploi;discipline;code_discipline;site;cycle");
+      expect(lignes).toHaveLength(ds.teachers.length + 1);
+      for (const l of lignes.slice(1)) expect(l.split(";")).toHaveLength(8);
+    });
+  });
+
+  describe("classeurs reconstruits (le mode de defaillance reel) et un par motif de quarantaine", () => {
+    let rec;
     const canon = new Set(CANEVAS_13);
-    const sepDe = (f) => (f.fichier.includes("virgules") ? "," : ";");
-    const rowsDe = (f) => lignes(f.contenu, sepDe(f));
-    const unitesDe = (f) => cellulesUnite(f.contenu, sepDe(f));
     const MOTIFS = [
-      "unite_inconnue", "matricule_vide", "discipline_non_reconnue", "classe_inexistante",
+      "unite_inconnue", "matricule_vide", "matricule_inconnu", "discipline_non_reconnue", "classe_inexistante",
       "niveau_incoherent_avec_le_cycle", "dates_incoherentes", "ligne_incomplete", "doublon_dans_le_fichier",
     ];
     const classesLaayoune = new Set(ds.classes.filter((c) => c.unit === "LAAYOUNE-PRIMAIRE").map((c) => c.name));
-    it("le code de classe utilise pour classe_inexistante n'existe vraiment dans AUCUNE unite generee", () => {
-      expect(ds.classes.some((c) => c.name === "4AP-Q")).toBe(false);
+    const refs = new Set(ds.teachers.map((t) => t.matricule));
+    const disciplines = new Set(DISCIPLINES);
+    const ouvre = async (nom) => {
+      const f = rec.find((x) => x.fichier === nom);
+      expect(f, nom).toBeTruthy();
+      return (await lire(f.contenu)).getWorksheet("Affectations");
+    };
+    const lignesMotif = async (nom) => donnees(await ouvre(nom), 8).map((x) => x.c);
+    beforeAll(async () => {
+      rec = await fichiersReconstruits(ds.assignments);
     });
-    const disciplines = new Set(ds.assignments.map((a) => a.subject));
 
-    it("chaque motif de quarantaine a au moins UN fichier qui le vise", () => {
+    it("chaque motif de quarantaine a au moins UN classeur qui le vise ; noms uniques ; tous des .xlsx lisibles", async () => {
       for (const m of MOTIFS) expect(rec.some((f) => f.motifVise === m), m).toBe(true);
+      expect(rec.some((f) => f.motifVise === "fichier_rejete")).toBe(true);
       expect(new Set(rec.map((f) => f.fichier)).size).toBe(rec.length);
-    });
-
-    it("le fichier de chaque motif contient bien l'anomalie correspondante (et le reste du fichier est sain)", () => {
-      const par = (m) => rec.find((f) => f.motifVise === m && f.cas === "motif");
-      expect(rowsDe(par("matricule_vide")).some((c) => c[K.matricule] === "")).toBe(true);
-      expect(rowsDe(par("discipline_non_reconnue")).some((c) => !disciplines.has(c[K.discipline]))).toBe(true);
-      expect(rowsDe(par("classe_inexistante")).some((c) => !classesLaayoune.has(c[K.classe]))).toBe(true);
-      expect(rowsDe(par("niveau_incoherent_avec_le_cycle")).some((c) => c[K.niveau] === "2BAC")).toBe(true);
-      expect(rowsDe(par("dates_incoherentes")).some((c) => c[K.fin] < c[K.debut])).toBe(true);
-      expect(rowsDe(par("ligne_incomplete")).some((c) => c.length < 10)).toBe(true);
-      const cles = rowsDe(par("doublon_dans_le_fichier")).map((c) => [c[K.matricule], c[K.classe], c[K.discipline], c[K.annee]].join("|"));
-      expect(new Set(cles).size).toBeLessThan(cles.length);
-      // une SEULE anomalie par fichier de motif : toutes les autres lignes sont valides (corrigeable sans deviner)
-      for (const m of MOTIFS.filter((x) => x !== "unite_inconnue")) {
-        const rows = rowsDe(par(m));
-        expect(rows.every((c) => canon.has(c[K.unite])), m).toBe(true);
+      for (const f of rec) {
+        expect(f.fichier.endsWith(".xlsx")).toBe(true);
+        expect(f.contenu.subarray(0, 2).toString()).toBe("PK"); // zip OOXML
+        await lire(f.contenu);
       }
     });
 
-    it("les fichiers 'valeurs collees' et 'refaits a la main' portent leur anomalie d'unite", () => {
-      const anomalies = {
-        "espaces-insecables-colles.csv": (f) => unitesDe(f).every((u) => u.includes(" ")),
-        "espaces-de-fin-et-tabulation.csv": (f) => unitesDe(f).every((u) => /[ \t]$/.test(u)),
-        "bom-dans-la-cellule.csv": (f) => unitesDe(f).some((u) => u.includes("﻿")),
-        "lignes-hors-zone-validee.csv": (f) => unitesDe(f).some((u) => u.trim() === "") && unitesDe(f).some((u) => canon.has(u)),
-        "fichier-refait-a-la-main-faute.csv": (f) => unitesDe(f).every((u) => !canon.has(u)),
-        "fichier-refait-a-la-main-minuscules.csv": (f) => unitesDe(f).every((u) => !canon.has(u) && canon.has(u.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase())),
-        "code-applicatif-colle.csv": (f) => unitesDe(f).every((u) => u === "LAAYOUNE-PRIMAIRE"),
-        "el-jadida-avec-souligne.csv": (f) => unitesDe(f).every((u) => u === "ECOLE EL_JADIDA_PRIMAIRE"),
-        "enregistre-par-un-tableur-virgules.csv": (f) => !f.contenu.startsWith("﻿") && f.contenu.split("\r\n")[0] === ENTETE_REEL.replace(/;/g, ","),
-        "entete-renomme.csv": (f) => f.contenu.replace(/^﻿/, "").startsWith("annee_scolaire;unite;"),
-        "deux-etablissements-dans-un-fichier.csv": (f) => new Set(unitesDe(f)).size === 2 && unitesDe(f).every((u) => canon.has(u)),
-      };
-      for (const [nom, test] of Object.entries(anomalies)) expect(test(rec.find((f) => f.fichier === nom)), nom).toBe(true);
-      // tout fichier reconstruit est soit dans cette table, soit un fichier de motif
-      for (const f of rec) expect(f.cas === "motif" || anomalies[f.fichier], f.fichier).toBeTruthy();
+    it("STRUCTURE : exemples non supprimes, supprimes, ecrases ; ligne inseree ; ligne d'aide absente ; lignes vides intercalees", async () => {
+      let ws = await ouvre("exemples-non-supprimes.xlsx");
+      expect([5, 6, 7].map((r) => enTexte(ligne(ws, r)))).toEqual(EXEMPLES.map(enTexte));
+      expect(ligne(ws, 8)[K.matricule]).toMatch(/^FICT-/);
+      ws = await ouvre("exemples-lignes-supprimees.xlsx");
+      expect(ligne(ws, 3).join(";")).toBe(ENTETE_REEL);
+      expect(ligne(ws, 5)[K.matricule]).toMatch(/^FICT-/); // donnees des la ligne 5 : la ligne 8 n'est pas la 1re
+      expect(donnees(ws, 5)).toHaveLength(6);
+      ws = await ouvre("exemples-ecrases-par-des-donnees.xlsx");
+      expect([5, 6, 7, 8, 9, 10].every((r) => String(ligne(ws, r)[K.matricule]).startsWith("FICT-"))).toBe(true);
+      ws = await ouvre("ligne-inseree-avant-entete.xlsx");
+      expect(ligne(ws, 3)[0]).toBe("ligne inseree par un directeur");
+      expect(ligne(ws, 4).join(";")).toBe(ENTETE_REEL);
+      ws = await ouvre("ligne-d-aide-supprimee.xlsx");
+      expect(ligne(ws, 3).join(";")).toBe(ENTETE_REEL);
+      expect(String(ligne(ws, 4)[K.matricule])).toMatch(/^FICT-/);
+      ws = await ouvre("lignes-vides-intercalees.xlsx");
+      const d = donnees(ws, 8);
+      expect(d).toHaveLength(6);
+      expect(d.map((x) => x.r)).not.toEqual(d.map((_, i) => 8 + i)); // des trous
     });
 
-    it("aucun fichier reconstruit n'est identique au canevas normal d'une unite ; rien de reel", () => {
-      const normaux = new Set(ds.units.map((u) => toCsv(ds.assignments.filter((a) => a.unit === u.code))));
+    it("STRUCTURE : onglet renomme (plus d'onglet Affectations) et en-tete renomme", async () => {
+      const wb = await lire(rec.find((f) => f.fichier === "onglet-renomme.xlsx").contenu);
+      expect(wb.getWorksheet("Affectations")).toBeUndefined();
+      expect(wb.worksheets.map((w) => w.name)).toContain("Affectations (2)");
+      const ws = await ouvre("entete-renomme.xlsx");
+      expect(ws.getCell("B3").value).toBe("unite");
+    });
+
+    it("VALEURS COLLEES : dates en texte (pas de vraies dates), annee hors liste, espaces insecables/de fin", async () => {
+      const d = await lignesMotif("dates-en-texte.xlsx");
+      expect(typeof d[0][K.debut]).toBe("string");
+      expect(typeof d[1][K.debut]).toBe("string");
+      expect(typeof d[2][K.fin]).toBe("string");
+      expect(d[3][K.debut] instanceof Date).toBe(true); // le reste du fichier reste sain
+      expect((await lignesMotif("annee-hors-liste.xlsx")).some((c) => !ANNEES.includes(c[K.annee]))).toBe(true);
+      expect((await lignesMotif("espaces-insecables-colles.xlsx")).every((c) => String(c[K.unite]).includes(" "))).toBe(true);
+      expect((await lignesMotif("espaces-de-fin-et-tabulation.xlsx")).every((c) => /[ \t]$/.test(c[K.unite]))).toBe(true);
+    });
+
+    it("HORS ZONE VALIDEE ; REFAITS A LA MAIN : unites fautives, code applicatif, EL_JADIDA, minuscules ; deux unites", async () => {
+      const ws = await ouvre("lignes-hors-zone-validee.xlsx");
+      const hors = donnees(ws, 505);
+      expect(hors.length).toBeGreaterThan(0);
+      expect(hors.every((x) => x.r > 504 && x.c[K.unite] === null && x.c[K.matricule])).toBe(true);
+      expect(donnees(ws, 8).filter((x) => x.r <= 504).every((x) => canon.has(x.c[K.unite]))).toBe(true);
+      expect((await lignesMotif("fichier-refait-a-la-main-faute.xlsx")).every((c) => !canon.has(c[K.unite]))).toBe(true);
+      expect((await lignesMotif("code-applicatif-colle.xlsx")).every((c) => c[K.unite] === "LAAYOUNE-PRIMAIRE")).toBe(true);
+      expect((await lignesMotif("el-jadida-avec-souligne.xlsx")).every((c) => c[K.unite] === "ECOLE EL_JADIDA_PRIMAIRE")).toBe(true);
+      const min = await lignesMotif("fichier-refait-a-la-main-minuscules.xlsx");
+      expect(min.every((c) => !canon.has(c[K.unite]) && canon.has(c[K.unite].normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()))).toBe(true);
+      const deux = await lignesMotif("deux-etablissements-dans-un-fichier.xlsx");
+      expect(new Set(deux.map((c) => c[K.unite])).size).toBe(2);
+      expect(deux.every((c) => canon.has(c[K.unite]))).toBe(true);
+    });
+
+    it("UN classeur par MOTIF : l'anomalie est presente, et elle est la SEULE (le reste du fichier est valide)", async () => {
+      const m = async (nom) => lignesMotif(nom);
+      expect((await m("motif-matricule-vide.xlsx")).some((c) => c[K.matricule] === null)).toBe(true);
+      const inc = await m("motif-matricule-inconnu.xlsx");
+      expect(inc.filter((c) => !refs.has(c[K.matricule]))).toHaveLength(1);
+      expect((await m("motif-discipline-non-reconnue.xlsx")).filter((c) => !disciplines.has(c[K.discipline]))).toHaveLength(1);
+      const cl = await m("motif-classe-inexistante.xlsx");
+      expect(cl.filter((c) => !classesLaayoune.has(c[K.classe]))).toHaveLength(1);
+      expect(ds.classes.some((c) => c.name === "4AP-Q")).toBe(false); // jamais genere : 4AP-Z existe (petit effectif)
+      expect((await m("motif-niveau-incoherent-avec-le-cycle.xlsx")).filter((c) => c[K.niveau] === "2BAC")).toHaveLength(1);
+      expect((await m("motif-dates-incoherentes.xlsx")).filter((c) => c[K.fin] && c[K.fin] < c[K.debut])).toHaveLength(1);
+      expect((await m("motif-ligne-incomplete.xlsx")).filter((c) => c[K.discipline] === null && c[K.classe] === null)).toHaveLength(1);
+      const dbl = (await m("motif-doublon-dans-le-fichier.xlsx")).map((c) => [c[K.matricule], c[K.classe], c[K.discipline], c[K.annee]].join("|"));
+      expect(dbl.length - new Set(dbl).size).toBe(1);
+      for (const nom of rec.filter((f) => f.cas === "motif").map((f) => f.fichier))
+        expect((await m(nom)).every((c) => canon.has(c[K.unite])), nom).toBe(true);
+    });
+
+    it("aucun classeur reconstruit n'est identique a un classeur normal ; rien de reel", async () => {
+      const normaux = new Set(await Promise.all(ds.units.map(async (u) => (await classeurUnite(ds.assignments.filter((a) => a.unit === u.code))).toString("base64"))));
       for (const f of rec) {
-        expect(normaux.has(f.contenu), f.fichier).toBe(false);
-        expect(f.contenu, f.fichier).not.toMatch(/@/); // plus aucune adresse dans le canevas
-        for (const c of rowsDe(f)) if (c[K.matricule]) expect(c[K.matricule], f.fichier).toMatch(/^FICT-/);
+        expect(normaux.has(f.contenu.toString("base64")), f.fichier).toBe(false);
+        for (const c of await lignesMotif(f.fichier).catch(() => []))
+          for (const v of c) if (typeof v === "string") expect(v, f.fichier).not.toMatch(/@/);
       }
     });
   });

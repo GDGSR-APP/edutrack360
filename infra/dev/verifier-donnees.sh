@@ -27,13 +27,16 @@ atleast "eleves a notes manquantes (moins de matieres que le max de leur classe/
 atleast "zero : notes valant exactement 0 (en lycee)" "$(q "select count(*) from grades g join units u on u.id=g.unit_id where g.grade_value=0 and u.code like '%-LYCEE'")" 4
 atleast "zero : moyennes de matiere valant exactement 0" "$(q "select count(*) from student_averages where average_kind='subject' and average_value=0")" 4
 check "eleve present dans DEUX unites (transfert inter-unites)" "$(q "select count(*) from (select student_code from grades group by student_code having count(distinct unit_id)>1) t")" 1
-echo "=== Canevas d'affectations (fichiers par unite, hors base) ==="
-check "un fichier d'affectations par unite" "$(ls infra/dev/sortie/affectations/*.csv 2>/dev/null | wc -l | tr -d ' ')" 13
-mult=$(cat infra/dev/sortie/affectations/*.csv 2>/dev/null | LC_ALL=C tr -d '\357\273\277' | awk -F';' 'NR>0 && $3 ~ /^FICT-/ {k=$3; f=$2; if(!((k SUBSEP f) in s)){s[k,f]=1; n[k]++}} END{c=0; for(k in n) if(n[k]>1) c++; print c}')
-check "enseignant affecte dans deux unites (meme matricule, 2 fichiers)" "$mult" 1
-check "en-tete du canevas = en-tete reel (10 colonnes)" "$(head -1 infra/dev/sortie/affectations/LAAYOUNE-PRIMAIRE.csv | LC_ALL=C tr -d '\357\273\277' | head -c 200)" "annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin"
-check "colonne d'unite = libelle du canevas (aucun code applicatif a tiret)" "$(cat infra/dev/sortie/affectations/*.csv | LC_ALL=C tr -d '\357\273\277' | awk -F';' '$2 !~ /^ECOLE [A-Z]+_(PRIMAIRE|COLLEGE|LYCEE)$/ && $2 != "code_etablissement" && $2 != "" {c++} END{print c+0}')" 0
-check "fichiers reconstruits (valeurs collees, hors zone, refaits a la main...)" "$(ls infra/dev/sortie/affectations-reconstruits/*.csv 2>/dev/null | wc -l | tr -d ' ')" 18
+echo "=== Canevas d'affectations (classeurs .xlsx, hors base) ==="
+check "un classeur d'affectations par unite (.xlsx)" "$(ls infra/dev/sortie/affectations/*.xlsx 2>/dev/null | wc -l | tr -d ' ')" 13
+check "aucun ancien CSV d'affectations" "$(ls infra/dev/sortie/affectations/*.csv infra/dev/sortie/affectations.csv 2>/dev/null | wc -l | tr -d ' ')" 0
+check "classeurs reconstruits (structure, valeurs collees, hors zone, un par motif)" "$(ls infra/dev/sortie/affectations-reconstruits/*.xlsx 2>/dev/null | wc -l | tr -d ' ')" 26
+# Un .xlsx est une archive zip : les trois onglets doivent y etre (verification sans bibliotheque Excel).
+ko_zip=$(MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/infra/dev/sortie/affectations:/d:ro" alpine sh -c 'k=0; for f in /d/*.xlsx; do n=$(unzip -l "$f" | grep -cE "xl/worksheets/sheet[0-9]+[.]xml$"); [ "$n" = 3 ] || k=$((k+1)); done; echo $k')
+check "chaque classeur contient 3 onglets (Consignes, Affectations, Listes)" "$ko_zip" 0
+check "referentiel des enseignants fictif (en-tete a 8 colonnes)" "$(head -1 infra/dev/sortie/referentiel-enseignants.csv | awk -F';' '{print NF}')" 8
+check "referentiel : un enseignant sans affectation + un enseignant dans deux unites (cas limites)" "$(grep -c -E '"enseignant_sans_affectation"|"enseignant_deux_unites"' infra/dev/sortie/cas-limites.json)" 2
+check "referentiel : uniquement des identites fictives" "$(tail -n +2 infra/dev/sortie/referentiel-enseignants.csv | cut -d';' -f1 | grep -vc '^FICT-')" 0
 echo "=== Fictif ==="
 check "aucune colonne nominative dans grades/student_averages" "$(q "select count(*) from information_schema.columns where table_name in ('grades','student_averages') and column_name ~ '(nom|name|massar|prenom|birth|naissance)'")" 0
 check "etl_load_runs vide (rien n'a transite par l'ETL)" "$(q "select count(*) from etl_load_runs")" 0

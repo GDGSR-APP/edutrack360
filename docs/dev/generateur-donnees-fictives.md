@@ -210,27 +210,49 @@ Image ETL : reste en **22.14.0**, c'est le runtime de production de `src/etl` ; 
 donc `deny-and-auth` en matrice **22.14.0 et 24**. Une CI uniquement en 24 ne testerait plus
 le runtime reel de l'ETL.
 
-### Canevas : en-tete reel, orthographe de l'unite, fichiers reconstruits (03/12/2026)
+### Canevas : un classeur Excel (.xlsx), pas un CSV (03/12/2026)
 
-En-tete REEL (directeur de projet) : `annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin`.
-Cle naturelle : `matricule_enseignant + code_classe + discipline + annee_scolaire` (le matricule est celui
-de l'ENSEIGNANT ; l'annee est une colonne). Le generateur produit exactement cet en-tete ; noms,
-prenoms et matricules sont fictifs (`FICT-..`, `Fictif ..`), plus aucune adresse.
+Les directeurs renvoient du `.xlsx` : l'import le lit DIRECTEMENT (convertir treize fichiers a la main
+ferait reapparaitre les derives de separateur, de date et d'encodage). Le generateur produit un classeur de
+la structure reelle (`src/dev/affectations.ts`, bibliotheque `exceljs`, DEPENDANCE DE DEV : l'audit y releve
+`uuid` ; le lecteur de production sera choisi a l'etape de l'import, avec ses propres controles) :
 
-La colonne d'unite porte le libelle du canevas (`ECOLE <VILLE>_<CYCLE>`, sans accent, `ELJADIDA` en un
-mot), JAMAIS le code applicatif, par une table explicite (`LIBELLE_CANEVAS`, `src/dev/affectations.ts`).
+- trois onglets `Consignes`, `Affectations`, `Listes` ; les donnees sont dans `Affectations` ;
+- lignes 1-2 : titre et sous-titre FUSIONNES ; **ligne 3 : en-tete** ; ligne 4 : une aide par colonne, en
+  italique (pas une donnee) ; lignes 5-7 : trois exemples grises ; **donnees a partir de la ligne 8** ;
+- en-tete : `annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin` ;
+  cle naturelle : matricule_enseignant + code_classe + discipline + annee_scolaire (matricule = ENSEIGNANT) ;
+- listes deroulantes liees a `Listes` (annee, etablissement, discipline, niveau) sur les lignes 5 a 504 ;
+  valeurs fermees : annee `2026-2027` ; discipline `Francais`, `Arabe`, `Mathematiques` (sans accent) ;
+  niveau `4AP 5AP 6AP 1AC 2AC 3AC TC 1BAC 2BAC` ;
+- dates : VRAIES dates Excel affichees `JJ/MM/AAAA` ; `date_fin` vide = jusqu'a la fin de l'annee ;
+- libelle d'unite : `ECOLE <VILLE>_<CYCLE>`, sans accent, `ELJADIDA` en un mot (table `LIBELLE_CANEVAS`).
 
-**Encore hypothetique** (a confirmer) : la forme de `discipline` (code `ARABE` ou libelle), le format des
-dates (ISO `AAAA-MM-JJ`), le format de `code_classe` (`4AP-A`), le separateur (`;`).
+Les trois lignes d'exemple sont celles du directeur de projet, telles quelles (testees). **Invente ici** (aucun
+modele reel fourni) : le texte des consignes et des aides, les intitules des colonnes de `Listes`, l'etendue de
+la zone validee, les styles. Noms, prenoms et matricules : fictifs (`FICT-..`, `Fictif ..`).
 
-`infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, avec `index.json` qui donne pour
-chaque fichier le `motif_vise`) : 18 fichiers.
-- le mode de defaillance REEL (le directeur choisit dans une liste deroulante, il ne tape pas) : valeurs
-  collees (espaces insecables, espaces/tabulation de fin, BOM), lignes hors zone validee, fichiers refaits
-  a la main (faute, minuscules, code applicatif, `EL_JADIDA`, en-tete renomme, separateur virgule), deux
-  unites valides dans un fichier ;
-- UN fichier par motif de quarantaine, avec une seule anomalie : `matricule_vide`, `discipline_non_reconnue`,
-  `classe_inexistante` (`4AP-Q`, code jamais genere : `4AP-Z` existe, c'est la classe a tres faible effectif),
+Les fichiers normaux ont les lignes 5-7 videes (grisees) et les donnees des la ligne 8. Les disciplines du
+canevas sont seulement trois : les autres matieres du cycle existent pour les notes mais n'ont pas
+d'affectation (a confirmer : la liste fermee semble courte).
+
+**Referentiel des enseignants** (`referentiel-enseignants.csv`, FICTIF, format PROVISOIRE : le format reel
+n'est pas connu) : les 8 colonnes de la liste officielle (matricule, nom, prenom, emploi, discipline,
+code_discipline, site, cycle). Tout matricule affecte y figure, plus un enseignant SANS affectation (cas
+limite `enseignant_sans_affectation`) : invisible des vues de perimetre, visible de l'administrateur central.
+
+`infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, `index.json` avec `motif_vise`) :
+26 classeurs. `motif_vise` vaut un motif de quarantaine, `aucun` (doit etre lu), `fichier_rejete`
+(structure invalide) ou `a_decider` (comportement PAS encore tranche).
+- STRUCTURE : exemples non supprimes / lignes d'exemple SUPPRIMEES (donnees des la ligne 5) / exemples
+  ecrases par des donnees ; ligne inseree avant l'en-tete ; ligne d'aide supprimee ; lignes vides
+  intercalees ; onglet renomme ; en-tete renomme ;
+- VALEURS COLLEES (la validation ne protege pas ce qu'on colle) : dates en texte, annee hors liste,
+  espaces insecables, espaces/tabulation de fin ;
+- HORS ZONE VALIDEE (ligne 604, unite vide), REFAITS A LA MAIN (faute, minuscules, code applicatif,
+  `EL_JADIDA`), deux unites valides dans un fichier ;
+- UN classeur par motif, une seule anomalie : `matricule_vide`, `matricule_inconnu`, `discipline_non_reconnue`,
+  `classe_inexistante` (`4AP-Q`, code jamais genere : `4AP-Z` existe, petit effectif),
   `niveau_incoherent_avec_le_cycle`, `dates_incoherentes`, `ligne_incomplete`, `doublon_dans_le_fichier`.
 
 Le generateur n'ecrit pas le comportement attendu : les regles appartiennent a l'import.
