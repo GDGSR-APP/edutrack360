@@ -1,20 +1,22 @@
 /*
  * Canevas d'affectations enseignant-classe-matiere.
  *
- * !! FORMAT PROVISOIRE !! Le canevas reellement envoye aux directeurs n'est
- * pas dans le depot : colonnes, ordre, separateur et libelles ci-dessous
- * sont une hypothese, SAUF la colonne d'unite (code_etablissement, voir plus bas).
- * Tout le format est isole dans CE fichier ; remplacer COLONNES et SEPARATEUR
- * des que le modele reel est fourni.
- * Adresses en @exemple.invalid (domaine reserve, RFC 2606) : aucune boite reelle.
+ * En-tete REEL du canevas (directeur de projet, 03/12/2026) :
+ *   annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin
+ * Cle naturelle : matricule_enseignant + code_classe + discipline + annee_scolaire.
+ * Le matricule est celui de l'ENSEIGNANT. Tout le format est isole dans CE fichier.
+ *
+ * Reste HYPOTHETIQUE (a confirmer, voir docs/dev/generateur-donnees-fictives.md) : la forme de la
+ * colonne discipline (code ou libelle), le format des dates (ISO ici), le format de
+ * code_classe, le separateur (; ici). Noms/prenoms/matricules : fictifs, jamais reels.
  */
 import type { Assignment } from "./generate";
 
 export const SEPARATEUR = ";";
-// Seule la colonne d'unite est CONFIRMEE (directeur de projet, 03/12/2026) : elle s'appelle
-// code_etablissement. Son rang reel dans le canevas est la colonne 2 ; ici elle reste en tete
-// (le reste des colonnes est hypothetique : ne pas inventer un rang 1 qui n'est pas connu).
-export const COLONNES = ["code_etablissement", "niveau", "classe", "matiere", "enseignant", "email"] as const;
+export const COLONNES = [
+  "annee_scolaire", "code_etablissement", "matricule_enseignant", "nom", "prenom",
+  "discipline", "niveau", "code_classe", "date_debut", "date_fin",
+] as const;
 
 /*
  * Libelle de l'unite TEL QU'ECRIT dans le canevas (liste deroulante liee a l'onglet Listes) :
@@ -44,68 +46,106 @@ export function libelleCanevas(codeApplicatif: string): string {
   return l;
 }
 
-const esc = (v: string) => (/[;,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+const esc = (v: string, sep: string) => (v.includes(sep) || /["\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
-/** Cellules deja au format fichier (premiere = libelle d'unite deja choisi). */
+/** Cellules deja au format fichier (une ligne = un tableau de cellules). */
 export function lignesCsv(entete: readonly string[], cellules: string[][], sep = SEPARATEUR, bom = true): string {
-  const lines = [entete.join(sep), ...cellules.map((c) => c.map(esc).join(sep))];
+  const lines = [entete.join(sep), ...cellules.map((c) => c.map((v) => esc(v, sep)).join(sep))];
   return (bom ? "﻿" : "") + lines.join("\r\n") + "\r\n";
 }
 
+/** Une affectation -> les 10 cellules, dans l'ordre de COLONNES. */
+export function cellulesDe(r: Assignment): string[] {
+  return [
+    r.anneeScolaire, libelleCanevas(r.unit), r.matricule, r.nom, r.prenom,
+    r.subject, r.level, r.className, r.dateDebut, r.dateFin,
+  ];
+}
+
 export function toCsv(rows: Assignment[]): string {
-  return lignesCsv(
-    COLONNES,
-    rows.map((r) => [libelleCanevas(r.unit), r.level, r.className, r.subject, r.teacher, r.email])
-  );
+  return lignesCsv(COLONNES, rows.map(cellulesDe));
 }
 
 export interface FichierReconstruit {
   fichier: string;
   cas: string;
+  /** Motif de quarantaine que ce fichier doit declencher (quand il en vise un) ; "aucun" = fichier valide malgre l'aspect. */
+  motifVise: string;
   description: string;
   contenu: string;
 }
 
+// Index des colonnes (lisibilite des modifications ci-dessous).
+const C = { annee: 0, unite: 1, matricule: 2, nom: 3, prenom: 4, discipline: 5, niveau: 6, classe: 7, debut: 8, fin: 9 } as const;
+
 /*
  * FICHIERS RECONSTRUITS : le mode de defaillance reel (le directeur choisit dans une liste
  * deroulante, il ne tape pas). Valeurs collees depuis un autre classeur, lignes hors zone
- * validee, fichier refait a la main. Aucun resultat attendu n'est ecrit ici : les regles de
- * rejet/quarantaine sont celles de l'import, pas du generateur.
+ * validee, fichier refait a la main, plus UN fichier par motif de quarantaine. Le generateur
+ * n'ecrit pas le comportement attendu : les regles appartiennent a l'import.
  */
 export function fichiersReconstruits(rows: Assignment[]): FichierReconstruit[] {
   const A = "LAAYOUNE-PRIMAIRE";
   const B = "SAFI-LYCEE";
   const de = (u: string, n: number) => rows.filter((r) => r.unit === u).slice(0, n);
-  const cellules = (rs: Assignment[], unite: (r: Assignment, i: number) => string) =>
-    rs.map((r, i) => [unite(r, i), r.level, r.className, r.subject, r.teacher, r.email]);
-  const base = de(A, 6);
+  const base = de(A, 6).map(cellulesDe);
   const lib = libelleCanevas(A);
   const NBSP = " ";
-  const mk = (fichier: string, cas: string, description: string, contenu: string): FichierReconstruit => ({ fichier, cas, description, contenu });
+  /** Copie des lignes de base avec une modification par ligne. */
+  const mod = (f: (c: string[], i: number) => string[], src: string[][] = base) => src.map((c, i) => f([...c], i));
+  const avec = (c: string[], k: number, v: string) => { c[k] = v; return c; };
+  const mk = (fichier: string, cas: string, motifVise: string, description: string, contenu: string): FichierReconstruit =>
+    ({ fichier, cas, motifVise, description, contenu });
+  const f = (cellules: string[][], entete: readonly string[] = COLONNES, sep = SEPARATEUR, bom = true) => lignesCsv(entete, cellules, sep, bom);
   return [
-    mk("espaces-insecables-colles.csv", "valeurs_collees", "libelle colle depuis un autre classeur : espace insecable devant, au milieu et en fin",
-      lignesCsv(COLONNES, cellules(base, () => `${NBSP}ECOLE${NBSP}LAAYOUNE_PRIMAIRE${NBSP}`))),
-    mk("espaces-de-fin-et-tabulation.csv", "valeurs_collees", "espace de fin puis tabulation de fin dans la cellule d'unite, une ligne sur deux",
-      lignesCsv(COLONNES, cellules(base, (_r, i) => (i % 2 ? `${lib}\t` : `${lib} `)))),
-    mk("bom-dans-la-cellule.csv", "valeurs_collees", "BOM (U+FEFF) colle devant le libelle de la premiere ligne de donnees",
-      lignesCsv(COLONNES, cellules(base, (_r, i) => (i === 0 ? "﻿" + lib : lib)))),
-    mk("lignes-hors-zone-validee.csv", "hors_zone_validee", "lignes ajoutees sous la zone validee : cellule d'unite vide, puis cellule d'espaces",
-      lignesCsv(COLONNES, [...cellules(base, () => lib), ...cellules(de(A, 2), (_r, i) => (i ? "   " : ""))])),
-    mk("fichier-refait-a-la-main-faute.csv", "refait_a_la_main", "faute de frappe sur le cycle : ECOLE LAAYOUNE_PRIMAIR",
-      lignesCsv(COLONNES, cellules(base, () => "ECOLE LAAYOUNE_PRIMAIR"))),
-    mk("fichier-refait-a-la-main-minuscules.csv", "refait_a_la_main", "libelle retape en minuscules avec accent : école Laayoune_Primaire (variante typographique)",
-      lignesCsv(COLONNES, cellules(base, () => "école Laayoune_Primaire"))),
-    mk("code-applicatif-colle.csv", "refait_a_la_main", "code applicatif de l'application colle a la place du libelle du canevas",
-      lignesCsv(COLONNES, cellules(base, () => A))),
-    mk("el-jadida-avec-souligne.csv", "refait_a_la_main", "EL_JADIDA au lieu de ELJADIDA : orthographe qui n'est PAS celle du canevas",
-      lignesCsv(COLONNES, cellules(de("EL_JADIDA-PRIMAIRE", 4), () => "ECOLE EL_JADIDA_PRIMAIRE"))),
-    mk("deux-etablissements-dans-un-fichier.csv", "unite_multiple", "deux unites valides dans un meme fichier (le canevas en prevoit une seule par fichier)",
-      lignesCsv(COLONNES, [...cellules(de(A, 3), () => lib), ...cellules(de(B, 3), () => libelleCanevas(B))])),
-    mk("unite-valide-autre-que-attendue.csv", "hors_perimetre", "fichier d'une seule unite valide, mais d'une AUTRE unite que celle de l'envoyeur suppose",
-      lignesCsv(COLONNES, cellules(de(B, 4), () => libelleCanevas(B)))),
-    mk("enregistre-par-un-tableur-virgules.csv", "refait_a_la_main", "reenregistre par un tableur : separateur virgule et sans BOM",
-      lignesCsv(COLONNES, cellules(base, () => lib), ",", false)),
-    mk("entete-renomme.csv", "refait_a_la_main", "en-tete retape : 'unite' au lieu de 'code_etablissement'",
-      lignesCsv(["unite", ...COLONNES.slice(1)], cellules(base, () => lib))),
+    // --- valeurs collees depuis un autre classeur ---
+    mk("espaces-insecables-colles.csv", "valeurs_collees", "aucun",
+      "libelle d'unite colle : espace insecable devant, au milieu et en fin (doit se resoudre)",
+      f(mod((c) => avec(c, C.unite, `${NBSP}ECOLE${NBSP}LAAYOUNE_PRIMAIRE${NBSP}`)))),
+    mk("espaces-de-fin-et-tabulation.csv", "valeurs_collees", "aucun",
+      "espace de fin puis tabulation de fin dans la cellule d'unite, une ligne sur deux",
+      f(mod((c, i) => avec(c, C.unite, i % 2 ? `${lib}\t` : `${lib} `)))),
+    mk("bom-dans-la-cellule.csv", "valeurs_collees", "aucun",
+      "BOM (U+FEFF) colle devant le libelle de la premiere ligne de donnees",
+      f(mod((c, i) => avec(c, C.unite, i === 0 ? "﻿" + lib : lib)))),
+    // --- hors zone validee / refait a la main ---
+    mk("lignes-hors-zone-validee.csv", "hors_zone_validee", "unite_inconnue",
+      "lignes ajoutees sous la zone validee : cellule d'unite vide, puis cellule d'espaces",
+      f([...base, ...mod((c, i) => avec(c, C.unite, i ? "   " : ""), de(A, 2).map(cellulesDe))])),
+    mk("fichier-refait-a-la-main-faute.csv", "refait_a_la_main", "unite_inconnue",
+      "faute de frappe sur le cycle : ECOLE LAAYOUNE_PRIMAIR", f(mod((c) => avec(c, C.unite, "ECOLE LAAYOUNE_PRIMAIR")))),
+    mk("fichier-refait-a-la-main-minuscules.csv", "refait_a_la_main", "aucun",
+      "libelle retape en minuscules avec accent (variante typographique, doit se resoudre)",
+      f(mod((c) => avec(c, C.unite, "école Laayoune_Primaire")))),
+    mk("code-applicatif-colle.csv", "refait_a_la_main", "unite_inconnue",
+      "code applicatif de l'application colle a la place du libelle du canevas", f(mod((c) => avec(c, C.unite, A)))),
+    mk("el-jadida-avec-souligne.csv", "refait_a_la_main", "unite_inconnue",
+      "EL_JADIDA au lieu de ELJADIDA : orthographe qui n'est PAS celle du canevas",
+      f(mod((c) => avec(c, C.unite, "ECOLE EL_JADIDA_PRIMAIRE"), de("EL_JADIDA-PRIMAIRE", 4).map(cellulesDe)))),
+    mk("enregistre-par-un-tableur-virgules.csv", "refait_a_la_main", "aucun",
+      "reenregistre par un tableur : separateur virgule et sans BOM (doit etre lu)", f(base, COLONNES, ",", false)),
+    mk("entete-renomme.csv", "refait_a_la_main", "aucun",
+      "en-tete retape : 'unite' au lieu de 'code_etablissement' (a rejeter comme fichier, pas ligne par ligne)",
+      f(base, ["annee_scolaire", "unite", ...COLONNES.slice(2)])),
+    // --- plusieurs unites (valides) dans un meme fichier : pas une regle, le perimetre decide ---
+    mk("deux-etablissements-dans-un-fichier.csv", "unites_multiples", "aucun",
+      "deux unites valides dans un fichier : n'est pas un invariant technique, le controle de perimetre decide",
+      f([...de(A, 3).map(cellulesDe), ...de(B, 3).map(cellulesDe)])),
+    // --- UN fichier par motif de quarantaine ---
+    mk("motif-matricule-vide.csv", "motif", "matricule_vide", "matricule_enseignant vide sur la 3e ligne",
+      f(mod((c, i) => (i === 2 ? avec(c, C.matricule, "") : c)))),
+    mk("motif-discipline-non-reconnue.csv", "motif", "discipline_non_reconnue", "discipline hors liste sur la 2e ligne",
+      f(mod((c, i) => (i === 1 ? avec(c, C.discipline, "ASTROLOGIE") : c)))),
+    mk("motif-classe-inexistante.csv", "motif", "classe_inexistante", "code_classe qui n'existe pas dans l'unite (4AP-Q) sur la 4e ligne",
+      f(mod((c, i) => (i === 3 ? avec(avec(c, C.classe, "4AP-Q"), C.niveau, "4AP") : c)))),
+    mk("motif-niveau-incoherent-avec-le-cycle.csv", "motif", "niveau_incoherent_avec_le_cycle",
+      "niveau 2BAC dans une unite primaire (5e ligne)", f(mod((c, i) => (i === 4 ? avec(c, C.niveau, "2BAC") : c)))),
+    mk("motif-dates-incoherentes.csv", "motif", "dates_incoherentes", "date_fin anterieure a date_debut (1re ligne)",
+      f(mod((c, i) => (i === 0 ? avec(avec(c, C.debut, "2027-06-30"), C.fin, "2026-09-01") : c)))),
+    mk("motif-ligne-incomplete.csv", "motif", "ligne_incomplete", "ligne tronquee : 6 cellules au lieu de 10 (2e ligne)",
+      f(mod((c, i) => (i === 1 ? c.slice(0, 6) : c)))),
+    mk("motif-doublon-dans-le-fichier.csv", "motif", "doublon_dans_le_fichier",
+      "meme cle naturelle (matricule + classe + discipline + annee) deux fois, dates differentes",
+      f([...base, avec(avec([...base[0]], C.debut, "2027-01-04"), C.fin, "2027-06-30")])),
   ];
 }

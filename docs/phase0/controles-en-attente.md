@@ -123,3 +123,26 @@ hors zone validee, fichier refait a la main), pas la saisie libre.
 - A faire avec l'import : la quarantaine propre a l'import (motif `unite_inconnue`) et le
   generateur de dev qui ecrit l'orthographe du canevas. Cible : canevas genere depuis l'application.
 
+
+### Etape 4 - import du canevas d'affectations : decisions du directeur de projet (03/12/2026)
+
+1. **Role : table de roles, distincte du perimetre.** Un directeur a 13 unites n'est pas un
+   administrateur : le CDC separe role et perimetre. L'administrateur fonctionnel central a le role ET
+   les 13 unites.
+2. **Tout ou rien.** Une seule ligne en quarantaine et rien n'est applique : les directeurs renvoient le
+   fichier complet corrige, un import partiel obligerait a reconcilier ensuite.
+3. **Regle 4 implementee sans cas particulier** (hors perimetre == inconnu), meme si elle ne se declenche
+   jamais pour l'administrateur central : pour le jour ou un directeur importera son propre fichier.
+4. **En-tete reel** : `annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin`.
+   Cle naturelle : matricule_enseignant + code_classe + discipline + annee_scolaire (matricule = ENSEIGNANT).
+5. **Motifs de quarantaine (minimum)** : `unite_inconnue`, `matricule_vide`, `discipline_non_reconnue`,
+   `classe_inexistante`, `niveau_incoherent_avec_le_cycle`, `dates_incoherentes`, `ligne_incomplete`,
+   `doublon_dans_le_fichier`. Principe : chaque motif doit etre corrigeable par le directeur sans deviner.
+6. **Pas de regle pour un fichier a plusieurs unites** : le controle de perimetre suffit. « Un
+   etablissement par fichier » est une consigne aux directeurs, pas un invariant technique.
+
+**QUESTION OUVERTE (a trancher par le directeur de projet)** : l'import cree-t-il les enseignants, ou
+doivent-ils preexister (referentiel officiel : matricule, nom, prenom, emploi, discipline, code
+discipline, site, cycle) ? Implications dans chaque cas : voir le message de l'etape. Tant que ce n'est
+pas tranche, le modele de donnees de l'import n'est pas ecrit.
+

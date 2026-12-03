@@ -87,8 +87,13 @@ export interface Assignment {
   level: string;
   className: string;
   subject: string;
-  teacher: string;
-  email: string;
+  /** Matricule de l'ENSEIGNANT (fictif, jamais un vrai format). */
+  matricule: string;
+  nom: string;
+  prenom: string;
+  anneeScolaire: string;
+  dateDebut: string;
+  dateFin: string;
 }
 export interface CasLimite {
   cas: "notes_manquantes" | "arrivee_s2" | "zero" | "transfert_sortant" | "transfert_inter_unite" | "classe_petit_effectif" | "enseignant_deux_unites";
@@ -243,18 +248,23 @@ export function generate(partial: Partial<Params> = {}): Dataset {
             level: cls.level,
             className: cls.name,
             subject,
-            teacher: `Enseignant Fictif ${unit.code} ${n}`,
-            email: `ens-${n}.${unit.code.toLowerCase()}@exemple.invalid`,
+            matricule: `FICT-${String(UNITS.indexOf(unit) + 1).padStart(2, "0")}-${n}`,
+            nom: `Fictif ${unit.code} ${n}`,
+            prenom: "Enseignant",
+            anneeScolaire: params.anneeScolaire,
+            // Periode de l'affectation : hypothese de dev (annee scolaire entiere), pas une regle metier.
+            dateDebut: `${params.anneeScolaire.slice(0, 4)}-09-01`,
+            dateFin: `${params.anneeScolaire.slice(5, 9)}-06-30`,
           });
         });
       });
   }
 
-  // Un enseignant affecte dans DEUX unites : meme identite (courriel), une
+  // Un enseignant affecte dans DEUX unites : meme identite (matricule), une
   // ligne dans le fichier de chaque directeur. L'import doit le supporter.
   {
     const unites = ["BENGUERIR-COLLEGE", "BENGUERIR-LYCEE"];
-    const partage = { teacher: "Enseignant Fictif Partage 001", email: "ens-partage-001@exemple.invalid" };
+    const partage = { matricule: "FICT-PARTAGE-001", nom: "Fictif Partage 001", prenom: "Enseignant" };
     for (const u of unites) {
       const a = ds.assignments.find((x) => x.unit === u && x.subject === "ANGLAIS")!;
       Object.assign(a, partage);
@@ -264,7 +274,7 @@ export function generate(partial: Partial<Params> = {}): Dataset {
       unit: unites[0],
       className: "",
       student: null,
-      detail: `${partage.email} affecte dans ${unites.join(" et ")} (ANGLAIS, premiere classe de chaque unite)`,
+      detail: `${partage.matricule} affecte dans ${unites.join(" et ")} (ANGLAIS, premiere classe de chaque unite)`,
     });
   }
   return ds;

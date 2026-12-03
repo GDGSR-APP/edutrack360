@@ -210,18 +210,27 @@ Image ETL : reste en **22.14.0**, c'est le runtime de production de `src/etl` ; 
 donc `deny-and-auth` en matrice **22.14.0 et 24**. Une CI uniquement en 24 ne testerait plus
 le runtime reel de l'ETL.
 
-### Canevas : orthographe de l'unite et fichiers reconstruits (03/12/2026)
+### Canevas : en-tete reel, orthographe de l'unite, fichiers reconstruits (03/12/2026)
 
-La colonne d'unite du canevas s'appelle `code_etablissement` et porte le libelle du canevas
-(`ECOLE <VILLE>_<CYCLE>`, sans accent, `ELJADIDA` en un mot) - **plus le code applicatif**. La
-correspondance est une table explicite (`LIBELLE_CANEVAS`, `src/dev/affectations.ts`), jamais
-derivee. Seule cette colonne est confirmee ; son rang reel est la colonne 2, mais les autres
-colonnes restent hypothetiques : le generateur la garde en tete plutot que d'inventer un rang 1.
+En-tete REEL (directeur de projet) : `annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin`.
+Cle naturelle : `matricule_enseignant + code_classe + discipline + annee_scolaire` (le matricule est celui
+de l'ENSEIGNANT ; l'annee est une colonne). Le generateur produit exactement cet en-tete ; noms,
+prenoms et matricules sont fictifs (`FICT-..`, `Fictif ..`), plus aucune adresse.
 
-`infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, avec `index.json`) : 12
-fichiers qui reproduisent le mode de defaillance REEL (le directeur choisit dans une liste
-deroulante, il ne tape pas) - valeurs collees (espaces insecables, espaces/tabulation de fin,
-BOM), lignes hors zone validee (cellules vides), fichiers refaits a la main (faute, minuscules,
-code applicatif, `EL_JADIDA`, en-tete renomme, separateur virgule), deux unites dans un fichier,
-unite valide mais autre que celle attendue. Aucun resultat attendu n'y est ecrit : les regles de
-rejet appartiennent a l'import.
+La colonne d'unite porte le libelle du canevas (`ECOLE <VILLE>_<CYCLE>`, sans accent, `ELJADIDA` en un
+mot), JAMAIS le code applicatif, par une table explicite (`LIBELLE_CANEVAS`, `src/dev/affectations.ts`).
+
+**Encore hypothetique** (a confirmer) : la forme de `discipline` (code `ARABE` ou libelle), le format des
+dates (ISO `AAAA-MM-JJ`), le format de `code_classe` (`4AP-A`), le separateur (`;`).
+
+`infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, avec `index.json` qui donne pour
+chaque fichier le `motif_vise`) : 18 fichiers.
+- le mode de defaillance REEL (le directeur choisit dans une liste deroulante, il ne tape pas) : valeurs
+  collees (espaces insecables, espaces/tabulation de fin, BOM), lignes hors zone validee, fichiers refaits
+  a la main (faute, minuscules, code applicatif, `EL_JADIDA`, en-tete renomme, separateur virgule), deux
+  unites valides dans un fichier ;
+- UN fichier par motif de quarantaine, avec une seule anomalie : `matricule_vide`, `discipline_non_reconnue`,
+  `classe_inexistante` (`4AP-Q`, code jamais genere : `4AP-Z` existe, c'est la classe a tres faible effectif),
+  `niveau_incoherent_avec_le_cycle`, `dates_incoherentes`, `ligne_incomplete`, `doublon_dans_le_fichier`.
+
+Le generateur n'ecrit pas le comportement attendu : les regles appartiennent a l'import.

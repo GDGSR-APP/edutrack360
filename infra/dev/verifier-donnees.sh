@@ -29,11 +29,11 @@ atleast "zero : moyennes de matiere valant exactement 0" "$(q "select count(*) f
 check "eleve present dans DEUX unites (transfert inter-unites)" "$(q "select count(*) from (select student_code from grades group by student_code having count(distinct unit_id)>1) t")" 1
 echo "=== Canevas d'affectations (fichiers par unite, hors base) ==="
 check "un fichier d'affectations par unite" "$(ls infra/dev/sortie/affectations/*.csv 2>/dev/null | wc -l | tr -d ' ')" 13
-mult=$(cat infra/dev/sortie/affectations/*.csv 2>/dev/null | LC_ALL=C tr -d '\357\273\277' | awk -F';' 'NR>0 && $6 ~ /@/ {k=$6; f=$1; if(!((k SUBSEP f) in s)){s[k,f]=1; n[k]++}} END{c=0; for(k in n) if(n[k]>1) c++; print c}')
-check "enseignant affecte dans deux unites (meme courriel, 2 fichiers)" "$mult" 1
-check "colonne d'unite = code_etablissement" "$(head -1 infra/dev/sortie/affectations/LAAYOUNE-PRIMAIRE.csv | LC_ALL=C tr -d '\357\273\277' | cut -d';' -f1)" "code_etablissement"
-check "colonne d'unite = libelle du canevas (aucun code applicatif a tiret)" "$(cat infra/dev/sortie/affectations/*.csv | LC_ALL=C tr -d '\357\273\277' | awk -F';' '$1 !~ /^ECOLE [A-Z]+_(PRIMAIRE|COLLEGE|LYCEE)$/ && $1 != "code_etablissement" && $1 != "" {c++} END{print c+0}')" 0
-check "fichiers reconstruits (valeurs collees, hors zone, refaits a la main...)" "$(ls infra/dev/sortie/affectations-reconstruits/*.csv 2>/dev/null | wc -l | tr -d ' ')" 12
+mult=$(cat infra/dev/sortie/affectations/*.csv 2>/dev/null | LC_ALL=C tr -d '\357\273\277' | awk -F';' 'NR>0 && $3 ~ /^FICT-/ {k=$3; f=$2; if(!((k SUBSEP f) in s)){s[k,f]=1; n[k]++}} END{c=0; for(k in n) if(n[k]>1) c++; print c}')
+check "enseignant affecte dans deux unites (meme matricule, 2 fichiers)" "$mult" 1
+check "en-tete du canevas = en-tete reel (10 colonnes)" "$(head -1 infra/dev/sortie/affectations/LAAYOUNE-PRIMAIRE.csv | LC_ALL=C tr -d '\357\273\277' | head -c 200)" "annee_scolaire;code_etablissement;matricule_enseignant;nom;prenom;discipline;niveau;code_classe;date_debut;date_fin"
+check "colonne d'unite = libelle du canevas (aucun code applicatif a tiret)" "$(cat infra/dev/sortie/affectations/*.csv | LC_ALL=C tr -d '\357\273\277' | awk -F';' '$2 !~ /^ECOLE [A-Z]+_(PRIMAIRE|COLLEGE|LYCEE)$/ && $2 != "code_etablissement" && $2 != "" {c++} END{print c+0}')" 0
+check "fichiers reconstruits (valeurs collees, hors zone, refaits a la main...)" "$(ls infra/dev/sortie/affectations-reconstruits/*.csv 2>/dev/null | wc -l | tr -d ' ')" 18
 echo "=== Fictif ==="
 check "aucune colonne nominative dans grades/student_averages" "$(q "select count(*) from information_schema.columns where table_name in ('grades','student_averages') and column_name ~ '(nom|name|massar|prenom|birth|naissance)'")" 0
 check "etl_load_runs vide (rien n'a transite par l'ETL)" "$(q "select count(*) from etl_load_runs")" 0

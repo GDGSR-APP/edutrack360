@@ -156,7 +156,7 @@ async function main() {
     for (const f of rec) writeFileSync(join(o["sortie"], "affectations-reconstruits", f.fichier), f.contenu, "utf8");
     writeFileSync(
       join(o["sortie"], "affectations-reconstruits", "index.json"),
-      JSON.stringify(rec.map((f) => ({ fichier: f.fichier, cas: f.cas, description: f.description })), null, 2),
+      JSON.stringify(rec.map((f) => ({ fichier: f.fichier, cas: f.cas, motif_vise: f.motifVise, description: f.description })), null, 2),
       "utf8"
     );
     writeFileSync(join(o["sortie"], "cas-limites.json"), JSON.stringify(ds.casLimites, null, 2), "utf8");
