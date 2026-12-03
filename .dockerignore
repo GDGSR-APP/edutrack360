@@ -1,0 +1,18 @@
+# Contexte de construction de infra/etl/Dockerfile : seul ce qui est copie
+# explicitement entre dans l'image, mais rien de sensible ne doit meme
+# atteindre le contexte.
+.git
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+docs
+tests
+floorplan
+infra/prod-etl-reader
+infra/dev/sortie

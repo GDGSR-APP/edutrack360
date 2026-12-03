@@ -1,0 +1,10 @@
+# Modele de infra/dev/.env.dev (ce dernier est IGNORE par git : .gitignore, motif .env.*).
+# Noms uniquement ici. Ne jamais mettre de valeur reelle dans ce fichier-ci.
+# Client OAuth de DEV (type "Application Web", ecran de consentement Interne),
+# URI de redirection : http://localhost:5173/auth/callback
+GOOGLE_OAUTH_CLIENT_ID=<a-renseigner>
+GOOGLE_OAUTH_CLIENT_SECRET=<a-renseigner>
+# Deux mots de passe DISTINCTS, >= 32 caracteres, generes localement :
+#   openssl rand -base64 48
+SESSION_COOKIE_PASSWORD=<a-renseigner>
+LOGIN_FLOW_COOKIE_PASSWORD=<a-renseigner>

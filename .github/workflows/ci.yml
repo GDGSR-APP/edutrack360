@@ -6,14 +6,20 @@ on:
 
 jobs:
   lint-and-typecheck:
+    # Node 24 : SvelteKit 3 exige >= 22.17 (engines) et le poste de dev est en 24.
+    # Une seule version de TypeScript (6.0.x) pour la racine ET le portail : les modules
+    # partages (src/auth, src/data-access) sont verifies par la meme version qui sert le portail.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.13"
+          node-version: "24"
       - run: npm ci
+      - run: npm ci --prefix portail
       - run: npm run typecheck
+      - run: npm run typecheck:portail
+      # Couvre src ET portail/src (.ts et .svelte) : garde-fou A1, voir tests/portail/garde-fou-a1.test.js
       - run: npm run lint
 
   deny-and-auth-tests:
@@ -22,6 +28,12 @@ jobs:
     # seulement lint/typecheck. Postgres ephemere demarre DANS ce job
     # (meme image/roles que infra/docker-compose.test.yml et
     # infra/bootstrap-roles.sql - jamais la base de production).
+    # Matrice : 22.14.0 = Node de l'image ETL de production (infra/etl/Dockerfile),
+    # 24 = poste de developpement. Le code src/etl s'execute en 22.14.0 en production.
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.14.0", "24"]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -54,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.13"
+          node-version: ${{ matrix.node-version }}
       - run: npm ci
       - name: Installer le client psql (requis par infra/bootstrap-roles.sql - meta-commandes \gset/\if)
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
@@ -89,3 +101,19 @@ jobs:
           PSEUDONYM_SUPERUSER_URL: postgresql://pseudonym_super_test:pseudonym_super_test_local_only@localhost:55433/edutrack_pseudonym_test
           PSEUDONYM_MAPPING_STORE_URL: postgresql://pseudonym_store_role:pseudonym_store_local_only@localhost:55433/edutrack_pseudonym_test
         run: npx vitest run tests/deny tests/auth
+
+  portail-csrf-production:
+    # Protection CSRF du portail SvelteKit, contre une CONSTRUCTION DE
+    # PRODUCTION (vite build + node build). SvelteKit n'applique pas le controle
+    # d'origine en mode dev : un test joue contre `vite dev` passerait a vide.
+    # Demonstrable en echec : tests/portail/csrf-production.test.js (voir
+    # docs/dev/generateur-donnees-fictives.md, "Preuve que le test peut echouer").
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm ci --prefix portail
+      - run: npx vitest run tests/portail

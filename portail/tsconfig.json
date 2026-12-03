@@ -1,0 +1,10 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    // Vite resout "#src/*" par package.json (imports) ; TypeScript refuse une cible
+    // hors du paquet (../src), d'ou ce chemin explicite pour le typecheck.
+    "paths": { "#src/*": ["../src/*"] }
+  },
+  "include": ["src", "*.js", "*.ts"],
+  "exclude": ["src/service-worker"]
+}

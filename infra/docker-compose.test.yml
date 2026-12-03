@@ -19,7 +19,7 @@ services:
   # store, et seul un GRANT CONNECT se dresserait entre les deux. Ici,
   # app_role n'existe simplement PAS dans ce conteneur - reproduit
   # localement l'isolation reseau reelle (docs/architecture/
-  # topologie-reseau.md : reseau-etl uniquement, jamais reseau-portail).
+  # topologie-reseau.md : reseau-store uniquement, interne, jamais reseau-portail).
   postgres-pseudonym-test:
     image: postgres:17-alpine
     environment:

@@ -1,0 +1,227 @@
+# Environnement de dev local et generateur de donnees fictives
+
+Contraintes permanentes : rien sur GDServer ni contre la production ; aucune
+donnee reelle d'eleve ou d'enseignant nulle part ; l'ETL ne peuple jamais la
+base locale.
+
+## Utilisation
+
+```bash
+# 1. Monter l'environnement (etape 1) - bases, roles, 18 migrations
+docker compose -f infra/dev/docker-compose.dev.yml up -d --build --wait
+bash infra/dev/verifier-dev.sh                       # migrations + isolation (31 controles)
+
+# 2. Generer les donnees fictives (rejouable, sans doublon)
+docker compose -f infra/dev/docker-compose.dev.yml --profile donnees run --rm --build generateur --evaluations
+bash infra/dev/verifier-donnees.sh                   # structure + cas limites (18 controles)
+```
+
+Options : `--classes-par-niveau=N` (defaut 1), `--eleves-par-classe=N`
+(defaut 12, minimum 6), `--graine=TEXTE`, `--evaluations` (exporte le detail
+CC1..EXCERT), `--sans-base` (fichiers seulement). Sorties dans
+`infra/dev/sortie/` (ignore par git) : `affectations.csv`, `affectations/<UNITE>.csv` (un fichier par directeur), `cas-limites.json`,
+`inscriptions.json`, `evaluations.json`.
+
+Volume par defaut : 13 unites, 52 classes, ~493 eleves, ~6 900 notes,
+~7 900 moyennes, 376 affectations, ~16 500 evaluations (export).
+
+Garde-fous du generateur : refuse sans `EDUTRACK_DEV_SEED=oui`, si la base ne
+finit pas par `_dev`, ou si l'hote n'est pas le conteneur de dev/local.
+`src/dev` est retire avant la compilation de l'image ETL
+(`infra/etl/Dockerfile`) : il n'entre jamais dans l'image de production.
+
+## Cas limites deliberes (positions fixes, independantes du volume)
+
+| Cas | Par unite | Forme dans la base |
+|---|---|---|
+| Notes manquantes | 1 (13) | 2 matieres sans aucune ligne, 1 matiere partielle |
+| Arrivee au S2 | 1 (13) | lignes en S2, aucune en S1 |
+| Inscrit puis transfere | 1 (13) | lignes en S1, aucune en S2 |
+| Zero | 1 par lycee (4) | moyenne de matiere = 0 en S2 (distincte d'une note absente) |
+| Classe a effectif tres faible | 1 (13) | classe `<niveau>-Z`, 2 eleves |
+| Transfert entre unites | 1 au total | meme code eleve : S1 a SAFI-COLLEGE, S2 a YOUSSOUFIA-COLLEGE. **Regle metier absente** : voir `docs/phase0/controles-en-attente.md`, « Decisions metier en attente » |
+| Enseignant affecte dans deux unites | 1 au total | meme courriel dans `affectations/BENGUERIR-COLLEGE.csv` et `affectations/BENGUERIR-LYCEE.csv` (ANGLAIS) ; l'import du canevas doit le supporter |
+
+## Conventions de DEV, pas des regles metier
+
+- La note matiere-periode est la **moyenne arithmetique simple** des
+  evaluations comptees. Arbitrages **I4, I7 et cascade en attente** : score et
+  classe restent provisoires ; le zero n'est traite d'aucune facon eliminatoire.
+- Rattachement evaluation -> periode : CC1, CC2, ES1 en S1 ; CC3, CC4, ES2,
+  EL, EXCERT en S2.
+- Chaque matiere recoit toutes les evaluations du niveau.
+
+## Ecarts entre la demande et le schema actuel
+
+1. **Le schema n'a ni colonne « evaluation », ni table d'inscriptions, ni
+   d'affectations.** `grades` est indexe par eleve x classe x matiere x periode.
+   Le detail CC/ED/EL/ES/EXCERT, les inscriptions et les affectations sont donc
+   exportes en fichiers, en attente des tables du module A v0.
+2. **Le canevas d'affectations reel n'est pas dans le depot.** Le format
+   (`unite;niveau;classe;matiere;enseignant;email`, separateur `;`, UTF-8 BOM)
+   est une **hypothese**, isolee dans `src/dev/affectations.ts`. A remplacer
+   par le modele envoye aux directeurs.
+3. **ED, et EXCERT hors 1BAC** : niveaux d'application non precises, donc non
+   generes. A confirmer.
+4. L'annee scolaire de dev est `2026-2027` (la production charge `2025-2026`).
+
+## Notes a traiter plus tard (consignees, non traitees ici)
+
+1. **Portail de dev.** Ce sera un conteneur sur `reseau-portail` (qui publie
+   5173) et `reseau-base-applicative`, avec montage du code pour le
+   rechargement a chaud. Le chemin reste a verifier a l'etape du module A.
+   Rappel : les reseaux de dev etant `internal` pour la base, aucune base n'est
+   joignable depuis l'hote ; seul le portail l'est.
+2. **`test_rls_probe`** est cree sans condition par `infra/bootstrap-roles.sql`
+   et reste inchange en dev. **Decision a prendre avant le deploiement sur
+   Coolify** : ce role ne doit pas exister en permanence dans la base
+   applicative de production.
+3. **Identifiants de lecture de la source.** La tache de migration ne doit pas
+   porter les identifiants de lecture de la source. **Separation a faire avant
+   la production.**
+
+## Etape 3 - portail SvelteKit authentifie dans la topologie
+
+```bash
+# 1. creer infra/dev/.env.dev (modele : infra/dev/env-dev.exemple ; ignore par git :
+#    verifier avec  git check-ignore -v infra/dev/.env.dev)
+# 2. demarrer
+docker compose -f infra/dev/docker-compose.dev.yml --profile portail up -d --build portail
+# 3. ouvrir http://localhost:5173 , se connecter ; valeur hd recue visible dans :
+docker logs edutrack-dev-portail          # (un refus y journalise le hd recu)
+# 4. rattacher le compte a deux unites (amorcage unique)
+bash infra/dev/rattacher-compte.sh <courriel> <UNITE> <UNITE>
+```
+
+- Une page (`/`), connexion et deconnexion en actions de formulaire, et
+  `/auth/callback` (URI de redirection imposee par Google). Rien d'autre.
+- Reutilise `src/auth` et `src/data-access` (imports `#src/...`), donc les controles
+  de jeton deja testes : emetteur, audience, expiration, signature, `hd`,
+  `email_verified`, plus state, nonce et PKCE. Aucun contournement de dev.
+- La page lit courriel et perimetre en base (`v_my_profile`, `v_my_unit_grants`,
+  `v_units`) avec le contexte RLS de l'utilisateur. Les unites hors perimetre ne
+  quittent PAS le serveur : l'ecran affiche seulement « N autres unites du reseau :
+  hors de votre perimetre. Aucune donnee, aucun nom, aucune classe n'est visible »
+  (verifie : aucun nom des 11 autres dans le HTML ; `app_role` ne voit des classes
+  que des 2 unites rattachees).
+- SvelteKit 3 : configuration dans `vite.config.js` (plus de `svelte.config.js`),
+  variables declarees dans `portail/src/env.ts` (`defineEnvVars`, `$app/env/private`),
+  `#lib` et `#src` via `imports` de `portail/package.json`.
+- Seuls `portail/src` et `src` sont montes (rechargement a chaud par polling Vite) ;
+  modifier la config du portail ou ses dependances demande `--build`.
+
+### Faits verifies (execution reelle, identifiants Google factices)
+
+Rechargement a chaud en ~2 s ; chemin connecte et perimetre "2 sur 13" avec 11 unites
+barrees ; cookie falsifie = pas de session ; login = 303 vers accounts.google.com
+(PKCE S256, state, nonce, `openid email profile`) ; callback sans cookie de flux =
+refus. **Pas verifie** : un echange reel avec Google (jamais exerce contre un vrai
+compte avant le premier login de dev) et SameSite dans un navigateur reel.
+
+### Points d'attention
+
+- **CSRF** : SvelteKit ne l'applique PAS en mode dev (`if (!__SVELTEKIT_DEV__)`). Verifie sur
+  un build de production : origine hostile -> 403, sans `Origin` -> 403, origine propre -> 303.
+  En production, **`ORIGIN` doit etre fixe** (adapter-node), sinon les POST legitimes
+  sont refuses aussi.
+- Cookie `secure` desactive en `http://localhost` (derive de `PORTAIL_ORIGIN`).
+- Pas de CSP : seuls des en-tetes de base sont poses (nosniff, X-Frame-Options,
+  Referrer-Policy, no-store). A traiter avant la production.
+- La page de connexion refusee est generique ; le motif detaille reste dans le journal serveur.
+
+### Dette consignee
+
+- **Administration des perimetres** : doit devenir une **fonction du module** (ecran
+  d'administration, ADR 0002). `infra/dev/rattacher-compte.sh` est un **amorcage
+  unique**, pas un outil : a supprimer une fois la fonction livree.
+
+### Preuve que le test CSRF peut echouer (`tests/portail/csrf-production.test.js`)
+
+Le test construit le portail (`vite build`) et lance `node build` : SvelteKit
+n'applique pas le controle d'origine en dev. Six tests dont deux temoins positifs
+(page servie ; POST d'origine legitime -> 303), pour qu'un 403 ne puisse pas venir
+d'une autre cause. Execute en CI (job `portail-csrf-production`), pas encore observe
+sur GitHub (Node 22.13 en CI, 24 en local).
+
+| Etat | Resultat |
+|---|---|
+| Protection en place | 6 / 6 passent |
+| `csrf: { trustedOrigins: ["http://evil.example"] }` ajoute a `vite.config.js` | 2 echecs : POST hostile -> **303 au lieu de 403** ; login hostile -> **303 au lieu de 403** |
+| Configuration retablie (diff vide avec l'original) | 6 / 6 passent |
+
+Limite : un `trustedOrigins` mal place est detecte ; une regression qui ferait tourner la
+CI contre `vite dev` ne l'est pas (le test construit toujours la production).
+
+### Correction : code d'unite El Jadida
+
+Le generateur avait `ELJADIDA-PRIMAIRE` ; le dossier de chargement (colonne 4, proposition
+de cette session) dit `EL_JADIDA-PRIMAIRE`. Aligne sur le dossier. Les identifiants
+derivant du code, la base de dev a ete recreee (`down -v`). `rattacher-compte.sh`
+accepte maintenant `_`. Le generateur vide `infra/dev/sortie/affectations/` a chaque
+execution (un canevas d'unite renommee ne survit plus).
+
+### Versions de TypeScript - option A retenue (03/12/2026) : une seule version, 6.0.x
+
+Decision du directeur de projet : une seule version partout. Raison : `src/auth` et
+`src/data-access` portent A1 et les six controles de jeton ; les verifier en 5.9.3 et les
+compiler en 6.0.3 aurait cree une divergence silencieuse.
+
+- Racine ET portail : `typescript ~6.0.3` (tilde : `typescript-eslint` 8.73 n'accepte que `<6.1.0`).
+- Racine : `tsconfig.json` gagne `"ignoreDeprecations": "6.0"` et `"rootDir": "./src"` (TS 6 ne
+  deduit plus `rootDir` : sans lui, `dist/` change de disposition et l'ENTRYPOINT
+  `node dist/etl/cli.js` de l'image ETL casse - constate au build, corrige, images ETL /
+  migrations / generateur reconstruites).
+- Portail : `npm run typecheck:portail` (`svelte-check`, jamais lance avant : 16 erreurs reelles
+  decouvertes et corrigees - type `Handle` deplace en v3, alias `#src` non resolu par TS).
+- Lint : `npm run lint` = `eslint src portail/src`, avec `eslint-plugin-svelte` : A1 s'applique
+  aussi aux `.svelte`.
+
+### Garde-fou A1 sur le portail (`tests/portail/garde-fou-a1.test.js`)
+
+Fichiers temoins (`portail/src/lib/server/temoin-a1-pg.temoin.ts` et `.svelte`) qui importent
+`pg` a dessein, exclus du lint normal par leur CHEMIN EXACT. 7 tests : le lint echoue sur
+chaque temoin ; temoins positifs (fichier propre, `npm run lint` sur le depot) ; le script
+OFFICIEL echoue si un `.ts` ou un `.svelte` de `portail/src` importe `pg`.
+
+| Etat | Resultat |
+|---|---|
+| Garde-fou actif | 7 / 7 |
+| `lint` ramene a `eslint src` (le trou d'origine) | **2 echecs** : les deux tests du script officiel (code 0 au lieu d'un echec) |
+| A1 retire des fichiers `.svelte` | **2 echecs** : temoin `.svelte` et script officiel `.svelte` |
+| Configuration retablie (diffs vides) | 7 / 7 |
+
+### Dette datee - `moduleResolution` (inscrite le 03/12/2026)
+
+`tsconfig.json` utilise `moduleResolution: "node"` (node10), **deprecie en TypeScript 6 et
+supprime en TypeScript 7**. Il n'est silencieux que grace a `ignoreDeprecations: "6.0"`.
+**A faire AVANT TypeScript 7** (date de sortie non connue de cette session : ne pas
+l'inventer ; le contrat est « avant d'autoriser TS >= 7 »). Constat annexe : sous
+`module: node16`, `src/auth` fait `require()` de paquets ESM-seuls (openid-client,
+iron-session), ce qui n'est valide qu'en Node >= 22.12 ; la migration doit trancher cela
+(passer le code partage en ESM, ou `moduleResolution: bundler` pour le portail et un
+tsconfig distinct pour l'ETL). Critere de sortie : `ignoreDeprecations` retire et
+`npm run typecheck`, les builds d'images ETL/migrations et `typecheck:portail` passent.
+
+### Node : decision et raison (03/12/2026)
+
+SvelteKit 3.4.1 declare `engines.node >= 22.17` : l'image du portail (22.14.0) et la CI (22.13)
+etaient hors support. Portail et outillage : **Node 24** (image `node:24.20.0-alpine`, CI).
+Image ETL : reste en **22.14.0**, c'est le runtime de production de `src/etl` ; la CI execute
+donc `deny-and-auth` en matrice **22.14.0 et 24**. Une CI uniquement en 24 ne testerait plus
+le runtime reel de l'ETL.
+
+### Canevas : orthographe de l'unite et fichiers reconstruits (03/12/2026)
+
+La colonne d'unite du canevas s'appelle `code_etablissement` et porte le libelle du canevas
+(`ECOLE <VILLE>_<CYCLE>`, sans accent, `ELJADIDA` en un mot) - **plus le code applicatif**. La
+correspondance est une table explicite (`LIBELLE_CANEVAS`, `src/dev/affectations.ts`), jamais
+derivee. Seule cette colonne est confirmee ; son rang reel est la colonne 2, mais les autres
+colonnes restent hypothetiques : le generateur la garde en tete plutot que d'inventer un rang 1.
+
+`infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, avec `index.json`) : 12
+fichiers qui reproduisent le mode de defaillance REEL (le directeur choisit dans une liste
+deroulante, il ne tape pas) - valeurs collees (espaces insecables, espaces/tabulation de fin,
+BOM), lignes hors zone validee (cellules vides), fichiers refaits a la main (faute, minuscules,
+code applicatif, `EL_JADIDA`, en-tete renomme, separateur virgule), deux unites dans un fichier,
+unite valide mais autre que celle attendue. Aucun resultat attendu n'y est ecrit : les regles de
+rejet appartiennent a l'import.

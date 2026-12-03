@@ -3,10 +3,17 @@
     "target": "ES2022",
     "module": "commonjs",
     "moduleResolution": "node",
+    // DETTE DATEE (03/12/2026) : moduleResolution "node" (node10) est deprecie en
+    // TypeScript 6 et disparait en TS 7. Migration a faire AVANT TS 7 :
+    // docs/dev/generateur-donnees-fictives.md, "Dette datee".
+    "ignoreDeprecations": "6.0",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    // TS 6 ne deduit plus rootDir : sans lui, dist/ change de disposition et l ENTRYPOINT
+    // de l image ETL (node dist/etl/cli.js) casse. Verifie par build des images.
+    "rootDir": "./src",
     "types": ["node"]
   },
   "include": ["src/**/*.ts"]

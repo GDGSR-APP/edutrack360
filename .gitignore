@@ -17,3 +17,10 @@ Thumbs.db
 *.pem
 *.key
 !*.example.key
+
+# Sorties du generateur de donnees fictives (dev local)
+infra/dev/sortie/
+
+# Portail SvelteKit
+portail/.svelte-kit/
+portail/build/

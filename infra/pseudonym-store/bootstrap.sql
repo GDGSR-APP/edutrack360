@@ -1,6 +1,7 @@
 -- Store de correspondance pseudonymisation (Phase 7) - CONTENEUR/BASE
 -- SEPAREE de la base applicative (docs/architecture/topologie-reseau.md :
--- reseau-etl uniquement, jamais reseau-portail ; app_role n'a ni grant ni
+-- reseau-store uniquement, interne, sans sortie - revision du 01/12/2026 ;
+-- jamais reseau-portail ; app_role n'a ni grant ni
 -- route reseau vers lui). A executer UNE FOIS par un superutilisateur de
 -- CE conteneur/instance, jamais contre la base applicative.
 --

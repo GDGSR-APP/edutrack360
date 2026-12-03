@@ -1,0 +1,230 @@
+# Environnement de DEVELOPPEMENT LOCAL - EduTrack360.
+#
+# Replique locale de la topologie a quatre reseaux
+# (docs/architecture/topologie-reseau.md) : base applicative PostgreSQL 17 et
+# store de pseudonymisation, chacun sur son reseau INTERNE, puis jeu de
+# infra/bootstrap-roles.sql, infra/pseudonym-store/bootstrap.sql et de TOUTES
+# les migrations du depot (migrations/, actuellement 18 fichiers).
+#
+# REGLES (contraintes permanentes du projet) :
+#   - Local uniquement. Ni GDServer, ni production, ni source Supabase.
+#   - Aucune donnee reelle. Les mots de passe ci-dessous sont synthetiques.
+#   - L'ETL n'alimente PAS cette base : il lit la production, il n'a rien a
+#     faire ici. Le reseau etl existe (replique fidele) mais reste vide.
+#
+# Demarrage :  docker compose -f infra/dev/docker-compose.dev.yml up -d --build --wait
+# Arret     :  docker compose -f infra/dev/docker-compose.dev.yml down        (garde les donnees)
+# Remise a 0:  docker compose -f infra/dev/docker-compose.dev.yml down -v      (efface les volumes)
+# Verification : bash infra/dev/verifier-dev.sh
+#
+# AUCUN port n'est publie vers l'hote, volontairement : un reseau Docker
+# `internal` n'accepte de toute facon pas de port publie, et c'est
+# precisement l'isolation qu'on veut reproduire. On atteint les bases depuis
+# un conteneur du bon reseau (voir verifier-dev.sh), jamais depuis l'hote.
+# Le futur portail de dev sera un conteneur attache a portail + base-applicative,
+# comme en production.
+
+name: edutrack-dev
+
+networks:
+  reseau-portail:
+    name: edutrack_dev_portail_net
+    internal: false
+  reseau-base-applicative:
+    name: edutrack_dev_app_net
+    internal: true
+  reseau-etl:
+    name: edutrack_dev_etl_net
+    internal: false
+  reseau-store:
+    name: edutrack_dev_store_net
+    internal: true
+
+volumes:
+  base-applicative-data:
+  store-data:
+
+services:
+  # --- Base applicative : reseau-base-applicative SEUL -----------------------
+  base-applicative:
+    image: postgres:17-alpine
+    container_name: edutrack-dev-base-applicative
+    environment:
+      POSTGRES_USER: edutrack_super_dev
+      POSTGRES_PASSWORD: edutrack_super_dev_local_only
+      POSTGRES_DB: edutrack_dev
+    volumes:
+      - base-applicative-data:/var/lib/postgresql/data
+    networks: [reseau-base-applicative]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edutrack_super_dev -d edutrack_dev"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  # --- Store de pseudonymisation : reseau-store SEUL ------------------------
+  # Conteneur separe : app_role n'y existe pas (isolation physique).
+  store-pseudonymisation:
+    image: postgres:17-alpine
+    container_name: edutrack-dev-store-pseudonymisation
+    environment:
+      POSTGRES_USER: pseudonym_super_dev
+      POSTGRES_PASSWORD: pseudonym_super_dev_local_only
+      POSTGRES_DB: edutrack_pseudonym_dev
+    volumes:
+      - store-data:/var/lib/postgresql/data
+    networks: [reseau-store]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pseudonym_super_dev -d edutrack_pseudonym_dev"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  # --- Taches uniques (se terminent ; idempotentes, rejouables) -------------
+  init-roles:
+    image: postgres:17-alpine
+    container_name: edutrack-dev-init-roles
+    depends_on:
+      base-applicative: { condition: service_healthy }
+    environment:
+      PGPASSWORD: edutrack_super_dev_local_only
+    volumes:
+      - ../bootstrap-roles.sql:/sql/bootstrap-roles.sql:ro
+    networks: [reseau-base-applicative]
+    restart: "no"
+    command:
+      - psql
+      - -h
+      - base-applicative
+      - -U
+      - edutrack_super_dev
+      - -d
+      - edutrack_dev
+      - -v
+      - ON_ERROR_STOP=1
+      - -v
+      - schema_owner_password=schema_owner_dev_local_only
+      - -v
+      - app_role_password=app_role_dev_local_only
+      - -v
+      - etl_loader_role_password=etl_loader_dev_local_only
+      - -v
+      - test_rls_probe_password=test_rls_probe_dev_local_only
+      - -f
+      - /sql/bootstrap-roles.sql
+
+  init-store:
+    image: postgres:17-alpine
+    container_name: edutrack-dev-init-store
+    depends_on:
+      store-pseudonymisation: { condition: service_healthy }
+    environment:
+      PGPASSWORD: pseudonym_super_dev_local_only
+    volumes:
+      - ../pseudonym-store/bootstrap.sql:/sql/bootstrap.sql:ro
+    networks: [reseau-store]
+    restart: "no"
+    command:
+      - psql
+      - -h
+      - store-pseudonymisation
+      - -U
+      - pseudonym_super_dev
+      - -d
+      - edutrack_pseudonym_dev
+      - -v
+      - ON_ERROR_STOP=1
+      - -v
+      - pseudonym_store_role_password=pseudonym_store_dev_local_only
+      - -f
+      - /sql/bootstrap.sql
+
+  # Image 'migrations' de infra/etl/Dockerfile : node-pg-migrate + migrations/.
+  # Le build a besoin d'internet (npm ci) ; l'execution, non : ce conteneur
+  # n'est que sur le reseau interne.
+  migrations:
+    build:
+      context: ../..
+      dockerfile: infra/etl/Dockerfile
+      target: migrations
+    image: edutrack-dev-migrations:local
+    container_name: edutrack-dev-migrations
+    depends_on:
+      init-roles: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql://edutrack_schema_owner:schema_owner_dev_local_only@base-applicative:5432/edutrack_dev
+    networks: [reseau-base-applicative]
+    restart: "no"
+    command: ["up"]
+
+  # Sentinelle : `up --wait` ne suit pas la fin des taches uniques. Ce
+  # service n'est sain qu'une fois init-store ET migrations termines avec
+  # succes ; `up -d --wait` ne rend donc la main qu'a ce moment.
+  pret:
+    image: postgres:17-alpine
+    container_name: edutrack-dev-pret
+    depends_on:
+      init-store: { condition: service_completed_successfully }
+      migrations: { condition: service_completed_successfully }
+    # Ancre aussi reseau-portail et reseau-etl : Compose ne cree pas un reseau
+    # qu'aucun service n'utilise, or la replique doit avoir les QUATRE reseaux
+    # (le portail et l'ETL de dev viendront s'y attacher aux etapes suivantes).
+    # Ce conteneur n'est PAS sur les reseaux internes et ne parle a personne.
+    networks: [reseau-portail, reseau-etl]
+    command: ["sleep", "infinity"]
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 2s
+      retries: 3
+
+  # --- Generateur de donnees FICTIVES (a la demande, profil "donnees") -------
+  #   docker compose -f infra/dev/docker-compose.dev.yml --profile donnees run --rm --build generateur [options]
+  # Ecrit dans la base de dev ; depose affectations.csv, cas-limites.json,
+  # inscriptions.json (et evaluations.json avec --evaluations) dans infra/dev/sortie/.
+  generateur:
+    profiles: ["donnees"]
+    build:
+      context: ../..
+      dockerfile: infra/dev/Dockerfile
+      target: generateur
+    image: edutrack-dev-generateur:local
+    depends_on:
+      pret: { condition: service_healthy }
+    environment:
+      EDUTRACK_DEV_SEED: "oui"
+      DEV_DATABASE_URL: postgresql://edutrack_super_dev:edutrack_super_dev_local_only@base-applicative:5432/edutrack_dev
+    volumes:
+      - ./sortie:/sortie
+    networks: [reseau-base-applicative]
+    restart: "no"
+    # --sortie=/sortie est dans l'ENTRYPOINT : les arguments passes en ligne de
+    # commande (--evaluations, --eleves-par-classe=...) s'y ajoutent.
+
+  # --- Portail SvelteKit de DEV (profil "portail") --------------------------
+  #   docker compose -f infra/dev/docker-compose.dev.yml --profile portail up -d --build portail
+  # Reseaux comme en production : reseau-portail (sortie vers Google, publie
+  # 5173 vers l'hote, loopback seulement) ET reseau-base-applicative (la base).
+  # Secrets : infra/dev/.env.dev (ignore par git ; modele : env-dev.exemple).
+  portail:
+    profiles: ["portail"]
+    build:
+      context: ../..
+      dockerfile: infra/dev/Dockerfile.portail
+    image: edutrack-dev-portail:local
+    container_name: edutrack-dev-portail
+    depends_on:
+      pret: { condition: service_healthy }
+    env_file: [.env.dev]
+    environment:
+      PORTAIL_ORIGIN: http://localhost:5173
+      GOOGLE_WORKSPACE_ALLOWED_DOMAIN: gd-gsr.com
+      SESSION_COOKIE_NAME: edutrack_dev_session
+      # app_role : aucun grant table, uniquement les vues de la couche d'acces (A1).
+      APP_ROLE_DATABASE_URL: postgresql://app_role:app_role_dev_local_only@base-applicative:5432/edutrack_dev
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ../../portail/src:/app/portail/src
+      - ../../src:/app/src:ro
+    networks: [reseau-portail, reseau-base-applicative]
+    restart: "no"
