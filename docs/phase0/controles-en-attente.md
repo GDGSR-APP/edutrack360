@@ -15,4 +15,111 @@ independante de la Phase 6.
 | CI branchee sur `tests/deny/*`/`tests/auth/*` - **DEMONTRE, controle retire de cette table** | `.github/workflows/ci.yml`, job `deny-and-auth-tests` | Historique conserve pour memoire : ce controle a ete bloque plusieurs tours de suite par un verrou de facturation au niveau du compte GitHub d'origine ("account is locked due to a billing issue"), confirme sans cause visible sur la page de facturation (GitHub Free, consommation nulle). Resolu par le deplacement du depot vers un autre compte/organisation (`GDGSR-APP/edutrack360`, public) - decision du directeur de projet, pas de cette session, pas une correction technique de ce depot. **Demontre ensuite par execution reelle** : push normal -> succes reel (33s, 91 tests executes) ; branche avec regression deliberee (controle `hd` neutralise dans `src/auth/google-oidc.ts`) -> echec reel observe (`tests/auth/google-oidc.test.js:169` et `:190`, "promise resolved... instead of rejecting", + echec secondaire du typecheck sur le retrecissement de type de `claims`) ; branche supprimee cote distant. | Aucune - demontre. Reste neanmoins a reconnecter ce depot a un compte dont la continuite est assuree (le deplacement d'organisation n'est pas, en soi, une garantie de stabilite a long terme) - decision du directeur de projet. |
 | **Deux acces de lecture etendue preexistants sur la base source** (`powerbi_readonly`, `supabase_read_only_user` membre de `pg_read_all_data`) - trouves par le directeur de projet lors des pre-controles du jour 1 (26/11/2026) | Aucun - constat brut, consigne dans `docs/phase0/signalement-etat-source.md` (section du 26/11/2026). Ni l'un ni l'autre n'est touche par `etl_source_reader_role` ni par ce dossier. | Ces deux acces n'ont jamais ete assainis. Ils relativisent la minimisation colonne par colonne faite pour `etl_source_reader_role` - un role neuf est decoupe finement pendant que deux anciens lisent toute la base, y compris les donnees d'eleves. `powerbi_readonly` date d'un projet arrete depuis octobre 2026. | Assainissement (revocation ou restriction) de ces deux acces, par le responsable de la base source - **condition a part entiere avant toute mise a disposition de donnees reelles a un utilisateur** du module notes, pas seulement une observation de securite generale sur la source. Decision et execution hors de cette session. |
 | 44 fonctions `SECURITY DEFINER` apparentes - **RESOLU PAR REJEU REEL, controle retire de cette table** | `004-post-check.sql` (controle 6) corrige pour separer heritage PUBLIC (ou `proacl` `NULL` par defaut) d'octroi NOMME au role - les deux etaient confondus dans la version qui a tourne le jour 2. Historique conserve pour memoire : le premier passage rapportait 44 fonctions, chiffre gonfle par cette confusion. **Rejoue reellement sur la production par le directeur de projet apres correction** : sur les 44, seules **10** ont EXECUTE visible pour `etl_source_reader_role` (toutes par heritage PUBLIC, zero octroi nomme) - 7 fonctions `pgsodium` (gestion de cles/masquage) et 2 fonctions `graphql` (version de schema). `dblink_connect_u` et `pgbouncer.get_auth` confirmes NON accessibles - pas de contradiction avec le releve du 26/11. Classement par risque revise dans `docs/phase0/signalement-etat-source.md`, section du 27/11/2026 : aucune des 10 ne renvoie de donnees d'eleves ou d'enseignants. | Aucune - demontre par execution reelle en production. A signaler au responsable de la base source (gestion de cles/masquage accordee par heritage PUBLIC, non par decision explicite), mais non bloquant pour ce dossier. |
-| Test de connectivite negatif entre reseaux Docker (porte de la Phase 0) | Cahier des charges dans `docs/architecture/topologie-reseau.md` - revise le 27/11/2026 (demande explicite du directeur de projet, en preparant le premier chargement reel) : trois reseaux desormais prevus (`reseau-portail`, `reseau-base-applicative`, `reseau-etl`, la base applicative n'etant plus sur le meme reseau que le portail), batterie de cinq tests, explicitement **dans les deux sens** pour les paires de reseaux sous notre controle. | Jamais execute - aucun des trois reseaux Docker n'existe encore reellement, cette session n'a pas d'acces VPS/Coolify. Detail complet et commandes a executer dans `docs/phase7/dossier-premier-chargement-reel.md`, section 2. | Le directeur de projet cree les trois reseaux sur Coolify, execute la batterie de cinq tests, archive le resultat (reussite ou echec) avant d'attacher le conteneur ETL a `reseau-base-applicative` pour le premier chargement reel. |
+| Test de connectivite negatif entre reseaux Docker (porte de la Phase 0) | Cahier des charges dans `docs/architecture/topologie-reseau.md` - revise le 27/11/2026 (base applicative separee du portail), puis le 01/12/2026 (changement de conception : **quatre reseaux**, le store de pseudonymisation sur son propre reseau interne `reseau-store` pour lui retirer toute sortie, voir ADR 0003). Noms Docker sur GDServer : `edutrack_portail_net`, `edutrack_app_net` (interne), `edutrack_etl_net`, `edutrack_store_net` (interne). Batterie de **8 tests**, chacun avec un temoin positif et l'etat ou il s'execute (hors run / pendant un run), jouee en deux phases : **phase A** avant deploiement, 11 executions contre des doublures ; **phase B** contre les conteneurs reels, 12 executions plus un inventaire. Le test 2 (portail -> source) est **non conforme par conception**, risque residuel assume avec controles compensatoires (topologie, section dediee). | Jamais execute - aucun des quatre reseaux Docker n'existe encore reellement, cette session n'a pas d'acces a GDServer. Commandes dans `infra/reseaux-docker/etape-1-reseaux-et-tests.md`, resume dans `docs/phase7/dossier-premier-chargement-reel.md`, section 2. | Le directeur de projet cree les quatre reseaux sur GDServer, execute la phase A puis la phase B, et archive le resultat brut de chacune (reussite ou echec) avant le premier chargement reel. |
+
+## Decisions metier en attente (aucune regle n'existe - ne pas en inventer)
+
+### Eleve present dans deux unites : quel directeur le voit, et sur quelles notes ?
+
+Mis au jour le 03/12/2026 par le cas limite « transfert entre unites » du
+generateur de donnees fictives (`docs/dev/generateur-donnees-fictives.md`) :
+un meme `student_code` avec des notes en S1 dans l'unite A et en S2 dans
+l'unite B.
+
+**Ce que le systeme fait aujourd'hui (fait mecanique, pas une decision)** :
+
+- Le store de pseudonymisation associe un `code_massar` a un seul
+  `student_code` pour tout le reseau (`student_code_mapping`, cle primaire
+  `code_massar`) : un eleve present dans deux unites a donc **le meme code**
+  dans les deux, des le chargement ETL. Ce n'est pas un artefact du
+  generateur.
+- La RLS filtre par `unit_id` de la ligne (`unit_isolation_select`). Chaque
+  directeur voit donc uniquement les lignes de SON unite : l'unite A voit le
+  S1, l'unite B voit le S2, **personne ne voit l'annee complete**. Aucune
+  regle n'a ete choisie pour cela ; c'est la consequence de l'isolation par
+  unite.
+- La cle naturelle d'unicite (eleve x classe x matiere x periode x annee)
+  n'est pas en conflit : les deux jeux de lignes coexistent.
+
+**Questions ouvertes - decision du directeur de projet, rien n'est implemente** :
+
+1. Quel(s) directeur(s) voit(voient) cet eleve : celui de l'unite d'origine,
+   celui de l'unite d'accueil, ou les deux ?
+2. Sur quelles notes : seulement celles obtenues dans sa propre unite
+   (comportement actuel), ou aussi celles de l'autre unite ?
+3. Comment traiter les moyennes et la classe de l'eleve, calculees sur une
+   annee morcelee entre deux unites (lien avec les arbitrages I4, I7 et la
+   cascade, deja en attente) ?
+4. Le meme cas existe-t-il dans le reseau reel (transferts entre ecoles du
+   reseau en cours d'annee) ? A mesurer en lecture seule sur la source avant
+   de trancher ; ne pas le supposer.
+
+**Action requise** : decision du directeur de projet. Tant qu'elle n'est pas
+rendue, le module A v0 ne doit afficher aucune vue « eleve » inter-unites et
+doit laisser le comportement par unite tel quel.
+
+### Trois (en fait quatre) orthographes d'une meme unite : l'import du canevas serait mis en quarantaine
+
+Souleve par le directeur de projet le 03/12/2026. Pour la meme unite :
+
+| Ou | Orthographe (exemple Laayoune primaire) |
+|---|---|
+| Canevas envoye aux directeurs | `ECOLE LAAYOUNE_PRIMAIRE` (donnee par le directeur de projet ; seules Laayoune et El Jadida sont confirmees) |
+| Source `dim_classes.etablissement` | `ECOLE_LAAYOUNE_PRIMAIRE` |
+| Source `dim_etablissement.code_etablissement` | `ÉCOLE LAAYOUNE_PRIMAIRE` (avec accent ; `LYCÉE` accentue) |
+| Code applicatif `units.code` | `LAAYOUNE-PRIMAIRE` |
+
+`source_unit_mappings` (propriete de `etl_loader_owner`, `source_unit_code UNIQUE`, lue par les
+fonctions de chargement) ne couvre que la source -> applicatif. Rien ne couvre le canevas :
+**toutes les lignes des fichiers de directeurs seraient mises en quarantaine.** Le generateur de
+dev ne le reproduit pas : il ecrit le code applicatif dans la colonne unite.
+
+**Proposition (non implementee ; `source_unit_mappings` n'est PAS elargie)** :
+
+1. **Table propre au module A**, `import_unit_aliases (alias_key text UNIQUE, unit_id uuid)`,
+   creee par la migration du module A, jamais accessible a l'ETL. Donnee explicite : une ligne
+   par orthographe reconnue, jamais une deduction.
+2. **Normalisation purement typographique** avant recherche : majuscules, accents retires,
+   espaces/soulignes/tirets en un seul separateur. `ECOLE LAAYOUNE_PRIMAIRE`, `ÉCOLE
+   LAAYOUNE_PRIMAIRE`, `ecole  laayoune_primaire` donnent la meme cle : une ligne couvre la
+   famille. Elle ne rapproche PAS `ELJADIDA` de `EL_JADIDA` : celui-ci demande sa ligne explicite.
+3. **Aucune correspondance approchee.** Un libelle absent de la table est mis en quarantaine
+   avec le motif `unite_inconnue`, visible de l'importeur, jamais devine.
+4. **Resolution dans le perimetre de l'importeur.** Un libelle qui designe une unite hors de son
+   perimetre est refuse avec le MEME message qu'un libelle inconnu (sans confirmer que l'unite
+   existe) : un directeur ne peut pas importer pour une autre unite ni sonder le reseau.
+5. **Quarantaine propre a l'import** (distincte de `load_quarantine`, qui appartient a l'ETL).
+6. **Controles automatiques** : chaque unite a au moins un alias canevas ; la normalisation est
+   idempotente et sans collision sur les 13 ; un libelle inconnu et un libelle hors perimetre
+   donnent la quarantaine ; le generateur de dev ecrit l'orthographe du canevas (plus le code
+   applicatif) et inclut des variantes deliberees (accent, casse, doubles espaces, unite inconnue).
+
+Alternatives ecartees : elargir `source_unit_mappings` (appartient a l'ETL, purge/semantique
+propres) ; normalisation seule sans table (devine, echoue sur `ELJADIDA`) ; deduire l'unite du
+perimetre du directeur (faux des qu'il en a deux). **Complement** pour la prochaine campagne :
+generer le canevas depuis l'application, avec une colonne unite validee par liste issue de
+`units`, ce qui supprime le probleme a la source (ne corrige pas les canevas deja envoyes).
+
+**Ce qu'il faut du directeur de projet avant d'ecrire l'import** : l'orthographe EXACTE de la
+colonne unite dans le canevas pour les 13 unites (accent sur `LYCÉE` ? `ELJADIDA` colle ?), et si
+une ligne ou l'en-tete du fichier porte l'unite.
+
+**Statut (03/12/2026) : proposition VALIDEE par le directeur de projet, mise en oeuvre.**
+Valeurs exactes du canevas fournies : `ECOLE <VILLE>_<CYCLE>`, sans accent (volontaire, ce sont des
+codes), `ELJADIDA` en un mot, unite PAR LIGNE en colonne 2 (pas dans l'en-tete), un seul
+etablissement par fichier. La colonne est une liste deroulante liee a l'onglet Listes : le mode de
+defaillance reel est le **fichier reconstruit** (valeurs collees depuis un autre classeur, lignes
+hors zone validee, fichier refait a la main), pas la saisie libre.
+
+- Migration `20261203000018_import_unit_aliases.cjs` : `import_unit_aliases` (RLS forcee, aucun
+  GRANT a app_role/etl), `normalize_unit_label` (interne), `resolve_import_unit` (SECURITY
+  DEFINER, seule fonction exposee a app_role). `source_unit_mappings` n'est ni lue ni ecrite.
+- Amorcage `infra/seeds/import-unit-aliases.sql` : 13 unites x 3 orthographes (canevas,
+  dim_classes, dim_etablissement), 39 lignes explicites, idempotent, echoue si une unite manque.
+  A jouer apres l'insertion des 13 unites (aucun jeu de donnees dans la migration).
+- Regle 4 : hors perimetre == inconnu == `NULL`, y compris quand le contexte de perimetre est
+  invalide (le perimetre est lu AVANT toute recherche, donc meme erreur pour tout libelle).
+- Tests : `tests/deny/import-unit-aliases.test.js` (48), centres sur le fichier reconstruit.
+- A faire avec l'import : la quarantaine propre a l'import (motif `unite_inconnue`) et le
+  generateur de dev qui ecrit l'orthographe du canevas. Cible : canevas genere depuis l'application.
+

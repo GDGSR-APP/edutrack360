@@ -106,6 +106,7 @@ async function getFunctionsExposedToAppRole() {
 const EXPOSED_FUNCTIONS = new Set([
   "app_current_unit_ids", // STABLE, lit uniquement le GUC transaction-locale app.current_unit_ids, aucun acces table
   "app_current_user_id", // STABLE, idem pour app.current_user_id
+  "resolve_import_unit", // SECURITY DEFINER (migration 18), STABLE : libelle d'unite du canevas -> units.id, NULL si inconnu OU hors perimetre (meme valeur) ; teste dans tests/deny/import-unit-aliases.test.js
   "find_or_create_user", // SECURITY DEFINER, perimetre teste en detail dans tests/deny/find-or-create-user.test.js (cree/retrouve par google_subject exact, ne touche jamais user_unit_grants)
 ]);
 

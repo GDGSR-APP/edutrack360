@@ -38,7 +38,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
     expect(rows).toEqual([]);
   });
 
-  it("confirme les tables attendues avec unit_id + RLS forcee (4 unit-scopees + user_unit_grants + grant_audit_log + source_unit_mappings, Phase 4/7)", async () => {
+  it("confirme les tables attendues avec unit_id + RLS forcee (4 unit-scopees + user_unit_grants + grant_audit_log + source_unit_mappings, Phase 4/7, import_unit_aliases module A)", async () => {
     const { rows } = await superuser.query(`
       SELECT c.relname
       FROM pg_class c
@@ -51,6 +51,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
       "classes",
       "grades",
       "grant_audit_log",
+      "import_unit_aliases", // module A (migration 18) : lecture par resolve_import_unit seulement
       "periods",
       "source_unit_mappings",
       "student_averages",
