@@ -154,7 +154,8 @@ isolation physique n'a pas a partager :
 **Ce que l'isolation physique garantit a la place, par construction, pas
 par configuration** : dans `infra/pseudonym-store/` (conteneur separe,
 reseau Docker separe en production - `docs/architecture/
-topologie-reseau.md`, `reseau-etl` uniquement), **`app_role` et
+topologie-reseau.md`, `reseau-store` uniquement depuis la revision du
+01/12/2026, voir section suivante), **`app_role` et
 `etl_loader_role` n'existent pas**. Il n'y a pas de GRANT a auditer, pas
 de regression possible par une migration erronee future : le role
 n'apparaitrait dans `pg_roles` de ce conteneur que si quelqu'un l'y
@@ -171,6 +172,40 @@ applicative... stockee sur le reseau ETL uniquement", ce qui EST une
 isolation physique, pas un schema. Construire un schema separe aurait
 ete une approximation locale plus faible que ce qui etait deja decide,
 pas une execution fidele de la decision.
+
+## Revision du 01/12/2026 : le store sur son propre reseau, sans sortie
+
+**Changement de conception, decide par le directeur de projet.** Il est
+consigne ici parce qu'il conditionne le sens de la section precedente.
+
+**Ce qui etait prevu** : le store attache a `reseau-etl`, le reseau propre
+de l'ETL.
+
+**Le defaut** : `reseau-etl` ne peut pas etre un reseau Docker interne,
+puisque l'ETL doit lire la Supabase source. Tout conteneur d'un reseau
+bridge non interne dispose de la sortie NAT de ce reseau. Le store
+heritait donc d'une sortie vers la source et vers internet. L'isolation
+physique decrite plus haut ferme l'**entree** (aucun role applicatif dans
+ce conteneur), mais un store capable de **sortir** peut exfiltrer la table
+de correspondance, la seule donnee qui defait la pseudonymisation. Cette
+sortie videait de son sens la separation physique. Le defaut a ete trouve
+en preparant la batterie de tests reseau, dont le test 5 (store -> source
+et internet) aurait ete non conforme.
+
+**Decision** : un quatrieme reseau, `reseau-store` (`edutrack_store_net`
+sur GDServer), cree avec `--internal`. Le store n'est attache qu'a lui :
+il n'a **aucune sortie**. L'ETL le rejoint pendant un run seulement, comme
+il rejoint `reseau-base-applicative`. L'ETL reste le seul pont, ce qui est
+sa fonction.
+
+**Ce qui ne change pas** : le chemin entrant ETL -> store est identique.
+L'ETL rejoint le store dans les deux versions. La garantie "le role
+n'existe pas" de la section precedente est inchangee.
+
+**Preuve attendue** : tests 5 et 6 de la batterie
+(`infra/reseaux-docker/etape-1-reseaux-et-tests.md`). Le test 5 verifie
+l'absence de sortie hors run et pendant un run. Le test 6 verifie que l'ETL
+est detache du store hors run. Non encore executes.
 
 ## Consequences
 
@@ -194,7 +229,8 @@ pas une execution fidele de la decision.
   (`infra/pseudonym-store/`, `infra/docker-compose.test.yml`), pas une
   deuxieme base dans le cluster applicatif - l'isolation est physique
   (aucun role applicatif n'existe dans ce conteneur), pas un GRANT a
-  auditer. Verifie en tentant de se connecter a ce conteneur avec les
+  auditer. Depuis le 01/12/2026, il est sur un reseau interne propre, sans
+  sortie (section "Revision du 01/12/2026"). Verifie en tentant de se connecter a ce conteneur avec les
   identifiants `app_role`/`etl_loader_role` (`tests/deny/pseudonym-store.test.js`).
 
 `npx vitest run` : 91 tests existants + les nouveaux de cette ADR,

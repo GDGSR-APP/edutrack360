@@ -51,22 +51,63 @@ applicative reelle, nulle part, avant cette etape.
   usage.
 - L'attacher **uniquement** au reseau `reseau-base-applicative` (voir section
   2) - jamais a `reseau-etl`, jamais directement expose sur un port de l'hote
-  Docker (verifie a la section 2, test 3).
+  Docker (verifie a la section 2, test 8).
 - Ne PAS activer de port publie sur l'hote pour ce service dans Coolify - seul
   le reseau Docker interne doit y donner acces.
 
 ### 1.2 Mise en place du schema
 
-Dans cet ordre exact, verifie par execution locale tout au long de la Phase 7 :
+Dans cet ordre exact, verifie par execution locale tout au long de la Phase 7.
+
+**Revise (01/12/2026)** : `edutrack_app_net` est interne, donc ces commandes
+ne partent plus de l'hote. Elles s'executent dans des conteneurs
+ephemeres attaches a ce reseau (section 1.5). [GDServer], depuis le
+checkout `~/edutrack360-build` :
 
 ```sh
+# Secret saisi masque, jamais en argument (section 1.5)
+read -rs DB_URL && export DB_URL          # URL superutilisateur de la base applicative
+
 # 1. Roles de cluster - DOIT preceder toute migration (GRANT echoue sinon,
 #    "role ... does not exist" - meme lecon que infra/restore-database.sh).
-psql "<DATABASE_URL_SUPERUSER>" -f infra/bootstrap-roles.sql
+#    VOIR LE POINT OUVERT CI-DESSOUS AVANT D'EXECUTER.
+docker run --rm --network edutrack_app_net -e DB_URL \
+  -v "$PWD/infra:/sql:ro" "$PG_IMAGE" \
+  sh -c 'psql "$DB_URL" -v ON_ERROR_STOP=1 -f /sql/bootstrap-roles.sql'
 
-# 2. Migrations de schema (node-pg-migrate, npm script "migrate" existant).
-DATABASE_URL="<DATABASE_URL_SUPERUSER_OU_SCHEMA_OWNER>" npx node-pg-migrate up
+# 2. Migrations de schema (node-pg-migrate, meme version que le depot).
+DATABASE_URL="$DB_URL" docker run --rm --network edutrack_app_net -e DATABASE_URL "edutrack-migrations:$SHA" up
+#    (Le prefixe DATABASE_URL=... place la valeur dans l'ENVIRONNEMENT du
+#    client docker, et -e DATABASE_URL, nom seul, la transmet. Ne jamais
+#    ecrire -e DATABASE_URL="$DB_URL" : la valeur apparaitrait dans les
+#    arguments du processus docker, visibles par ps sur l'hote.)
+
+unset DB_URL
 ```
+
+**POINT OUVERT, a trancher avant l'etape 3 du recapitulatif (anterieur aux
+reseaux, trouve en preparant cette section)** : `infra/bootstrap-roles.sql`
+attend quatre variables psql de mot de passe :
+- `schema_owner_password` ;
+- `app_role_password` ;
+- `etl_loader_role_password` ;
+- `test_rls_probe_password`.
+
+L'ancienne commande ne les fournissait pas. `CREATE ROLE ... PASSWORD
+:'app_role_password'` aurait echoue, et sans `ON_ERROR_STOP` la suite du
+script aurait continue sur des roles absents. Les passer par `-v` mettrait
+des mots de passe en argument, ce que la section 1.3 interdit.
+
+De plus, le script cree `test_rls_probe` avec `LOGIN`. C'est un role de
+test, qui ne devrait pas exister en production.
+
+Deux decisions sont donc a prendre par le directeur de projet :
+- comment fournir ces mots de passe sans argument : par exemple
+  `\getenv` de psql 15, ou un mot de passe initial aleatoire immediatement
+  remplace par `\password` ;
+- s'il faut une variante de production du script sans `test_rls_probe`.
+
+Rien n'est change dans le script tant que ce n'est pas decide.
 
 **Point reel trouve en verifiant ce dossier par execution, pas suppose** : ce
 projet n'a jamais eu de script de build/execution pour `src/etl/` en
@@ -83,6 +124,12 @@ verifiee par execution complete contre les conteneurs de test locaux
 npx tsc --project tsconfig.json --outDir dist --module commonjs --noEmit false --declaration false
 node dist/etl/cli.js "<annee-scolaire>"
 ```
+
+**En production (01/12/2026)**, cette compilation n'est plus lancee a la
+main : `infra/etl/Dockerfile` (cible `build`) execute exactement la meme
+commande `tsc`, dans `/app`, a cote de `node_modules`. L'image `etl` ne
+garde que `dist/` et les dependances d'execution. Voir les sections 1.5
+et 4.4.
 
 Le dossier `dist/` doit etre construit **a l'interieur du depot** (pas dans un
 repertoire externe) pour que la resolution de `node_modules` fonctionne - verifie
@@ -106,81 +153,165 @@ jamais dans ce depot.
 ### 1.4 Store de correspondance de pseudonymisation
 
 Conteneur separe (`infra/pseudonym-store/bootstrap.sql`), attache
-**uniquement** a `reseau-etl` - jamais a `reseau-base-applicative` ni
-`reseau-portail`. Isolation PHYSIQUE (le role `app_role` n'existe simplement
-pas dans ce conteneur) - voir `docs/architecture/adr-0003-structure-de-chargement-etl.md`.
+**uniquement** a `reseau-store` (`edutrack_store_net`, `--internal`). Il
+n'est jamais attache a `reseau-etl`, `reseau-base-applicative` ni
+`reseau-portail`. Isolation PHYSIQUE : le role `app_role` n'existe
+simplement pas dans ce conteneur. Le store n'a **aucune sortie** depuis la
+revision du 01/12/2026. Voir
+`docs/architecture/adr-0003-structure-de-chargement-etl.md`, section
+"Revision du 01/12/2026".
+
+### 1.5 Acceder a la base et au store depuis GDServer (reseaux internes)
+
+**Ajoute le 01/12/2026.** `edutrack_app_net` et `edutrack_store_net` sont
+internes : l'hote ne peut pas joindre la base ni le store. Toute operation
+sur eux s'execute donc dans un **conteneur ephemere attache au reseau
+concerne**. Cela vaut pour les migrations, le SQL d'administration, la
+sauvegarde, la restauration et le job ETL.
+
+**Preparation, une fois [GDServer]** : construire les images depuis un commit
+precis et valide du depot, jamais depuis une copie de travail locale.
+
+```sh
+git clone https://github.com/GDGSR-APP/edutrack360.git ~/edutrack360-build
+cd ~/edutrack360-build && git checkout <sha-valide-par-le-directeur-de-projet>
+SHA=$(git rev-parse --short HEAD)
+docker build -f infra/etl/Dockerfile --target etl        -t "edutrack-etl:$SHA" .
+docker build -f infra/etl/Dockerfile --target migrations -t "edutrack-migrations:$SHA" .
+PG_IMAGE=<image exacte de la base applicative, tag complet, ex. postgres:15.x-alpine>
+```
+
+`infra/etl/Dockerfile` a ete verifie par construction locale (01/12/2026,
+poste du developpeur, sans reseau ni secret) :
+- les deux cibles se construisent ;
+- sans variables, le job echoue immediatement en nommant les trois
+  variables manquantes (code 1) ;
+- il s'execute sous l'utilisateur `node`, et l'image `etl` ne contient
+  aucune dependance de developpement ;
+- l'image `migrations` contient les 17 migrations.
+
+Il n'a pas ete verifie contre une base : c'est l'objet des etapes du
+recapitulatif. `PG_IMAGE` doit avoir la meme version majeure que la base
+(15), sinon `pg_dump` refuse.
+
+**Discipline des secrets dans ce schema** :
+- saisie masquee `read -rs VAR && export VAR` ;
+- passage au conteneur par `-e VAR`, **nom seul** : Docker reprend la
+  valeur dans l'environnement du shell. Pour renommer, utiliser
+  `NOM="$AUTRE" docker run -e NOM ...`, et **jamais** `-e NOM="$AUTRE"`,
+  qui mettrait la valeur dans les arguments du processus `docker`,
+  visibles par `ps` ;
+- dans le conteneur, toujours entre apostrophes (`sh -c '... "$VAR" ...'`),
+  pour que la valeur soit developpee dans le conteneur et jamais dans la
+  ligne de commande de l'hote ;
+- `unset` des la fin.
+
+Une valeur reste visible dans `docker inspect` tant que le conteneur
+existe. D'ou `--rm` pour les clients, et `docker rm` immediat pour le job
+(section 4.4). Aucun fichier de secrets n'est cree sur le serveur, ce qui
+est conforme a la section 1.3.
+
+**Client SQL generique** (exemple : base applicative) :
+
+```sh
+docker run --rm -i --network edutrack_app_net -e DB_URL "$PG_IMAGE" \
+  sh -c 'psql "$DB_URL" -v ON_ERROR_STOP=1'
+```
+
+Pour le store, remplacer le reseau par `edutrack_store_net`.
 
 ---
 
 ## 2. Reseaux Docker et test de connectivite negatif
 
-Cahier des charges complet, revise aujourd'hui pour refleter la demande
-explicite du directeur de projet (reseau de la base applicative distinct de
-celui du portail, test dans les deux sens) : `docs/architecture/topologie-reseau.md`.
+Cahier des charges complet : `docs/architecture/topologie-reseau.md`, qui
+fait foi (revision du 01/12/2026, quatre reseaux).
+**Document d'execution : `infra/reseaux-docker/etape-1-reseaux-et-tests.md`**
+(commandes, machine d'execution de chacune, temoins positifs, archivage).
 Resume operationnel ici.
 
-### 2.1 Trois reseaux a creer
+### 2.1 Quatre reseaux a creer, sur GDServer
 
-| Reseau | Qui y est attache |
-|---|---|
-| `reseau-portail` | Portail (API + UI) |
-| `reseau-base-applicative` | Base applicative (seule, en permanence) ; portail (en plus de `reseau-portail`) ; ETL (seulement pendant un run) |
-| `reseau-etl` | ETL (en permanence, meme a l'arret - c'est son reseau propre) ; store de pseudonymisation (en permanence) |
+**Revise (01/12/2026, changement de conception)** : le store quitte
+`reseau-etl` pour son propre reseau interne. `reseau-etl` doit sortir vers
+la source, et le store heritait de cette sortie.
 
-```sh
-docker network create reseau-portail
-docker network create reseau-base-applicative
-docker network create reseau-etl
-```
+| Reseau (topologie) | Nom Docker sur GDServer | Qui y est attache |
+|---|---|---|
+| `reseau-portail` | `edutrack_portail_net` | Portail (API + UI) |
+| `reseau-base-applicative` | `edutrack_app_net` (`--internal`) | Base applicative (seule, en permanence) ; portail (en plus de `reseau-portail`) ; ETL (seulement pendant un run) |
+| `reseau-etl` | `edutrack_etl_net` | ETL seul (en permanence, meme a l'arret - c'est son reseau propre, avec sortie vers la Supabase source) |
+| `reseau-store` | `edutrack_store_net` (`--internal`) | Store de pseudonymisation (seul, en permanence) ; ETL (seulement pendant un run) |
 
-(Ou l'equivalent dans l'interface Coolify, si elle gere les reseaux
-personnalises directement - a confirmer au moment du deploiement reel, cette
-session n'a pas acces a Coolify pour verifier son comportement exact.)
+Les reseaux qui font foi sont ceux de GDServer, jamais ceux du poste. La pile
+Supabase n'est ni modifiee ni redeployee : elle n'apparait que comme cible
+d'essais de connexion.
 
-### 2.2 Batterie de tests de connectivite negatifs - les cinq points
+### 2.2 Batterie de tests de connectivite negatifs - 8 tests
 
-A executer avec des conteneurs **ephemeres et jetables** (`alpine` ou
-equivalent, supprimes immediatement apres chaque test), jamais avec les
-conteneurs reels du portail/de la base/de l'ETL - pour ne rien perturber et
-ne rien laisser derriere.
+**Revise (01/12/2026)** : la batterie compte **8 tests**, et non plus cinq.
+Le chiffre cinq venait de ce dossier, pas de la topologie. Les six paires
+demandees par le directeur de projet sont couvertes, ainsi que les deux
+controles de `topologie-reseau.md` qu'elles ne couvraient pas.
 
-```sh
-# Test 1 - reseau-portail -> reseau-etl : doit echouer
-docker run --rm --network reseau-portail alpine sh -c \
-  "apk add --no-cache netcat-openbsd >/dev/null && nc -zv -w3 <conteneur-etl-temporaire> <port> ; echo \"code sortie: \$?\""
+| # | Paire | Etat(s) | Attendu |
+|---|---|---|---|
+| 1 | portail -> store | hors run et pendant un run | echec |
+| 2 | portail -> Supabase source | hors run | **succes, non conforme par conception** |
+| 3 | base applicative -> store | hors run et pendant un run | echec |
+| 4 | base applicative -> Supabase source | hors run | echec |
+| 5 | store -> Supabase source et sortie internet | hors run et pendant un run | echec |
+| 6 | ETL hors execution -> base applicative et store (doit etre detache) | hors run seulement | echec |
+| 7 | ETL -> portail | hors run | echec |
+| 8 | base applicative et store : aucun port publie sur l'hote | indifferent (phase B) | sortie vide |
 
-# Test 2 - reseau-etl -> reseau-portail : doit echouer (sens inverse)
-docker run --rm --network reseau-etl alpine sh -c \
-  "apk add --no-cache netcat-openbsd >/dev/null && nc -zv -w3 <conteneur-portail-temporaire> <port> ; echo \"code sortie: \$?\""
+L'etat "pendant un run" est simule par une doublure attachee a
+`edutrack_etl_net`, `edutrack_app_net` et `edutrack_store_net`, jamais par
+le vrai job ETL.
 
-# Test 3 - la base applicative n'expose AUCUN port sur l'hote Docker
-docker port <conteneur-base-applicative>   # doit n'afficher RIEN
+Deux phases :
+- **phase A**, avant tout deploiement, contre des cibles doublures :
+  **11 executions** ;
+- **phase B**, apres deploiement de la base, du store et du portail et avant
+  le premier chargement, contre les conteneurs reels : **12 executions**.
+  Elle est precedee d'un inventaire des reseaux de chaque conteneur, et
+  d'une verification que l'environnement du portail ne contient aucune
+  variable d'identifiant de la source ou du store.
 
-# Test 4 - reseau-portail -> Supabase source : doit echouer
-docker run --rm --network reseau-portail alpine sh -c \
-  "apk add --no-cache netcat-openbsd >/dev/null && nc -zv -w5 <hote-source> <port-source> ; echo \"code sortie: \$?\""
+Chaque test negatif est accompagne d'un temoin positif, et chaque cible
+conteneur est testee par son nom et par son IP. Un temoin en echec rend la
+phase invalide, pas conforme.
 
-# Test 5 - reseau-portail -> store de pseudonymisation : doit echouer
-docker run --rm --network reseau-portail alpine sh -c \
-  "apk add --no-cache netcat-openbsd >/dev/null && nc -zv -w3 <conteneur-pseudonym-store> <port> ; echo \"code sortie: \$?\""
-```
+**Seules les variantes par IP (`-ip`, et `-gw` vers la passerelle de
+l'hote) prouvent l'isolation.** Les variantes par nom (`-nom`) n'attestent
+que le cloisonnement DNS : le DNS de Docker ne resout un nom que depuis un
+reseau partage, donc leur echec ne prouve jamais la fermeture du chemin.
 
-**Un `nc` qui echoue (timeout ou refus de connexion, code de sortie != 0) est
-le resultat ATTENDU et CONFORME pour les cinq tests** - a l'inverse d'un test
-fonctionnel ordinaire, ici c'est l'echec qui valide l'isolation.
+La phase A commence par un releve d'etat de GDServer (bloc 0), et dispose
+d'un bloc d'annulation complete (bloc 10) qui supprime les quatre reseaux et
+toute sonde orpheline, puis compare l'etat obtenu au releve. Le bloc 9 ne
+fait que nettoyer les sondes : ce n'est pas un retour arriere. Modele de
+rapport : `infra/reseaux-docker/modele-rapport-tests-reseau.md`.
 
-**Limite a noter explicitement** : le sens "la source Supabase (ou le store
-de pseudonymisation) essaie de nous atteindre" n'est pas testable depuis
-l'interieur de nos reseaux Docker - nous n'avons pas de conteneur sur le
-reseau de la Supabase source pour l'y verifier. Ce sens-la est une question
-de pare-feu du VPS (refuser toute connexion entrante non sollicitee), hors du
-champ d'un test de reseau Docker - a verifier separement au niveau de la
-configuration VPS/Coolify, pas ici.
+**Pour les tests 1 et 3 a 7, un code de sortie != 0 est le resultat
+ATTENDU et CONFORME** - a l'inverse d'un test fonctionnel ordinaire, ici
+c'est l'echec qui valide l'isolation. Le test 8 est conforme si sa sortie
+est vide.
 
-**Archiver le resultat des cinq tests** (code de sortie + sortie brute de
-chaque commande) dans ce dossier ou un fichier dedie avant de considerer ce
-controle - en attente depuis la Phase 0 (`docs/phase0/controles-en-attente.md`)
-- comme demontre.
+**Test 2, risque residuel assume (decision du directeur de projet,
+01/12/2026)** : le portail doit sortir vers Google pour l'authentification
+Workspace, donc `edutrack_portail_net` n'est pas interne. Deux controles
+compensatoires, detailles dans la topologie :
+- le portail ne detient aucun identifiant de la source ;
+- `app_role` n'a aucun GRANT table direct (A1).
+
+**Limite a noter explicitement** : le sens "la source Supabase essaie de
+nous atteindre" n'est pas testable depuis l'interieur de nos reseaux Docker.
+C'est une question de pare-feu de GDServer, hors du champ de cette batterie.
+
+**Archiver le resultat de chaque phase** (sortie brute complete) avant de
+considerer ce controle - en attente depuis la Phase 0
+(`docs/phase0/controles-en-attente.md`) - comme demontre.
 
 ---
 
@@ -188,10 +319,34 @@ controle - en attente depuis la Phase 0 (`docs/phase0/controles-en-attente.md`)
 
 ### 3.1 Sauvegarde, avant toute execution du job
 
+**Revise (01/12/2026)** : `edutrack_app_net` est interne. La sauvegarde
+part donc d'un conteneur ephemere attache a ce reseau, et non de l'hote
+(decision validee par le directeur de projet ; schema general en section
+1.5). [GDServer] :
+
 ```sh
-./infra/backup-database.sh "<DATABASE_URL_SUPERUSER_APPLICATIVE>" \
-  "sauvegarde-avant-premier-chargement-$(date +%Y%m%d-%H%M).dump"
+SAUV_DIR=/srv/edutrack-sauvegardes          # hors depot, hors conteneur de la base
+sudo mkdir -p "$SAUV_DIR" && sudo chown "$(id -u):$(id -g)" "$SAUV_DIR" && chmod 700 "$SAUV_DIR"
+SAUV_FICHIER="sauvegarde-avant-premier-chargement-$(date +%Y%m%d-%H%M).dump"
+
+read -rs DB_URL && export DB_URL            # URL SUPERUTILISATEUR de la base applicative
+docker run --rm --network edutrack_app_net -e DB_URL -e SAUV_FICHIER \
+  --user "$(id -u):$(id -g)" -v "$SAUV_DIR:/sauvegardes" "$PG_IMAGE" \
+  sh -c 'pg_dump --format=custom --file="/sauvegardes/$SAUV_FICHIER" "$DB_URL" && echo "Sauvegarde ecrite : $SAUV_FICHIER"'
+unset DB_URL
+
+# Controle immediat : le fichier est lisible et son contenu liste (sans donnees).
+docker run --rm --network none -v "$SAUV_DIR:/sauvegardes:ro" "$PG_IMAGE" \
+  pg_restore --list "/sauvegardes/$SAUV_FICHIER" | head -20
+ls -l "$SAUV_DIR/$SAUV_FICHIER"
 ```
+
+`pg_dump --format=custom` reprend exactement ce que fait
+`infra/backup-database.sh`. Le script n'est pas appele tel quel, parce qu'il
+prend l'URL en argument : il resterait valable en local, mais pas ici
+(section 1.5). Ce `.dump` est sur le meme hote que la base. Il faut le
+copier ensuite vers un support durable hors de GDServer, sinon un incident
+sur l'hote emporterait la base et sa sauvegarde ensemble.
 
 **Rappel du script lui-meme (deja verifie empiriquement en Phase 5)** : DOIT
 etre execute avec un identifiant SUPERUTILISATEUR ou `BYPASSRLS` -
@@ -255,6 +410,9 @@ A executer avec un role `BYPASSRLS` (superutilisateur ou `etl_loader_owner`),
 sinon `FORCE ROW LEVEL SECURITY` bloque silencieusement une partie du retrait
 selon les unites.
 
+**Ou executer ce SQL (01/12/2026)** : dans le client SQL generique de la
+section 1.5, sur `edutrack_app_net`, jamais depuis l'hote.
+
 **Option B - restauration complete depuis la sauvegarde**, si le doute porte
 sur l'integrite plus large de la base (pas seulement ce run), ou si autre
 chose a deja ecrit dans la base entre la sauvegarde et le constat :
@@ -262,8 +420,13 @@ chose a deja ecrit dans la base entre la sauvegarde et le constat :
 ```sh
 # Base cible VIDE et deja creee, roles de cluster deja bootstrap - voir
 # infra/restore-database.sh (procedure obligatoire, deja verifiee en Phase 5).
-./infra/restore-database.sh "<DATABASE_URL_CIBLE>" \
-  "sauvegarde-avant-premier-chargement-<horodatage>.dump"
+# Meme commande que le script (pg_restore --dbname), executee dans un
+# conteneur sur edutrack_app_net (section 1.5), URL jamais en argument.
+read -rs DB_URL && export DB_URL            # URL de la base CIBLE - confirmation explicite separee
+docker run --rm --network edutrack_app_net -e DB_URL -e SAUV_FICHIER \
+  -v "$SAUV_DIR:/sauvegardes:ro" "$PG_IMAGE" \
+  sh -c 'pg_restore --dbname="$DB_URL" "/sauvegardes/$SAUV_FICHIER"'
+unset DB_URL
 ```
 
 **Decide (directeur de projet, 27/11/2026)** : option A (retrait cible)
@@ -640,26 +803,70 @@ litteralement.
 
 ### 4.4 Commande du chargement
 
+**Revise (01/12/2026)** : la base applicative et le store sont sur des
+reseaux internes. Le job s'execute donc dans un conteneur
+`edutrack-etl:$SHA` (section 1.5). Ce conteneur est cree sur son reseau
+permanent `edutrack_etl_net`, attache a `edutrack_app_net` et
+`edutrack_store_net` **pour la duree du run seulement**, puis detache et
+supprime, conformement a la topologie. Il ne s'execute jamais depuis
+l'hote. **Prepare, non execute.**
+
+[GDServer], depuis `~/edutrack360-build`, avec `SHA` defini (section 1.5) :
+
 ```sh
-# 1. Build (une fois, voir section 1.2)
-npx tsc --project tsconfig.json --outDir dist --module commonjs --noEmit false --declaration false
+# 0. Prealables : sauvegarde faite (section 3.1) ; aucun conteneur ETL sur
+#    les reseaux de la base et du store (etat "hors run", test 6).
+docker network inspect -f '{{.Name}}: {{range .Containers}}{{.Name}} {{end}}' edutrack_app_net edutrack_store_net
 
-# 2. Variables d'environnement - PRODUCTION reelle, jamais un .env commite.
-export ETL_SOURCE_READER_DATABASE_URL="<url reelle, etl_source_reader_role, mot de passe pose au jour 2>"
-export PSEUDONYM_MAPPING_STORE_URL="<url reelle du conteneur store de pseudonymisation, reseau-etl>"
-export ETL_LOADER_DATABASE_URL="<url reelle, etl_loader_role, base applicative>"
+# 1. Secrets, saisie masquee (jamais en argument, jamais dans un fichier).
+#    Hote de PSEUDONYM_MAPPING_STORE_URL = nom du conteneur store ;
+#    hote de ETL_LOADER_DATABASE_URL = nom du conteneur de la base applicative ;
+#    hote de ETL_SOURCE_READER_DATABASE_URL = celui verifie par T-etl-source.
+read -rs ETL_SOURCE_READER_DATABASE_URL && export ETL_SOURCE_READER_DATABASE_URL
+read -rs PSEUDONYM_MAPPING_STORE_URL    && export PSEUDONYM_MAPPING_STORE_URL
+read -rs ETL_LOADER_DATABASE_URL        && export ETL_LOADER_DATABASE_URL
 
-# 3. Le chargement lui-meme - UNE annee scolaire, UN run complet (notes + moyennes).
-#    Le filtre d'unite (section 4.3bis, option A, pas encore realise) est
-#    OBLIGATOIRE pour ce premier run - sans lui, les 13 unites sont lues,
-#    pas seulement Laayoune.
-node dist/etl/cli.js "2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"
+# 2. Creation sur le reseau permanent de l'ETL. Arguments : annee scolaire,
+#    puis filtre d'unite OBLIGATOIRE pour ce premier run (section 4.3bis) -
+#    sans lui, les 13 unites sont lues, pas seulement Laayoune.
+RUN_NAME="edutrack-etl-run-$(date +%Y%m%d-%H%M)"
+docker create --name "$RUN_NAME" --network edutrack_etl_net \
+  -e ETL_SOURCE_READER_DATABASE_URL -e PSEUDONYM_MAPPING_STORE_URL -e ETL_LOADER_DATABASE_URL \
+  "edutrack-etl:$SHA" "2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"
+unset ETL_SOURCE_READER_DATABASE_URL PSEUDONYM_MAPPING_STORE_URL ETL_LOADER_DATABASE_URL
 
-# Une fois Laayoune verifiee bonne (section 4.5), le MEME run sans le
-# troisieme argument charge les 12 autres unites (leurs referentiels et
-# correspondances deja en place depuis la section 4.1) :
-node dist/etl/cli.js "2025-2026"
+# 3. Attachement pour la duree du run. Attendu : exactement les trois reseaux.
+docker network connect edutrack_app_net   "$RUN_NAME"
+docker network connect edutrack_store_net "$RUN_NAME"
+docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$RUN_NAME"
+
+# 4. Execution. Les journaux s'affichent jusqu'a la fin du job ; Ctrl-C
+#    n'interrompt que l'affichage, pas le job.
+docker start "$RUN_NAME" >/dev/null
+docker logs -f "$RUN_NAME"
+CODE=$(docker wait "$RUN_NAME"); echo "[$RUN_NAME] code=$CODE"
+
+# 5. Fin du run, QUEL QUE SOIT le code : detachement puis suppression.
+#    La suppression efface aussi les trois secrets de la configuration du
+#    conteneur.
+docker network disconnect edutrack_app_net   "$RUN_NAME"
+docker network disconnect edutrack_store_net "$RUN_NAME"
+docker rm "$RUN_NAME"
+
+# 6. Retour a l'etat "hors run" (test 6). Attendu : aucun conteneur ETL listé.
+docker network inspect -f '{{.Name}}: {{range .Containers}}{{.Name}} {{end}}' edutrack_app_net edutrack_store_net
 ```
+
+Une fois Laayoune verifiee bonne (section 4.5), on recommence les etapes 0
+a 6 avec, a l'etape 2, **seulement** l'annee scolaire (`"2025-2026"`, sans
+troisieme argument). Ce run charge les 12 autres unites : leurs
+referentiels et correspondances sont deja en place depuis la section 4.1.
+
+**Hors de cette section, a traiter plus tard** : les runs recurrents
+(tache planifiee Coolify) devront reproduire le meme cycle attacher ->
+executer -> detacher. Une tache Coolify qui laisserait l'ETL attache en
+permanence a la base et au store contredirait la topologie. Le test 6 de
+la batterie le detecterait.
 
 Le job est atomique (une seule transaction du premier `BEGIN` au `COMMIT`
 final, verifie par deux interruptions reelles en construisant la Phase 7 -
@@ -852,12 +1059,24 @@ cette date) est connue et explicable.
 
 ## Recapitulatif - ordre d'execution
 
-1. Creer les trois reseaux Docker (section 2.1).
-2. Executer la batterie de cinq tests de connectivite negatifs, archiver le
-   resultat (section 2.2) - **avant** de deployer quoi que ce soit dessus.
+1. Creer les quatre reseaux Docker sur GDServer (section 2.1) :
+   `edutrack_portail_net`, `edutrack_app_net` (interne), `edutrack_etl_net`,
+   `edutrack_store_net` (interne).
+2. Executer la **phase A** de la batterie de 8 tests (11 executions, cibles
+   doublures), archiver le resultat (section 2.2) - **avant** de deployer
+   quoi que ce soit dessus.
 3. Deployer la base applicative sur `reseau-base-applicative` (section 1.1),
    `infra/bootstrap-roles.sql` puis les migrations (section 1.2).
-4. Deployer/confirmer le store de pseudonymisation sur `reseau-etl` (section 1.4).
+4. Deployer/confirmer le store de pseudonymisation sur `reseau-store` (section 1.4).
+
+   4bis. **Prealable : sections 3.1 et 4.4 reecrites** pour les reseaux
+   internes (sauvegarde depuis un conteneur sur `edutrack_app_net` ; job
+   ETL dans un conteneur attache a etl, store et app). Puis executer la
+   **phase B** de la batterie (inventaire des reseaux et
+   des variables du portail, puis 12 executions contre les conteneurs
+   reels), archiver le resultat (section 2.2). Ne pas continuer si
+   l'inventaire montre un reseau en plus ou une variable d'identifiant dans
+   le portail.
 5. Unite pilote decidee - Laayoune (section 4.2). Extraire du catalogue
    reel de la source (requetes c/d/e, section 4.1, deja ciblees sur
    `ECOLE_LAAYOUNE_PRIMAIRE`) les niveaux/matieres/periodes a peupler -
@@ -871,12 +1090,10 @@ cette date) est connue et explicable.
    `readSourceAverages` et au CLI (section 4.3bis, option A), verifie
    par un test dedie dans les deux sens.
 9. Sauvegarder la base applicative (section 3.1).
-10. Construire le job et lancer le chargement filtre sur Laayoune -
-    commande exacte (section 4.4) :
-    ```sh
-    npx tsc --project tsconfig.json --outDir dist --module commonjs --noEmit false --declaration false
-    node dist/etl/cli.js "2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"
-    ```
+10. Lancer le chargement filtre sur Laayoune dans le conteneur
+    `edutrack-etl:$SHA` (image construite en section 1.5). Suivre la
+    section 4.4, etapes 0 a 6 : attacher, executer, detacher, puis
+    controler. Arguments du job : `"2025-2026" "ECOLE_LAAYOUNE_PRIMAIRE"`.
 11. Verifier les sept points de la section 4.5 avant de considerer le run
     bon - en particulier (e), la comparaison du nombre de notes au
     nombre de notes de la source pour Laayoune.
@@ -887,9 +1104,7 @@ cette date) est connue et explicable.
     SANS le troisieme argument (section 4.4) pour les 12 autres unites -
     leurs correspondances sont deja saisies depuis l'etape 6, leurs
     referentiels propres restent a peupler avant ce second run, meme
-    methode qu'a l'etape 5/6 pour Laayoune :
-    ```sh
-    node dist/etl/cli.js "2025-2026"
-    ```
+    methode qu'a l'etape 5/6 pour Laayoune. Meme cycle de la section 4.4
+    (etapes 0 a 6), avec pour seul argument `"2025-2026"`.
     Retour arriere d'une seule unite dans ce second run, si besoin :
     retrait cible PAR UNITE (section 3.2).
