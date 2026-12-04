@@ -155,10 +155,20 @@ export interface Evaluation {
 
 const pow10 = (d: number) => 10 ** d;
 
-/** Arrondi a `d` decimales, MOITIE SUPERIEURE, en entiers : round(25 x S x 10^d / W). */
-function scoreEnEntiers(sommePoidsNiveaux: number, sommePoidsObserves: number, d: number): number {
+/**
+ * Arrondi EXACT, moitie superieure, du rationnel num/den (entiers >= 0) a `d` decimales : renvoie l'entier round(num x 10^d / den).
+ * Aucun flottant n'intervient : 84,95 est exactement 1699/20 et donne 85,0 ; jamais 84,9499999.
+ */
+export function arrondirRationnel(num: number, den: number, d: number): number {
+  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || num < 0 || den <= 0) throw new Error("rationnel invalide");
   const echelle = pow10(d);
-  return Math.floor((2 * 25 * echelle * sommePoidsNiveaux + sommePoidsObserves) / (2 * sommePoidsObserves));
+  if (!Number.isSafeInteger(2 * num * echelle + den)) throw new Error("rationnel hors limites");
+  return Math.floor((2 * num * echelle + den) / (2 * den));
+}
+
+/** Score = 25 x Σ(poids x niveau) / Σ(poids observes), a `d` decimales (sans NO : Σ poids = 100, soit Σ(poids x niveau) / 4). */
+function scoreEnEntiers(sommePoidsNiveaux: number, sommePoidsObserves: number, d: number): number {
+  return arrondirRationnel(25 * sommePoidsNiveaux, sommePoidsObserves, d);
 }
 
 export function evaluer(ref: Referentiel, pos: Positionnement): Evaluation {

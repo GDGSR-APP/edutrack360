@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { evaluer, evaluerFiche, verifier, scoreAnnuel, ObservationInvalide } from "../../src/observation/calcul.ts";
+import { evaluer, evaluerFiche, verifier, scoreAnnuel, arrondirRationnel, ObservationInvalide } from "../../src/observation/calcul.ts";
 
 const REF = JSON.parse(readFileSync("docs/referentiel/referentiel-gdgsr-v1.json", "utf8"));
 const CODES = REF.indicateurs.map((i) => i.code);
@@ -216,5 +216,56 @@ describe("score annuel : moyenne arithmétique des scores (sans conditions annue
     expect(scoreAnnuel([635, 636]).score).toBe(63.6); // 635,5 -> 636
     expect(scoreAnnuel([500]).score).toBe(50);
     expect(() => scoreAnnuel([])).toThrow();
+  });
+});
+
+describe("arithmétique exacte : l'arrondi décide d'une classe aux bornes", () => {
+  // 84,95 = 1699/20 ; 69,95 = 1399/20 ; 49,95 = 999/20 : moitiés exactes, jamais 84,9499999.
+  // Ces trois valeurs ne sont pas atteignables avec des poids de somme 100 (25 x S / W exigerait W multiple de 500) :
+  // elles sont testées sur la fonction d'arrondi elle-même, et les bornes atteignables par le balayage ci-dessous.
+  it.each([
+    [1699, 20, 850, "85,0 : A"],
+    [1399, 20, 700, "70,0 : B"],
+    [999, 20, 500, "50,0 : C"],
+    [169899, 2000, 849, "84,9495 : reste en dessous de 85"],
+    [139899, 2000, 699, "69,9495"],
+    [99899, 2000, 499, "49,9495"],
+    [1, 8, 1, "0,125 -> 0,1 (pas une moitié)"],
+    [1, 4, 3, "0,25 -> 0,3 (moitié supérieure)"],
+  ])("%i/%i -> %i dixièmes (%s)", (n, d, attendu) => {
+    expect(arrondirRationnel(n, d, 1)).toBe(attendu);
+  });
+  it("sur 20 000 positionnements pseudo-aléatoires (NO compris), le score arrondi est le plus proche du rationnel exact, moitié vers le haut (BigInt)", () => {
+    let graine = 12345;
+    const alea = (n) => ((graine = (graine * 1103515245 + 12345) & 0x7fffffff), graine % n);
+    const poids = REF.indicateurs.map((i) => i.poids);
+    const critiques = REF.indicateurs.map((i) => i.critique);
+    let moitiesVues = 0;
+    for (let k = 0; k < 20000; k++) {
+      const pos = {};
+      const non = new Set();
+      const nbNo = alea(3);
+      while (non.size < nbNo) {
+        const j = alea(13);
+        if (!critiques[j]) non.add(j);
+      }
+      REF.indicateurs.forEach((i, j) => (pos[i.code] = non.has(j) ? "NO" : 1 + alea(4)));
+      const e = evaluer(REF, pos);
+      let S = 0n, W = 0n;
+      REF.indicateurs.forEach((i, j) => {
+        if (!non.has(j)) {
+          S += BigInt(poids[j]) * BigInt(pos[i.code]);
+          W += BigInt(poids[j]);
+        }
+      });
+      const num = 25n * S * 10n; // score x 10 = num / W
+      const t = BigInt(e.scoreDixiemes);
+      // la classe du seul score suit les seuils 85 / 70 / 50 appliques au score ARRONDI
+      expect(e.classeParScore, JSON.stringify(pos)).toBe(e.scoreDixiemes >= 850 ? "A" : e.scoreDixiemes >= 700 ? "B" : e.scoreDixiemes >= 500 ? "C" : "D");
+      // t est l'entier tel que (2t-1)/2 <= num/W < (2t+1)/2
+      expect(2n * num >= (2n * t - 1n) * W && 2n * num < (2n * t + 1n) * W, JSON.stringify(pos)).toBe(true);
+      if ((2n * num) % W === 0n && (num * 2n / W) % 2n === 1n) moitiesVues++;
+    }
+    expect(moitiesVues).toBeGreaterThan(0); // le jeu contient de vraies moitiés exactes
   });
 });
