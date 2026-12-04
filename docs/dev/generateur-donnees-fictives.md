@@ -7,7 +7,7 @@ base locale.
 ## Utilisation
 
 ```bash
-# 1. Monter l'environnement (etape 1) - bases, roles, 18 migrations
+# 1. Monter l'environnement (etape 1) - bases, roles, 19 migrations
 docker compose -f infra/dev/docker-compose.dev.yml up -d --build --wait
 bash infra/dev/verifier-dev.sh                       # migrations + isolation (31 controles)
 

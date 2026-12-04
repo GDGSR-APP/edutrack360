@@ -16,8 +16,18 @@
  * colonnes de l'onglet Listes, l'etendue de la zone validee (lignes 5 a 504), les styles.
  * Noms, prenoms, matricules : fictifs, jamais reels.
  */
+import { ecrireProvisoire } from "../referentiel/adaptateur";
 import ExcelJS from "exceljs";
 import type { Assignment, TeacherRef } from "./generate";
+
+// Textes REELS du canevas (fournis par le directeur de projet le 04/12/2026).
+export const TITRE = "Affectations enseignant – classe – matière  |  2026-2027";
+export const SOUS_TITRE =
+  "Une ligne par enseignant, classe et matière. Cellules bleues : liste déroulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi.";
+export const BLEU = "FFDDEBF7";
+export const JAUNE = "FFFFF2CC";
+/** colonnes (1-based) a liste deroulante = bleues ; les autres = saisie libre = jaunes */
+export const COLONNES_BLEUES = [1, 2, 6, 7] as const;
 
 export const ONGLETS = ["Consignes", "Affectations", "Listes"] as const;
 export const COLONNES = [
@@ -125,7 +135,7 @@ export async function classeur(lignes: Cell[][], o: OptionsClasseur = {}): Promi
   const ws = wb.addWorksheet(o.nomOngletAffectations ?? "Affectations");
   const listes = wb.addWorksheet("Listes");
   const colonnesListes: [string, readonly string[]][] = [
-    ["annees", ANNEES], ["etablissements", Object.values(LIBELLE_CANEVAS)], ["disciplines", DISCIPLINES], ["niveaux", NIVEAUX],
+    ["annee_scolaire", ANNEES], ["code_etablissement", Object.values(LIBELLE_CANEVAS)], ["discipline", DISCIPLINES], ["niveau", NIVEAUX],
   ];
   colonnesListes.forEach(([nom, vals], c) => {
     listes.getCell(1, c + 1).value = nom;
@@ -136,9 +146,9 @@ export async function classeur(lignes: Cell[][], o: OptionsClasseur = {}): Promi
   // --- lignes 1 et 2 : titre et sous-titre fusionnes
   ws.mergeCells("A1:J1");
   ws.mergeCells("A2:J2");
-  ws.getCell("A1").value = "Affectations des enseignants (titre fictif de dev)";
+  ws.getCell("A1").value = TITRE;
   ws.getCell("A1").font = { bold: true, size: 14 };
-  ws.getCell("A2").value = "Annee scolaire 2026-2027 (sous-titre fictif de dev)";
+  ws.getCell("A2").value = SOUS_TITRE;
 
   // --- suite : (note) en-tete, aide, exemples, donnees
   let r = 3;
@@ -187,6 +197,17 @@ export async function classeur(lignes: Cell[][], o: OptionsClasseur = {}): Promi
   });
   (o.horsZone ?? []).forEach((l, i) => ecrire(ZONE_VALIDEE_FIN + 100 + i, l));
 
+  // --- couleurs : bleu = liste deroulante, jaune = saisie libre (zone de saisie, avant les exemples gris)
+  for (let row = PREMIERE_LIGNE_DONNEES; row <= ZONE_VALIDEE_FIN; row++)
+    for (let c = 1; c <= 10; c++) {
+      const cell = ws.getCell(row, c);
+      if (cell.fill) continue; // les exemples decales (grises) gardent leur gris
+      cell.fill = {
+        type: "pattern", pattern: "solid",
+        fgColor: { argb: (COLONNES_BLEUES as readonly number[]).includes(c) ? BLEU : JAUNE },
+      };
+    }
+
   // --- validation de donnees (zone validee : lignes 5 a ZONE_VALIDEE_FIN), listes liees a Listes
   const debutDate = new Date(Date.UTC(2020, 0, 1));
   for (let row = 5; row <= ZONE_VALIDEE_FIN; row++) {
@@ -205,10 +226,14 @@ export async function classeurUnite(rows: Assignment[]): Promise<Buffer> {
   return classeur(rows.map(cellulesDe));
 }
 
-/** Referentiel officiel des enseignants, FICTIF. Format provisoire (CSV) : le format reel n'est pas connu. */
+/** Referentiel officiel des enseignants, FICTIF. Le format de fichier vit dans src/referentiel/adaptateur.ts. */
 export function referentielCsv(teachers: TeacherRef[]): string {
-  const lignes = teachers.map((t) => [t.matricule, t.nom, t.prenom, t.emploi, t.discipline, t.codeDiscipline, t.site, t.cycle].join(";"));
-  return ["matricule;nom;prenom;emploi;discipline;code_discipline;site;cycle", ...lignes].join("\r\n") + "\r\n";
+  return ecrireProvisoire(
+    teachers.map((t) => ({
+      matricule: t.matricule, nom: t.nom, prenom: t.prenom, emploi: t.emploi, discipline: t.discipline,
+      code_discipline: t.codeDiscipline, site: t.site, cycle: t.cycle,
+    }))
+  );
 }
 
 export interface FichierReconstruit {

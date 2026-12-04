@@ -232,11 +232,25 @@ describe("fictif, deterministe, rejouable", () => {
     expect(f("J8")?.type).toBe("date");
     expect(f("A505")).toBeFalsy(); // en dehors de la zone validee : rien n'est protege
     const L = wb.getWorksheet("Listes");
+    expect([1, 2, 3, 4].map((c) => L.getCell(1, c).value)).toEqual(["annee_scolaire", "code_etablissement", "discipline", "niveau"]);
     const col = (c, n) => Array.from({ length: n }, (_, i) => L.getCell(i + 2, c).value);
     expect(col(1, 1)).toEqual(["2026-2027"]);
     expect(col(2, 13)).toEqual(Object.values(LIBELLE_CANEVAS));
     expect(col(3, 3)).toEqual(["Francais", "Arabe", "Mathematiques"]);
     expect(col(4, 9)).toEqual(["4AP", "5AP", "6AP", "1AC", "2AC", "3AC", "TC", "1BAC", "2BAC"]);
+  });
+
+  it("textes REELS du canevas : titre, consigne, couleurs bleu (liste) / jaune (saisie libre)", async () => {
+    const wb = await lire(await classeurUnite(laayoune()));
+    const ws = wb.getWorksheet("Affectations");
+    expect(ws.getCell("A1").value).toBe("Affectations enseignant – classe – matière  |  2026-2027");
+    expect(ws.getCell("A2").value).toBe(
+      "Une ligne par enseignant, classe et matière. Cellules bleues : liste déroulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi."
+    );
+    const argb = (a) => ws.getCell(a).fill?.fgColor?.argb;
+    for (const a of ["A8", "B8", "F8", "G8", "B300"]) expect(argb(a)).toBe("FFDDEBF7");
+    for (const a of ["C8", "D8", "E8", "H8", "I8", "J8", "H300"]) expect(argb(a)).toBe("FFFFF2CC");
+    expect(argb("A5")).not.toBe("FFDDEBF7"); // exemples : gris
   });
 
   it("valeurs fermees respectees dans les 13 classeurs normaux ; unite = libelle du canevas, JAMAIS le code applicatif", async () => {
