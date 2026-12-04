@@ -98,9 +98,12 @@ export function verifierMesures(ref: Referentiel, f: MesuresFiche, opts: { soumi
       }
     } else if (d.type === "ratio_effectif") {
       if (present(v) && !entier(v)) e.push({ code: "valeur_invalide", mesure: d.code, message: `${d.libelle} : entier positif ou nul attendu` });
-      if (d.code === "participation" && entier(v) && entier(effectif) && v > effectif) {
-        e.push({ code: "participation_depassee", mesure: d.code, message: `participation : ${v} apprenants pour ${effectif} présents` });
+      // toute mesure « sur l'effectif present » est bornee par l'effectif (participation, reponses recueillies)
+      if (entier(v) && entier(effectif) && v > effectif) {
+        e.push({ code: "participation_depassee", mesure: d.code, message: `${d.libelle} : ${v} apprenants pour ${effectif} présents` });
       }
+    } else if (d.type === "case") {
+      if (present(v) && typeof v !== "boolean") e.push({ code: "valeur_invalide", mesure: d.code, message: `${d.libelle} : oui ou non attendu` });
     }
   }
   if (entier(m["questions_haut_niveau"]) && entier(m["questions_total"]) && (m["questions_haut_niveau"] as number) > (m["questions_total"] as number)) {
@@ -118,7 +121,7 @@ export function verifierMesures(ref: Referentiel, f: MesuresFiche, opts: { soumi
 export interface MesureDef {
   code: string;
   libelle: string;
-  type: "duree" | "compteur" | "liste" | "ratio" | "ratio_effectif" | "releves";
+  type: "duree" | "compteur" | "liste" | "ratio" | "ratio_effectif" | "releves" | "case";
   indicateur: string;
   stockage: "colonne" | "json";
   definition?: string;

@@ -37,7 +37,14 @@ async function enTransaction(fn) {
   }
 }
 const publier = (doc) => c.query("SELECT publish_observation_referentiel($1::jsonb) AS id", [JSON.stringify(doc)]);
-const lire = async (v = null) => (await c.query("SELECT get_observation_referentiel($1) AS d", [v])).rows[0].d;
+// get_observation_referentiel appartient a app_functions_owner : edutrack_schema_owner ne peut plus l'appeler (c'est voulu) ;
+// on la lit sous le role proprietaire des fonctions, dans la meme transaction que la publication
+const lire = async (v = null) => {
+  await c.query("SET LOCAL ROLE app_functions_owner");
+  const d = (await c.query("SELECT get_observation_referentiel($1) AS d", [v])).rows[0].d; // en cas d'erreur, le ROLLBACK TO SAVEPOINT du test annule aussi le role
+  await c.query("RESET ROLE");
+  return d;
+};
 const clone = () => JSON.parse(JSON.stringify(DOC));
 const refuse = async (doc, motif) => {
   await c.query("SAVEPOINT s");

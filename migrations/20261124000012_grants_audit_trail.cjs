@@ -52,7 +52,11 @@ exports.up = (pgm) => {
     -- seule facon pour l'operateur de relire granted_by/granted_at (self_only
     -- bloque le SELECT direct), donc sans cette extension la trace existe
     -- dans la table mais reste invisible a l'operateur qui l'a posee.
+    -- Correctif (04/12/2026) : depuis que edutrack_schema_owner est membre de grants_admin_owner SANS heritage, il ne peut plus
+    -- supprimer une fonction qui appartient a ce dernier ; sur une base neuve, cette migration echouait ("must be owner").
+    SET LOCAL ROLE grants_admin_owner;
     DROP FUNCTION list_user_unit_grants(uuid, uuid);
+    RESET ROLE;
     CREATE FUNCTION list_user_unit_grants(p_user_id uuid DEFAULT NULL, p_unit_id uuid DEFAULT NULL)
     RETURNS TABLE(user_id uuid, unit_id uuid, granted_by uuid, granted_at timestamptz)
     LANGUAGE sql
@@ -68,8 +72,10 @@ exports.up = (pgm) => {
     REVOKE ALL ON FUNCTION list_user_unit_grants(uuid, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION list_user_unit_grants(uuid, uuid) TO edutrack_schema_owner;
 
+    SET LOCAL ROLE grants_admin_owner;
     DROP FUNCTION grant_unit_access(uuid, uuid);
     DROP FUNCTION revoke_unit_access(uuid, uuid);
+    RESET ROLE;
 
     CREATE FUNCTION grant_unit_access(p_user_id uuid, p_unit_id uuid, p_performed_by uuid DEFAULT NULL)
     RETURNS void
@@ -115,10 +121,16 @@ exports.up = (pgm) => {
 
 exports.down = (pgm) => {
   pgm.sql(`
+    SET LOCAL ROLE grants_admin_owner;
     DROP FUNCTION revoke_unit_access(uuid, uuid, uuid);
     DROP FUNCTION grant_unit_access(uuid, uuid, uuid);
+    RESET ROLE;
 
+    -- Correctif (04/12/2026) : depuis que edutrack_schema_owner est membre de grants_admin_owner SANS heritage, il ne peut plus
+    -- supprimer une fonction qui appartient a ce dernier ; sur une base neuve, cette migration echouait ("must be owner").
+    SET LOCAL ROLE grants_admin_owner;
     DROP FUNCTION list_user_unit_grants(uuid, uuid);
+    RESET ROLE;
     CREATE FUNCTION list_user_unit_grants(p_user_id uuid DEFAULT NULL, p_unit_id uuid DEFAULT NULL)
     RETURNS TABLE(user_id uuid, unit_id uuid)
     LANGUAGE sql

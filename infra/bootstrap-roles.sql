@@ -138,3 +138,21 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'etl_loader_owner') AS exi
 \endif
 
 GRANT CREATE ON SCHEMA public TO etl_loader_owner;
+
+-- Ajoute en etape 5 du module A (directeur de projet, 04/12/2026) : proprietaire UNIQUE de toutes les fonctions
+-- d'ecriture applicatives (SECURITY DEFINER accordees a app_role), tous modules confondus. N'est PAS
+-- edutrack_schema_owner, qui peut supprimer une table : une fonction SECURITY DEFINER lui appartenant s'executerait
+-- avec ce pouvoir (meme argument que roles_admin_owner). SANS BYPASSRLS : ses droits passent par des policies
+-- explicites, table par table. Invariant meta-teste : aucune fonction SECURITY DEFINER accordee a app_role
+-- n'appartient a edutrack_schema_owner (tests/deny/meta-definer-function-owner.test.js) ; perimetre fige par
+-- tests/deny/meta-app-functions-owner-perimeter.test.js.
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_functions_owner') AS exists \gset
+\if :exists
+  \echo 'app_functions_owner existe deja, ignore.'
+\else
+  CREATE ROLE app_functions_owner NOLOGIN;
+  -- INHERIT FALSE : l'appartenance suffit pour ALTER ... OWNER TO, sans donner au schema owner les droits du role.
+  GRANT app_functions_owner TO edutrack_schema_owner WITH INHERIT FALSE;
+\endif
+
+GRANT CREATE ON SCHEMA public TO app_functions_owner;

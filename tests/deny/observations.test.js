@@ -63,6 +63,7 @@ const POS = Object.fromEntries(DOC.indicateurs.map((i) => [i.code, 3]));
 const MESURES_JSON = {
   etapes_cles: ["E1", "E2", "E3"], reformulation: { interroges: 4, capables: 3 }, erreurs_contenu: 0, modalites_travail: ["groupe", "collectif"],
   differenciation: 1, verifications: 3, retroactions: 6, ajustements: 2, questions_haut_niveau: 4, questions_total: 12, participation: 18, interruptions_discipline: 1,
+  seance_terminee: true, reprises_consigne: 1, supports_differents: 2, reponses_recueillies: 20, initiatives_spontanees: false,
 };
 const COHERENT = {
   effectif_present: 30, duree_prevue_s: 3000, duree_seance_s: 3000, temps_actif_s: 2000, temps_mort_s: 600,
@@ -163,12 +164,26 @@ describe("creation", () => {
     expect(await code(creer("evalA2", [uA], id))).toBe("42501");
   });
   it("refus : sans role evaluateur, classe hors perimetre, affectation inconnue, mode inconnu, sans identite", async () => {
-    expect(await code(creer("dirA", [uA], nouvelId()))).toBe("42501");
+    expect(await code(creer("ccAB", [uA, uB], nouvelId()))).toBe("42501"); // la cellule centrale ne cree pas
+    expect(await code(creer("adminA", [uA], nouvelId()))).toBe("42501");
     expect(await code(creer("aucun", [uA], nouvelId()))).toBe("42501");
     expect(await code(creer("evalB", [uB], nouvelId(), { classe: clsA }))).toBe("42501"); // classe de l'unite A, perimetre B
     expect(await code(creer("evalA", [uA], nouvelId(), { discipline: "Arabe" }))).toBe("22023");
     expect(await code(creer("evalA", [uA], nouvelId(), { mode: "papier" }))).toBe("22023");
     expect(await code(q(null, null, "SELECT create_observation($1,$2,$3,'Francais','direct',current_date)", [nouvelId(), clsA, teacher]))).toBe("42501");
+  });
+});
+
+describe("creation par la direction pedagogique (referentiel : directeur pedagogique, coordinateur disciplinaire ou inspecteur interne)", () => {
+  it("une direction pedagogique cree, enregistre et soumet SA propre observation ; une autre direction de l'unite la voit, pas en ecriture", async () => {
+    const { id, revision } = await brouillonPret("dirA");
+    expect((await soumettre("dirA", [uA], id, revision, resultatDe())).statut).toBe("valide");
+    expect(await vues("dirA", [uA])).toContain(id);
+    expect(await code(sauver("auteurDir", [uA], id, revision, { objet: "x" }))).toBe("42501"); // autre habilite, non auteur
+    expect(await vues("evalA", [uA])).not.toContain(id); // un evaluateur de la meme unite ne la voit pas
+  });
+  it("la classe doit rester dans le perimetre de la direction", async () => {
+    expect(await code(creer("dirB", [uB], nouvelId(), { classe: clsA }))).toBe("42501");
   });
 });
 

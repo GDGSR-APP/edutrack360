@@ -91,7 +91,7 @@ exports.up = (pgm) => {
       version_id uuid NOT NULL,
       code text NOT NULL,
       libelle text NOT NULL,
-      type text NOT NULL CHECK (type IN ('duree', 'compteur', 'liste', 'ratio', 'ratio_effectif', 'releves')),
+      type text NOT NULL CHECK (type IN ('duree', 'compteur', 'liste', 'ratio', 'ratio_effectif', 'releves', 'case')),
       indicateur_code text NOT NULL,
       stockage text NOT NULL CHECK (stockage IN ('colonne', 'json')),
       definition text,

@@ -187,8 +187,9 @@ exports.up = (pgm) => {
       o public.observations%ROWTYPE;
     BEGIN
       IF uid IS NULL THEN RAISE EXCEPTION 'acces refuse' USING ERRCODE = '42501'; END IF;
-      IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = uid AND role = 'evaluateur') THEN
-        RAISE EXCEPTION 'role evaluateur requis' USING ERRCODE = '42501';
+      -- referentiel : « directeur pedagogique, coordinateur disciplinaire ou inspecteur interne » (directeur de projet, 04/12/2026)
+      IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = uid AND role IN ('evaluateur', 'direction_pedagogique')) THEN
+        RAISE EXCEPTION 'role evaluateur ou direction pedagogique requis' USING ERRCODE = '42501';
       END IF;
       IF p_mode NOT IN ${MODES} THEN RAISE EXCEPTION 'mode de saisie invalide : %', p_mode USING ERRCODE = '22023'; END IF;
       -- la classe doit etre dans le perimetre d'unites de l'appelant ; l'unite est LUE de la classe, jamais fournie

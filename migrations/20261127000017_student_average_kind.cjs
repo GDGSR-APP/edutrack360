@@ -55,7 +55,9 @@ exports.up = (pgm) => {
              average_value, pass_threshold, average_kind
       FROM student_averages;
 
+    SET LOCAL ROLE etl_loader_owner;
     DROP FUNCTION load_student_average(uuid, text, text, text, text, uuid, text, text, numeric, numeric);
+    RESET ROLE;
 
     CREATE FUNCTION load_student_average(
       p_run_id uuid,
@@ -147,7 +149,9 @@ exports.up = (pgm) => {
 
 exports.down = (pgm) => {
   pgm.sql(`
+    SET LOCAL ROLE etl_loader_owner;
     DROP FUNCTION load_student_average(uuid, text, text, text, text, uuid, text, text, text, numeric, numeric);
+    RESET ROLE;
 
     CREATE FUNCTION load_student_average(
       p_run_id uuid,

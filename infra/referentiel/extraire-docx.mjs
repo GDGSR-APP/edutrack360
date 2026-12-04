@@ -91,12 +91,17 @@ if (modalites.length !== 4) throw new Error("lexique : 4 modalites attendues, tr
 const mesures = [
   { code: "temps_actif", libelle: "Temps d'apprentissage actif", type: "duree", indicateur: "I2", stockage: "colonne", grandeur: "Temps d'apprentissage actif" },
   { code: "temps_mort", libelle: "Temps mort", type: "duree", indicateur: "I2", stockage: "colonne", grandeur: "Temps mort" },
+  // Cinq grandeurs requalifiees par le directeur de projet (04/12/2026) : un COMPTAGE n'est pas une estimation, et chacune sert un seuil.
+  { code: "seance_terminee", libelle: "Séance menée à terme dans le temps imparti", type: "case", indicateur: "I2", stockage: "json", definition: "Oui si la séance a été menée à son terme dans le temps imparti. Niveau 1 d'I2 : « séance non terminée »." },
   { code: "etapes_cles", libelle: "Étapes clés observées", type: "liste", indicateur: "I1", stockage: "json", grandeur: "Étapes clés de la séance", options: etapes },
+  { code: "reprises_consigne", libelle: "Reprises de la même consigne", type: "compteur", indicateur: "I3", stockage: "json", definition: "Nombre de fois où la même consigne est reprise. Niveau 1 d'I3 : « consigne reprise plus de 2 fois »." },
   { code: "reformulation", libelle: "Reformulation (apprenants interrogés / capables)", type: "ratio", indicateur: "I3", stockage: "json", grandeur: "Taux de reformulation", bornes: { interroges: [3, 5] } },
   { code: "erreurs_contenu", libelle: "Erreurs de contenu non corrigées", type: "compteur", indicateur: "I4", stockage: "json", grandeur: "Erreur de contenu" },
   { code: "modalites_travail", libelle: "Modalités de travail utilisées", type: "liste", indicateur: "I5", stockage: "json", grandeur: "Modalité de travail", options: modalites },
+  { code: "supports_differents", libelle: "Supports différents utilisés", type: "compteur", indicateur: "I5", stockage: "json", definition: "Nombre de supports différents utilisés. Niveau 2 d'I5 : « 2 supports différents »." },
   { code: "differenciation", libelle: "Dispositifs de différenciation", type: "compteur", indicateur: "I6", stockage: "json", grandeur: "Dispositif de différenciation" },
   { code: "verifications", libelle: "Moments de vérification", type: "compteur", indicateur: "I7", stockage: "json", grandeur: "Moment de vérification" },
+  { code: "reponses_recueillies", libelle: "Apprenants dont la réponse est recueillie", type: "ratio_effectif", indicateur: "I7", stockage: "json", definition: "Nombre d'apprenants dont la réponse est recueillie, rapporté à l'effectif présent. Niveau 2 d'I7 : « au moins 50 % »." },
   { code: "retroactions", libelle: "Rétroactions spécifiques", type: "compteur", indicateur: "I8", stockage: "json", grandeur: "Rétroaction spécifique" },
   { code: "ajustements", libelle: "Ajustements", type: "compteur", indicateur: "I9", stockage: "json", grandeur: "Ajustement" },
   { code: "questions_haut_niveau", libelle: "Questions de haut niveau", type: "compteur", indicateur: "I10", stockage: "json", grandeur: "Question de haut niveau" },
@@ -105,19 +110,15 @@ const mesures = [
   { code: "participation", libelle: "Apprenants ayant pris la parole au moins une fois", type: "ratio_effectif", indicateur: "I10", stockage: "json", grandeur: "Taux de participation" },
   // absente du lexique (section 8) : citee seulement par le « Mode de mesure » d'I11 ; a confirmer.
   { code: "interruptions_discipline", libelle: "Interruptions pour discipline", type: "compteur", indicateur: "I11", stockage: "json", grandeur: null, a_confirmer: "grandeur citée par le mode de mesure d'I11, absente du lexique (section 8)" },
+  { code: "initiatives_spontanees", libelle: "Initiatives spontanées des apprenants", type: "case", indicateur: "I12", stockage: "json", definition: "Oui si des initiatives spontanées (questions, propositions, entraide) sont observées. Niveau 4 d'I12." },
   { code: "engagement", libelle: "Taux d'engagement (3 relevés : début, milieu, fin)", type: "releves", indicateur: "I12", stockage: "colonne", grandeur: "Taux d'engagement", nombre: 3 },
   { code: "tache_sortie", libelle: "Tâche de sortie (réussites sur effectif présent)", type: "ratio_effectif", indicateur: "I13", stockage: "colonne", grandeur: "Tâche de sortie" },
-].map((m, i) => Object.fromEntries(Object.entries({ ...m, position: i + 1, definition: m.grandeur ? lex(m.grandeur) : null, grandeur: undefined }).filter(([, v]) => v !== null && v !== undefined)));
+].map((m, i) => Object.fromEntries(Object.entries({ ...m, position: i + 1, definition: m.definition ?? (m.grandeur ? lex(m.grandeur) : null), grandeur: undefined }).filter(([, v]) => v !== null && v !== undefined)));
 for (const m of mesures) if (!indicateurs.some((i) => i.code === m.indicateur)) throw new Error("mesure rattachee a un indicateur inconnu : " + m.code);
-// Grandeurs citees par le « Mode de mesure » des indicateurs et SANS procedure de saisie definie : a arbitrer, jamais estimees.
+// Grandeurs du « Mode de mesure » SANS procedure de saisie ET qu'aucun seuil n'utilise (directeur, 04/12/2026) : jamais estimees.
 const lacunes = [
-  { indicateur: "I2", grandeur: "séance menée à terme dans le temps imparti" },
-  { indicateur: "I3", grandeur: "nombre de reprises de la même consigne" },
   { indicateur: "I5", grandeur: "part des activités de recherche ou de production" },
-  { indicateur: "I5", grandeur: "nombre et nature des supports" },
-  { indicateur: "I7", grandeur: "part des apprenants dont la réponse est recueillie" },
   { indicateur: "I8", grandeur: "part des rétroactions suivies d'une reprise par l'apprenant" },
-  { indicateur: "I12", grandeur: "initiatives spontanées des apprenants" },
 ];
 
 // REGLES (sections 7, 10 et 11) : ecrites ici une seule fois ; chaque condition est une DONNEE lue par le moteur.
