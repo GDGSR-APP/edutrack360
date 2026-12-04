@@ -260,3 +260,7 @@ Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-des
   rejete par l'adaptateur avec une erreur generique avant la garde. Dossier de deploiement : `docs/architecture/deploiement-portail.md`.
 - **Prochaine etape (en attente des arbitrages du directeur de projet)** : formulaire de saisie d'observation, perimetre v0 (contexte, onze mesures
   brutes, treize niveaux, faits observes ; score et classe PROVISOIRES, sans suite declenchee). Non commence.
+
+## Observation (04/12/2026) : couche de calcul
+
+Référentiel GDGSR extrait en données, versionné en base (immuable), moteur pur testé contre les cas de contrôle ; cas de démonstration dans le générateur. Choix et points non arbitrés : `docs/referentiel/arbitrages-observation.md`. Écran de saisie : en attente du feu vert sur ces résultats.

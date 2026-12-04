@@ -115,6 +115,7 @@ const EXPOSED_FUNCTIONS = new Set([
   "apply_assignment_import", // SECURITY DEFINER (migration 19) : idem, ecriture tout-ou-rien + journal ; teste dans roles-teachers-assignments.test.js
   "load_teacher_referentiel", // SECURITY DEFINER (migration 19) : idem, charge le referentiel enseignants ; teste dans roles-teachers-assignments.test.js
   "set_teacher_end_date", // SECURITY DEFINER (migration 19) : desactive/reactive un enseignant (jamais de suppression), controle le role admin central ; teste dans roles-teachers-assignments.test.js
+  "get_observation_referentiel", // SECURITY DEFINER (migration 20), STABLE : lit le referentiel d'observation (non lie a une unite, identique pour toutes) ; utilisateur authentifie requis (42501 sinon) ; teste dans tests/deny/observation-referentiel.test.js
   "find_or_create_user", // SECURITY DEFINER, perimetre teste en detail dans tests/deny/find-or-create-user.test.js (cree/retrouve par google_subject exact, ne touche jamais user_unit_grants)
 ]);
 

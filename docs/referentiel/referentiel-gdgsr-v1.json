@@ -1,0 +1,383 @@
+{
+  "version": {
+    "code": "GDGSR-2026-12-01",
+    "libelle": "Référentiel de mesure de la performance professionnelle des enseignants – GDGSR",
+    "date_effet": null,
+    "source": "Référentiel de métier d'enseignement GDGSR, transmis par la direction générale le 01/12/2026",
+    "document_sha256": "5716ea3062810c468f34a425fb194d2cb690533e47f3a004dc6d4528deac06ca"
+  },
+  "niveaux": [
+    {
+      "niveau": 1,
+      "libelle": "Novice",
+      "points": 1,
+      "seuil_exigence": false
+    },
+    {
+      "niveau": 2,
+      "libelle": "Professionnel",
+      "points": 2,
+      "seuil_exigence": true
+    },
+    {
+      "niveau": 3,
+      "libelle": "Expert",
+      "points": 3,
+      "seuil_exigence": false
+    },
+    {
+      "niveau": 4,
+      "libelle": "Innovant",
+      "points": 4,
+      "seuil_exigence": false
+    }
+  ],
+  "domaines": [
+    {
+      "code": "D1",
+      "libelle": "Organisation et conduite de la séance",
+      "poids": 15,
+      "position": 1
+    },
+    {
+      "code": "D2",
+      "libelle": "Démarche didactique et méthodologique",
+      "poids": 30,
+      "position": 2
+    },
+    {
+      "code": "D3",
+      "libelle": "Évaluation, rétroaction et régulation",
+      "poids": 25,
+      "position": 3
+    },
+    {
+      "code": "D4",
+      "libelle": "Interactions et climat d'apprentissage",
+      "poids": 15,
+      "position": 4
+    },
+    {
+      "code": "D5",
+      "libelle": "Effets observables sur les apprentissages",
+      "poids": 15,
+      "position": 5
+    }
+  ],
+  "indicateurs": [
+    {
+      "code": "I1",
+      "domaine": "D1",
+      "libelle": "Structuration et cohérence de la séance",
+      "poids": 7,
+      "critique": false,
+      "definition": "capacité à conduire une séance organisée en étapes logiques, dont toutes les activités servent l'objectif.",
+      "mode_mesure": "nombre d'étapes clés observées sur 5 ; alignement des activités sur l'objectif ; présence de transitions annoncées.",
+      "position": 1,
+      "descripteurs": {
+        "1": "2 étapes clés ou moins sur 5 ; des activités sont sans lien avec l'objectif.",
+        "2": "3 ou 4 étapes clés sur 5 ; toutes les activités sont liées à l'objectif ; les transitions sont annoncées.",
+        "3": "Les 5 étapes clés sont présentes ; la progression va du simple au complexe ; les transitions sont explicites.",
+        "4": "Les 5 étapes sont présentes et la structure est ajustée en temps réel selon les réponses des apprenants ; la synthèse est construite avec eux."
+      },
+      "illustrations": {
+        "francais": "pré-lecture (hypothèses), lecture, compréhension, après-lecture et réinvestissement.",
+        "arabe": "mise en situation (التمهيد), lecture modèle, lectures individuelles, compréhension et exploitation (الاستثمار).",
+        "mathematiques": "situation-problème, recherche, mise en commun, institutionnalisation, entraînement."
+      }
+    },
+    {
+      "code": "I2",
+      "domaine": "D1",
+      "libelle": "Gestion du temps d'apprentissage",
+      "poids": 8,
+      "critique": false,
+      "definition": "capacité à maximiser le temps pendant lequel les apprenants apprennent effectivement et à mener la séance à son terme.",
+      "mode_mesure": "part du temps d'apprentissage actif (%) ; temps morts cumulés (minutes) ; séance menée à terme dans le temps imparti.",
+      "position": 2,
+      "descripteurs": {
+        "1": "Temps d'apprentissage actif inférieur à 40 % ou séance non terminée.",
+        "2": "Temps actif de 40 à 69 % ; séance terminée dans le temps imparti ; temps morts inférieurs à 8 minutes.",
+        "3": "Temps actif d'au moins 70 % ; temps morts inférieurs à 5 minutes.",
+        "4": "Temps actif d'au moins 70 %, temps morts inférieurs à 2 minutes et plus de 80 % des apprenants ont pratiqué individuellement la compétence visée."
+      },
+      "illustrations": {
+        "francais": "temps pendant lequel chaque apprenant lit, écrit ou échange sur le texte.",
+        "arabe": "temps de lecture individuelle, de vocalisation et d'écriture.",
+        "mathematiques": "temps de manipulation, de calcul et de résolution individuelle ou en groupe."
+      }
+    },
+    {
+      "code": "I3",
+      "domaine": "D2",
+      "libelle": "Clarté des objectifs et des consignes",
+      "poids": 7,
+      "critique": false,
+      "definition": "capacité à rendre l'objectif et les consignes compréhensibles par tous les apprenants.",
+      "mode_mesure": "annonce de l'objectif ; taux de reformulation (3 à 5 apprenants interrogés) ; nombre de reprises de la même consigne.",
+      "position": 3,
+      "descripteurs": {
+        "1": "Objectif non annoncé ou consigne reprise plus de 2 fois ; moins de 50 % des apprenants interrogés savent ce qu'ils doivent faire.",
+        "2": "Objectif annoncé ; consignes claires ; au moins 50 % des apprenants interrogés reformulent la tâche.",
+        "3": "Objectif et critères de réussite explicités ; compréhension vérifiée avant la mise en activité ; au moins 80 % reformulent.",
+        "4": "Les apprenants formulent eux-mêmes l'objectif ou les critères de réussite ; tous les apprenants interrogés reformulent."
+      },
+      "illustrations": {
+        "francais": "« Aujourd'hui, nous apprenons à repérer l'idée principale d'un paragraphe. »",
+        "arabe": "annonce de l'objectif (الهدف) en arabe standard accessible, avec un exemple attendu.",
+        "mathematiques": "critère de réussite explicite : « je réussis si je justifie chaque étape de mon calcul »."
+      }
+    },
+    {
+      "code": "I4",
+      "domaine": "D2",
+      "libelle": "Maîtrise didactique disciplinaire",
+      "poids": 9,
+      "critique": true,
+      "definition": "capacité à enseigner des contenus exacts selon une démarche propre à la discipline, dans une langue d'enseignement correcte.",
+      "mode_mesure": "nombre d'erreurs de contenu non corrigées ; respect de la démarche didactique de la discipline ; anticipation et traitement des obstacles d'apprentissage.",
+      "position": 4,
+      "descripteurs": {
+        "1": "Au moins 2 erreurs de contenu non corrigées ou démarche inadaptée à la discipline.",
+        "2": "Aucune erreur de contenu non corrigée ; la démarche didactique de la discipline est respectée.",
+        "3": "Contenus exacts et approfondis ; les stratégies propres à la discipline sont enseignées explicitement ; les obstacles prévisibles sont anticipés.",
+        "4": "Les représentations et erreurs des apprenants sont exploitées comme leviers ; des liens sont établis avec d'autres disciplines ou la vie réelle."
+      },
+      "illustrations": {
+        "francais": "exactitude de la langue ; démarche du code au sens ; grammaire et vocabulaire étudiés en contexte.",
+        "arabe": "vocalisation correcte (الشكل) ; règles de grammaire (النحو) et de morphologie (الصرف) exactes ; lecture modèle expressive.",
+        "mathematiques": "exactitude des notions, du vocabulaire et des notations ; démarche manipulation – représentation – abstraction."
+      }
+    },
+    {
+      "code": "I5",
+      "domaine": "D2",
+      "libelle": "Démarche active et engagement cognitif",
+      "poids": 8,
+      "critique": false,
+      "definition": "capacité à faire chercher, produire et raisonner les apprenants plutôt qu'à les faire écouter.",
+      "mode_mesure": "part des activités de recherche ou de production ; nombre de modalités de travail utilisées ; nombre et nature des supports.",
+      "position": 5,
+      "descripteurs": {
+        "1": "Démarche essentiellement expositive ; une seule modalité de travail.",
+        "2": "Alternance entre exposition et activité ; au moins 2 modalités de travail et 2 supports différents.",
+        "3": "Les activités de recherche, de résolution ou de production dominent ; au moins 3 modalités ; au moins un support ou outil innovant (numérique, matériel de manipulation).",
+        "4": "Les apprenants choisissent leurs démarches ou outils ; au moins 40 % produisent un travail original (création, transfert)."
+      },
+      "illustrations": {
+        "francais": "débat interprétatif, production d'écrit à partir d'un texte modèle.",
+        "arabe": "lecture dialoguée, jeu de rôle, production écrite (التعبير الكتابي).",
+        "mathematiques": "situations-problèmes, manipulation de matériel, recherche en groupe."
+      }
+    },
+    {
+      "code": "I6",
+      "domaine": "D2",
+      "libelle": "Différenciation pédagogique",
+      "poids": 6,
+      "critique": false,
+      "definition": "capacité à adapter, pendant la séance, la tâche, le support ou l'aide aux besoins des apprenants.",
+      "mode_mesure": "nombre de dispositifs de différenciation observés ; prise en charge des apprenants en difficulté et des apprenants avancés.",
+      "position": 6,
+      "descripteurs": {
+        "1": "Aucune différenciation : tâche, support et aide identiques pour tous.",
+        "2": "1 dispositif de différenciation (par exemple, aide ciblée à un groupe en difficulté).",
+        "3": "Au moins 2 dispositifs, ciblant à la fois les apprenants en difficulté et les apprenants avancés.",
+        "4": "Au moins 3 dispositifs ; les parcours sont ajustés en continu ; chaque groupe de besoins progresse à son niveau."
+      },
+      "illustrations": {
+        "francais": "textes de longueur ou de difficulté différentes ; questionnement gradué.",
+        "arabe": "étayage de la vocalisation pour les lecteurs fragiles ; textes supplémentaires pour les lecteurs avancés.",
+        "mathematiques": "données numériques adaptées, matériel pour certains apprenants, problèmes de prolongement pour les plus rapides."
+      }
+    },
+    {
+      "code": "I7",
+      "domaine": "D3",
+      "libelle": "Évaluation formative en cours de séance",
+      "poids": 9,
+      "critique": false,
+      "definition": "capacité à vérifier, pendant la séance, ce que chaque apprenant a compris.",
+      "mode_mesure": "nombre de moments de vérification ; part des apprenants dont la réponse est recueillie ; recours à l'autoévaluation ou à l'évaluation par les pairs.",
+      "position": 7,
+      "descripteurs": {
+        "1": "Aucune vérification, ou vérification limitée à quelques apprenants volontaires.",
+        "2": "Au moins 1 moment de vérification ; la réponse d'au moins 50 % des apprenants est recueillie.",
+        "3": "Au moins 2 moments de vérification par un procédé collectif (ardoise, cartes-réponses, mini-tâche) ; la réponse d'au moins 80 % des apprenants est recueillie.",
+        "4": "L'évaluation est continue ; les apprenants pratiquent l'autoévaluation ou l'évaluation par les pairs à partir de critères connus."
+      },
+      "illustrations": {
+        "francais": "ardoise pour l'écriture de mots, questions de compréhension adressées à des apprenants ciblés.",
+        "arabe": "lectures individuelles vérifiées, ardoise pour l'application d'une règle.",
+        "mathematiques": "calcul mental sur ardoise, mini-exercice de contrôle en cours de séance."
+      }
+    },
+    {
+      "code": "I8",
+      "domaine": "D3",
+      "libelle": "Rétroaction",
+      "poids": 8,
+      "critique": false,
+      "definition": "capacité à donner aux apprenants des retours précis qui les aident à progresser.",
+      "mode_mesure": "nombre de rétroactions spécifiques par tranche de 10 minutes ; part des rétroactions suivies d'une reprise par l'apprenant.",
+      "position": 8,
+      "descripteurs": {
+        "1": "Rétroactions globales (« bien », « non ») ; moins de 2 rétroactions spécifiques par 10 minutes.",
+        "2": "Au moins 2 rétroactions spécifiques par 10 minutes, nommant ce qui est réussi et ce qui est à améliorer.",
+        "3": "Au moins 4 rétroactions spécifiques par 10 minutes, référées aux critères de réussite ; l'apprenant reprend et corrige son travail.",
+        "4": "Les apprenants se donnent des rétroactions entre pairs à partir des critères et s'améliorent de façon autonome."
+      },
+      "illustrations": {
+        "francais": "« Ta phrase est correcte ; ajoute un connecteur pour lier tes deux idées. »",
+        "arabe": "correction de la vocalisation accompagnée du rappel de la règle appliquée.",
+        "mathematiques": "« Ta démarche est juste ; vérifie le calcul de la deuxième étape. »"
+      }
+    },
+    {
+      "code": "I9",
+      "domaine": "D3",
+      "libelle": "Régulation et remédiation",
+      "poids": 8,
+      "critique": false,
+      "definition": "capacité à exploiter les erreurs et à ajuster l'enseignement dès qu'une difficulté apparaît.",
+      "mode_mesure": "nombre d'ajustements déclenchés par une difficulté observée ; traitement de l'erreur ; effet de la remédiation sur la réussite.",
+      "position": 9,
+      "descripteurs": {
+        "1": "Les erreurs sont ignorées ou corrigées par l'enseignant seul ; aucun ajustement.",
+        "2": "Les erreurs sont relevées et analysées avec les apprenants ; au moins 1 ajustement.",
+        "3": "Au moins 2 ajustements ou remédiations ciblées (nouvelle explication, nouvel exemple, groupe de besoin) ; l'erreur est traitée comme un levier.",
+        "4": "La régulation est conduite avec les apprenants (explication par un pair, autocorrection) ; au moins 80 % réussissent après remédiation."
+      },
+      "illustrations": {
+        "francais": "reprise d'un passage mal compris par un nouveau questionnement ou une relecture guidée.",
+        "arabe": "reprise d'une règle mal appliquée à l'aide de nouveaux exemples.",
+        "mathematiques": "retour au matériel ou au schéma après une erreur de procédure."
+      }
+    },
+    {
+      "code": "I10",
+      "domaine": "D4",
+      "libelle": "Questionnement et interactions",
+      "poids": 8,
+      "critique": false,
+      "definition": "capacité à susciter la parole, le raisonnement et les échanges entre apprenants.",
+      "mode_mesure": "part des questions de haut niveau ; taux de participation ; présence d'échanges entre apprenants.",
+      "position": 10,
+      "descripteurs": {
+        "1": "Questions fermées dominantes ; taux de participation inférieur à 30 % ; l'enseignant monopolise la parole.",
+        "2": "Questions variées ; taux de participation de 30 à 59 %.",
+        "3": "Au moins 30 % de questions de haut niveau ; taux de participation de 60 à 79 % ; des échanges directs entre apprenants ont lieu.",
+        "4": "Taux de participation d'au moins 80 % ; débats structurés où les apprenants argumentent et se questionnent entre eux."
+      },
+      "illustrations": {
+        "francais": "questions inférentielles sur le texte, débat autour d'un point de vue.",
+        "arabe": "dialogue et discussion (الحوار والمناقشة) autour du texte étudié.",
+        "mathematiques": "justification des démarches, comparaison des procédures de résolution."
+      }
+    },
+    {
+      "code": "I11",
+      "domaine": "D4",
+      "libelle": "Climat de classe et gestion du groupe",
+      "poids": 7,
+      "critique": true,
+      "definition": "capacité à instaurer un climat de respect, de sécurité et de confiance propice aux apprentissages.",
+      "mode_mesure": "nombre d'interruptions de l'activité pour des raisons de discipline ; qualité des échanges (respect, valorisation, traitement de l'erreur).",
+      "position": 11,
+      "descripteurs": {
+        "1": "Plus de 3 interruptions pour discipline, ou propos dévalorisants, ou climat tendu.",
+        "2": "3 interruptions au plus ; règles connues et respectées ; échanges respectueux.",
+        "3": "1 interruption au plus ; valorisation régulière des apprenants ; l'erreur est accueillie sans moquerie.",
+        "4": "Les apprenants régulent eux-mêmes le groupe ; climat d'entraide et de confiance visible."
+      },
+      "illustrations": {
+        "francais": "écoute respectueuse de la lecture à voix haute des pairs.",
+        "arabe": "valorisation des efforts de lecture et d'expression en arabe standard.",
+        "mathematiques": "erreur de calcul exploitée sans stigmatisation de l'apprenant."
+      }
+    },
+    {
+      "code": "I12",
+      "domaine": "D5",
+      "libelle": "Engagement des apprenants",
+      "poids": 7,
+      "critique": false,
+      "definition": "degré d'implication effective des apprenants dans les tâches proposées.",
+      "mode_mesure": "taux d'engagement (moyenne de 3 relevés instantanés) ; initiatives spontanées des apprenants.",
+      "position": 12,
+      "descripteurs": {
+        "1": "Taux d'engagement inférieur à 50 %.",
+        "2": "Taux d'engagement de 50 à 69 %.",
+        "3": "Taux d'engagement de 70 à 89 %.",
+        "4": "Taux d'engagement d'au moins 90 % et initiatives spontanées (questions, propositions, entraide)."
+      },
+      "illustrations": {
+        "francais": "tous les apprenants suivent la lecture et participent aux échanges.",
+        "arabe": "tous les apprenants suivent la lecture modèle et s'exercent à la lecture.",
+        "mathematiques": "tous les apprenants cherchent, manipulent ou calculent."
+      }
+    },
+    {
+      "code": "I13",
+      "domaine": "D5",
+      "libelle": "Atteinte de l'objectif de la séance",
+      "poids": 8,
+      "critique": true,
+      "definition": "part des apprenants qui ont atteint l'objectif visé à la fin de la séance.",
+      "mode_mesure": "taux de réussite à la tâche de sortie individuelle (1 à 3 items) proposée en fin de séance.",
+      "position": 13,
+      "descripteurs": {
+        "1": "Taux de réussite inférieur à 50 %.",
+        "2": "Taux de réussite de 50 à 69 %.",
+        "3": "Taux de réussite de 70 à 79 %.",
+        "4": "Taux de réussite d'au moins 80 %."
+      },
+      "illustrations": {
+        "francais": "trois questions de compréhension sur un court extrait.",
+        "arabe": "lire et vocaliser correctement une phrase, appliquer la règle étudiée.",
+        "mathematiques": "deux exercices d'application de la notion étudiée."
+      }
+    }
+  ],
+  "classes": [
+    {
+      "code": "A",
+      "libelle": "Performance remarquable",
+      "score_min": 85,
+      "niveau_min": 3,
+      "max_niveau1_non_critiques": null,
+      "position": 1
+    },
+    {
+      "code": "B",
+      "libelle": "Performance confirmée",
+      "score_min": 70,
+      "niveau_min": 2,
+      "max_niveau1_non_critiques": null,
+      "position": 2
+    },
+    {
+      "code": "C",
+      "libelle": "Performance conforme",
+      "score_min": 50,
+      "niveau_min": null,
+      "max_niveau1_non_critiques": 2,
+      "position": 3
+    },
+    {
+      "code": "D",
+      "libelle": "Performance à développer",
+      "score_min": 0,
+      "niveau_min": null,
+      "max_niveau1_non_critiques": null,
+      "position": 4
+    }
+  ],
+  "parametres": {
+    "max_no": 2,
+    "critique_niveau1_bloquant": true,
+    "nb_niveau1_bloquant": 3,
+    "decimales": 1,
+    "observations_annuelles_minimum": null
+  }
+}

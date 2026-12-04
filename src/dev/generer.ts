@@ -8,7 +8,7 @@
  * n'est pas local/le conteneur de dev.
  *
  *   --classes-par-niveau=N  --eleves-par-classe=N  --graine=TEXTE
- *   --sortie=DOSSIER  (ecrit affectations/<UNITE>.xlsx, affectations-reconstruits/, referentiel-enseignants.csv, cas-limites.json, [evaluations.json])
+ *   --sortie=DOSSIER  (ecrit affectations/<UNITE>.xlsx, affectations-reconstruits/, referentiel-enseignants.csv, cas-limites.json, observations-demo.json, [evaluations.json])
  *   --evaluations     (exporte aussi le detail CC1..EXCERT, sans table cible en base)
  *   --sans-base       (n'ecrit PAS en base : fichiers seulement)
  */
@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { generate, DEFAUTS, type Dataset, type Params } from "./generate";
 import { detUuid } from "./prng";
+import { OBSERVATIONS_DEMO } from "./observations-demo";
 import { classeurUnite, fichiersReconstruits, referentielCsv } from "./affectations";
 import { LEVEL_NAMES, SUBJECT_NAMES, PERIODS, UNITS } from "./structure";
 
@@ -165,6 +166,7 @@ async function main() {
     writeFileSync(join(o["sortie"], "referentiel-enseignants.csv"), referentielCsv(ds.teachers), "utf8");
     writeFileSync(join(o["sortie"], "cas-limites.json"), JSON.stringify(ds.casLimites, null, 2), "utf8");
     writeFileSync(join(o["sortie"], "inscriptions.json"), JSON.stringify(ds.enrollments, null, 2), "utf8");
+    writeFileSync(join(o["sortie"], "observations-demo.json"), JSON.stringify(OBSERVATIONS_DEMO, null, 2), "utf8");
     if (o["evaluations"]) writeFileSync(join(o["sortie"], "evaluations.json"), JSON.stringify(ds.evals), "utf8");
   }
   let ecrites: Record<string, number> | null = null;
