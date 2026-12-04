@@ -16,6 +16,7 @@
     "typecheck:portail": "npm --prefix portail run check"
   },
   "dependencies": {
+    "fflate": "0.8.3",
     "iron-session": "^9.1.1",
     "jose": "^6.2.18",
     "openid-client": "^6.9.1",

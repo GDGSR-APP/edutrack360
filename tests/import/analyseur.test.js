@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { analyserClasseur, analyserLignes, lireDate } from "../../src/import-affectations/analyseur.ts";
 import { FichierRejete } from "../../src/import-affectations/lecteur.ts";
 import { neutraliserCellule, versCsvNeutralise } from "../../src/import-affectations/neutralisation.ts";
-import { COLONNES as COL_PROD, EXEMPLES as EX_PROD } from "../../src/import-affectations/canevas.ts";
+import { COLONNES as COL_PROD, EXEMPLES as EX_PROD, MAX_LIGNES } from "../../src/import-affectations/canevas.ts";
 import { generate } from "../../src/dev/generate.ts";
 import { classeur, classeurUnite, fichiersReconstruits, COLONNES, EXEMPLES, jour, cellulesDe } from "../../src/dev/affectations.ts";
 
@@ -28,6 +28,21 @@ describe("canevas de production = canevas du generateur (pas de derive)", () => 
     expect([...COL_PROD]).toEqual([...COLONNES]);
     const enIso = (e) => e.map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : c === null ? "" : c));
     expect(EX_PROD.map((e) => [...e])).toEqual(EXEMPLES.map(enIso));
+  });
+});
+
+describe("limite de lignes : miroir de la fonction SQL (autorite)", () => {
+  it("MAX_LIGNES = la valeur codee dans analyze_assignment_import", () => {
+    const sql = readFileSync("migrations/20261204000019_roles_teachers_assignments.cjs", "utf8");
+    const m = /IF jsonb_array_length\(p_rows\) > (\d+) THEN\s+RAISE EXCEPTION 'import trop volumineux/.exec(sql);
+    expect(m, "limite SQL introuvable : le test doit etre mis a jour avec la fonction").not.toBeNull();
+    expect(MAX_LIGNES).toBe(Number(m[1]));
+  });
+  it("au-dela de la limite, le fichier est rejete en entier (trop_de_lignes)", () => {
+    const l = ["2026-2027", "U", "FICT-1", "N", "P", "Francais", "6AP", "6AP-A", "07/09/2026", ""];
+    const base = [[...COLONNES], ...Array.from({ length: MAX_LIGNES + 1 }, () => l)];
+    expect(() => analyserLignes(base)).toThrow(FichierRejete);
+    expect(analyserLignes(base.slice(0, MAX_LIGNES + 1)).lignes.length).toBe(MAX_LIGNES);
   });
 });
 

@@ -59,12 +59,12 @@ const WB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xml
 const WBR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
 
 /** Classeur minimal valide dont la feuille contient `remplissage` octets de blancs (la bombe). */
-export function classeurAvecFeuille(remplissage, { declare, entreesEnPlus = [] } = {}) {
+export function classeurAvecFeuille(remplissage, { declare, entreesEnPlus = [], corps } = {}) {
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const feuille = Buffer.concat([
     Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><worksheet ${NS}><sheetData>`),
     Buffer.alloc(remplissage, 0x20),
-    Buffer.from('<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row></sheetData></worksheet>'),
+    Buffer.from((corps ?? '<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>') + '</sheetData></worksheet>'),
   ]);
   return construireZip([
     { nom: "[Content_Types].xml", donnees: Buffer.from(CT) },

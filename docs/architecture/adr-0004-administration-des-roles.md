@@ -51,4 +51,6 @@ plus, droit en plus, BYPASSRLS ajoute). Creation du role : `infra/bootstrap-role
 `edutrack_schema_owner` reste capable de DDL (creer une policy, `SET ROLE roles_admin_owner`) : cette separation
 reduit l'impact d'une faille de fonction, elle ne protege pas contre un schema owner malveillant. Corrige le 04/12/2026 : `edutrack_schema_owner` etait membre HERITANT de `grants_admin_owner` (meme defaut
 que pour `roles_admin_owner`) ; il l'est desormais en `INHERIT FALSE`, verifie par `meta-grants-admin-owner-perimeter`.
-Restent a traiter, meme defaut constate : `auth_bootstrap_owner` et `etl_loader_owner`.
+Corrige aussi pour `auth_bootstrap_owner` et `etl_loader_owner` (04/12/2026). Comme le defaut est apparu quatre fois,
+`meta-schema-owner-no-inheritance` l'interdit de facon GENERIQUE (catalogue, aucun proprietaire nomme) : le cinquieme
+proprietaire sera couvert sans y penser ; un role temoin qui herite prouve que le test l'attrape.

@@ -239,5 +239,12 @@ Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-des
   second rideau (teste avec une bombe menteuse de 300 Mo).
 - Hypothese acceptee : `levels.code` = codes de niveau du canevas (echec bruyant de toutes les lignes sinon).
   Avertissement `enseignant_desactive` conserve.
-- Limite connue de la bibliotheque : si un `<row>` n'a pas d'attribut `r`, les numeros de ligne ne sont plus fiables
-  (non teste avec un fichier reel ; Excel ecrit toujours `r`).
+- **Numerotation** : si un `<row>` (ou une `<c>`) de l'onglet n'a pas d'attribut `r`, le fichier est REFUSE
+  (`numerotation_lignes_absente` / `numerotation_cellules_absente`) : un numero de ligne faux enverrait le directeur
+  corriger la mauvaise ligne. Le controle vit dans le worker (il faut decompresser la feuille ; la garde amont ne le peut pas).
+- **Limite de lignes** : autorite = `analyze_assignment_import` (> 20000 lignes de donnees). `MAX_LIGNES` (canevas.ts) en est
+  le miroir ; un test lit la migration et echoue en cas de derive. Le worker plafonne l'onglet a MAX_LIGNES + 1000 (garde-fou memoire).
+- **Heritage du schema owner** : corrige pour les quatre proprietaires d'administration ; meta-test generique
+  `meta-schema-owner-no-inheritance` (voir ADR 0004).
+- **Rapport** : un REFUS DE FICHIER (garde, onglet, en-tete, numerotation, delai...) et une LIGNE EN QUARANTAINE
+  appellent deux actions differentes du directeur et doivent etre presentes de facon visuellement distincte.

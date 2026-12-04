@@ -55,6 +55,24 @@ describe("lecture de l'onglet Affectations", () => {
   });
 });
 
+describe("numerotation : une ligne ou une cellule sans attribut r est REFUSEE (jamais un numero de ligne faux)", () => {
+  const cell = (r, v) => `<c${r ? ` r="${r}"` : ""} t="inlineStr"><is><t>${v}</t></is></c>`;
+  it("ligne sans r : refus numerotation_lignes_absente", async () => {
+    const f = classeurAvecFeuille(0, { corps: `<row r="1">${cell("A1", "a")}</row><row>${cell("A9", "b")}</row>` });
+    expect(await rejet(lireOnglet(f))).toBe("numerotation_lignes_absente");
+  });
+  it("cellule sans r : refus numerotation_cellules_absente", async () => {
+    const f = classeurAvecFeuille(0, { corps: `<row r="1">${cell("", "a")}</row>` });
+    expect(await rejet(lireOnglet(f))).toBe("numerotation_cellules_absente");
+  });
+  it("TEMOIN : le meme classeur avec ses attributs r est lu ; les balises <cols>/<col> ne declenchent rien", async () => {
+    const f = classeurAvecFeuille(0, { corps: `<row r="3">${cell("A3", "a")}</row>` });
+    const lu = await lireOnglet(f);
+    expect(lu[2][0]).toBe("a");
+    expect(lu.length).toBe(3); // lignes 1 et 2 comblees : le numero de ligne 3 est conserve
+  });
+});
+
 describe("bombes : la garde d'abord, le worker en second rideau", () => {
   it("bombe HONNETE (500 Mo de blancs declares comme tels) : refusee par la garde en quelques ms, sans worker", async () => {
     const bombe = classeurAvecFeuille(5 * MO); // ratio ~ 1000:1 sur 5 Mo

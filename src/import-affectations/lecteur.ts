@@ -9,6 +9,7 @@
  */
 import { Worker } from "node:worker_threads";
 import * as path from "node:path";
+import { MAX_LIGNES_ONGLET } from "./canevas";
 import { ArchiveRefusee, LIMITES_PAR_DEFAUT, verifierArchive, type LimitesArchive } from "./garde-archive";
 
 export type CelluleBrute = string | number | boolean | Date | null;
@@ -43,7 +44,7 @@ export interface OptionsLecture {
   cheminWorker?: string;
 }
 
-const DEFAUTS = { delaiMs: 15_000, memoireMo: 192, maxLignes: 20_000 };
+const DEFAUTS = { delaiMs: 15_000, memoireMo: 192, maxLignes: MAX_LIGNES_ONGLET };
 
 export async function lireOnglet(octets: Uint8Array, options: OptionsLecture = {}): Promise<LigneBrute[]> {
   try {

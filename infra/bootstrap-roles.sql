@@ -65,7 +65,7 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth_bootstrap_owner') AS
   \echo 'auth_bootstrap_owner existe deja, ignore.'
 \else
   CREATE ROLE auth_bootstrap_owner NOLOGIN BYPASSRLS;
-  GRANT auth_bootstrap_owner TO edutrack_schema_owner;
+  GRANT auth_bootstrap_owner TO edutrack_schema_owner WITH INHERIT FALSE;
 \endif
 
 -- PG15+ restreint CREATE sur le schema public au proprietaire de la base par
@@ -134,7 +134,7 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'etl_loader_owner') AS exi
   \echo 'etl_loader_owner existe deja, ignore.'
 \else
   CREATE ROLE etl_loader_owner NOLOGIN BYPASSRLS;
-  GRANT etl_loader_owner TO edutrack_schema_owner;
+  GRANT etl_loader_owner TO edutrack_schema_owner WITH INHERIT FALSE;
 \endif
 
 GRANT CREATE ON SCHEMA public TO etl_loader_owner;
