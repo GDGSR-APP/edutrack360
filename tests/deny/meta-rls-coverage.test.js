@@ -55,6 +55,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
       "periods",
       "source_unit_mappings",
       "student_averages",
+      "teacher_assignments", // module A (migration 19) : ecriture par apply_assignment_import seulement
       "user_unit_grants",
     ]);
   });

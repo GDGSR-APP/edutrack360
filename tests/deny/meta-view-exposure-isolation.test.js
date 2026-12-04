@@ -44,11 +44,15 @@ import dotenv from "dotenv";
 dotenv.config({ path: ".env.test" });
 
 // unit_id present, isolation via app.current_unit_ids (policy unit_isolation_select).
-const UNIT_SCOPED_VIEWS = new Set(["v_classes", "v_periods", "v_grades", "v_student_averages"]);
+const UNIT_SCOPED_VIEWS = new Set(["v_classes", "v_periods", "v_grades", "v_student_averages", "v_teacher_assignments"]);
 
 // Isolation par identite (policy self_only), pas par unite. v_my_unit_grants a
 // une colonne unit_id mais ce n'est pas le mecanisme qui la protege.
-const IDENTITY_SCOPED_VIEWS = new Set(["v_my_profile", "v_my_unit_grants"]);
+const IDENTITY_SCOPED_VIEWS = new Set(["v_my_profile", "v_my_unit_grants", "v_my_roles"]);
+
+// Visibilite conditionnee par un ROLE (administrateur fonctionnel central : tout ; autre : enseignants affectes
+// dans son perimetre) - ni unit_id, ni identite. Teste dans tests/deny/roles-teachers-assignments.test.js.
+const ROLE_GATED_VIEWS = new Set(["v_teachers"]);
 
 // Aucune donnee individualisee par eleve/unite. Justification par vue :
 const GLOBAL_VIEWS = new Set([
@@ -107,6 +111,9 @@ const EXPOSED_FUNCTIONS = new Set([
   "app_current_unit_ids", // STABLE, lit uniquement le GUC transaction-locale app.current_unit_ids, aucun acces table
   "app_current_user_id", // STABLE, idem pour app.current_user_id
   "resolve_import_unit", // SECURITY DEFINER (migration 18), STABLE : libelle d'unite du canevas -> units.id, NULL si inconnu OU hors perimetre (meme valeur) ; teste dans tests/deny/import-unit-aliases.test.js
+  "preview_assignment_import", // SECURITY DEFINER (migration 19) : controle ELLE-MEME le role admin central (42501 sinon), aucune ecriture ; teste dans roles-teachers-assignments.test.js
+  "apply_assignment_import", // SECURITY DEFINER (migration 19) : idem, ecriture tout-ou-rien + journal ; teste dans roles-teachers-assignments.test.js
+  "load_teacher_referentiel", // SECURITY DEFINER (migration 19) : idem, charge le referentiel enseignants ; teste dans roles-teachers-assignments.test.js
   "find_or_create_user", // SECURITY DEFINER, perimetre teste en detail dans tests/deny/find-or-create-user.test.js (cree/retrouve par google_subject exact, ne touche jamais user_unit_grants)
 ]);
 
@@ -180,7 +187,7 @@ const identityScopedFixtures = {};
 describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", () => {
   let unitA, unitB, levelId, subjectId, classA, classB, periodA, periodB;
   let gradeA, gradeB, avgA, avgB;
-  let userA, userB;
+  let userA, userB, teacherA, teacherB, assignA, assignB;
 
   beforeAll(async () => {
     const units = await superuser.query(
@@ -244,6 +251,26 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
       [userA, userB, unitA, unitB]
     );
 
+    await superuser.query(
+      `INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin_fonctionnel_central'), ($2, 'admin_fonctionnel_central')`,
+      [userA, userB]
+    );
+    const teachers = await superuser.query(
+      `INSERT INTO teachers (matricule, nom, prenom) VALUES ('FICT-META-TA', 'Meta', 'A'), ('FICT-META-TB', 'Meta', 'B') RETURNING id, matricule`
+    );
+    teacherA = teachers.rows.find((r) => r.matricule === "FICT-META-TA").id;
+    teacherB = teachers.rows.find((r) => r.matricule === "FICT-META-TB").id;
+    const assigns = await superuser.query(
+      `INSERT INTO teacher_assignments (unit_id, teacher_id, class_id, discipline, school_year, date_debut)
+       VALUES ($1, $3, $5, 'Francais', '2026-2027', '2026-09-07'), ($2, $4, $6, 'Francais', '2026-2027', '2026-09-07')
+       RETURNING id, unit_id`,
+      [unitA, unitB, teacherA, teacherB, classA, classB]
+    );
+    assignA = assigns.rows.find((r) => r.unit_id === unitA).id;
+    assignB = assigns.rows.find((r) => r.unit_id === unitB).id;
+
+    unitScopedFixtures.v_teacher_assignments = { idA: assignA, idB: assignB };
+    identityScopedFixtures.v_my_roles = { selectCol: "user_id", idA: userA, idB: userB };
     unitScopedFixtures.v_classes = { idA: classA, idB: classB };
     unitScopedFixtures.v_periods = { idA: periodA, idB: periodB };
     unitScopedFixtures.v_grades = { idA: gradeA, idB: gradeB };
@@ -254,6 +281,9 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
   });
 
   afterAll(async () => {
+    await superuser.query(`DELETE FROM teacher_assignments WHERE id IN ($1, $2)`, [assignA, assignB]);
+    await superuser.query(`DELETE FROM teachers WHERE id IN ($1, $2)`, [teacherA, teacherB]);
+    await superuser.query(`DELETE FROM user_roles WHERE user_id IN ($1, $2)`, [userA, userB]);
     await superuser.query(`DELETE FROM user_unit_grants WHERE user_id IN ($1, $2)`, [userA, userB]);
     await superuser.query(`DELETE FROM users WHERE id IN ($1, $2)`, [userA, userB]);
     await superuser.query(`DELETE FROM student_averages WHERE id IN ($1, $2)`, [avgA, avgB]);
@@ -268,14 +298,14 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
   it("toute vue exposee a app_role appartient a exactement une categorie declaree", async () => {
     const exposed = await getViewsExposedToAppRole();
     const unclassified = exposed.filter(
-      (v) => !UNIT_SCOPED_VIEWS.has(v) && !IDENTITY_SCOPED_VIEWS.has(v) && !GLOBAL_VIEWS.has(v)
+      (v) => !UNIT_SCOPED_VIEWS.has(v) && !IDENTITY_SCOPED_VIEWS.has(v) && !GLOBAL_VIEWS.has(v) && !ROLE_GATED_VIEWS.has(v)
     );
     expect(unclassified).toEqual([]);
   });
 
   it("aucune vue declaree n'est obsolete (stale) : toutes les 3 listes ne contiennent que des vues reellement exposees", async () => {
     const exposed = new Set(await getViewsExposedToAppRole());
-    const declared = [...UNIT_SCOPED_VIEWS, ...IDENTITY_SCOPED_VIEWS, ...GLOBAL_VIEWS];
+    const declared = [...UNIT_SCOPED_VIEWS, ...IDENTITY_SCOPED_VIEWS, ...GLOBAL_VIEWS, ...ROLE_GATED_VIEWS];
     const stale = declared.filter((v) => !exposed.has(v));
     expect(stale).toEqual([]);
   });

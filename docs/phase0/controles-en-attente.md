@@ -167,3 +167,36 @@ directement.
 6. Lignes vides intercalees : ignorees.
 7. Les autres disciplines du cycle (Physique-chimie, SVT...) n'ont pas d'affectation : la liste fermee a trois
    valeurs est-elle complete ?
+
+**Points « a trancher » : RESOLUS par le directeur de projet (04/12/2026)** :
+1. Lignes d'exemple non supprimees : ignorees UNIQUEMENT si toutes les cellules sont identiques aux exemples ;
+   le rapport affiche « 3 lignes d'exemple ignorees » ; une ligne partiellement modifiee est une donnee.
+2. En-tete retrouve par son contenu, jamais par la position ; la ligne d'aide est sautee si elle ne s'analyse
+   pas comme une donnee (pas parce qu'elle suit l'en-tete).
+3. Dates collees en texte : acceptees en JJ/MM/AAAA et AAAA-MM-JJ ; le rapport dit « N dates lues comme texte ».
+4. `annee_scolaire_inconnue` : conserve, au niveau de la ligne.
+5. Onglet ou en-tete renomme : rejet du fichier entier.
+6. Lignes vides : ignorees. 7. Liste fermee a trois disciplines : conservee pour l'instant (a rouvrir si besoin).
+- Lecteur de production : PAS exceljs (dev seulement) ; limites de taille, protection XXE, aucune formule evaluee :
+  a choisir a l'etape de l'import cote application.
+- Le CSV provisoire du referentiel n'est PAS fige : le directeur fournira l'en-tete reel de la liste officielle ;
+  le format est isole dans `src/referentiel/adaptateur.ts` (la fonction SQL ne voit que des cles normalisees).
+- Textes reels du canevas integres au generateur (titre, consigne, en-tetes de l'onglet Listes, cellules bleues
+  = liste deroulante, jaunes = saisie libre). Reste invente : le texte de l'onglet Consignes et les aides ligne 4.
+
+### Couche base de donnees de l'etape 4 : migration 19 (04/12/2026)
+
+`user_roles` + `role_audit_log`, `teachers` (referentiel), `teacher_assignments` (RLS forcee, cle naturelle
+UNIQUE), `import_closed_values`, `assignment_import_log` (append-only), vues `v_my_roles`, `v_teachers`,
+`v_teacher_assignments`, fonctions `preview_assignment_import`, `apply_assignment_import`,
+`load_teacher_referentiel` (seules accordees a app_role ; chacune controle le role elle-meme).
+
+Choix a valider :
+- Les roles sont administres par `edutrack_schema_owner`, pas par `grants_admin_owner` (BYPASSRLS, perimetre fige
+  par un meta-test : l'elargir est une decision de securite).
+- Suppositions flaggees : le cycle d'une unite est deduit du suffixe de son code (`-PRIMAIRE/-COLLEGE/-LYCEE`) ;
+  nom et prenom du fichier ne sont pas verifies contre le referentiel (seul le matricule fait foi) ; un niveau
+  incoherent avec le niveau de la classe n'est pas un motif (seule la coherence niveau/cycle l'est) ;
+  `load_teacher_referentiel` ne supprime jamais un enseignant absent du lot (les departs restent a decider).
+- Piege decouvert : le droit EXECUTE d'une fonction est verifie pour l'APPELANT, pas pour le proprietaire d'une
+  vue ; `v_teachers` inline donc le test de role au lieu d'exposer `app_is_central_admin()`.

@@ -4,7 +4,7 @@
 # (docs/architecture/topologie-reseau.md) : base applicative PostgreSQL 17 et
 # store de pseudonymisation, chacun sur son reseau INTERNE, puis jeu de
 # infra/bootstrap-roles.sql, infra/pseudonym-store/bootstrap.sql et de TOUTES
-# les migrations du depot (migrations/, actuellement 18 fichiers).
+# les migrations du depot (migrations/, actuellement 19 fichiers).
 #
 # REGLES (contraintes permanentes du projet) :
 #   - Local uniquement. Ni GDServer, ni production, ni source Supabase.
