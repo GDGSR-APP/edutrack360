@@ -93,8 +93,10 @@ docker logs edutrack-dev-portail          # (un refus y journalise le hd recu)
 bash infra/dev/rattacher-compte.sh <courriel> <UNITE> <UNITE>
 # 5. (administrateur fonctionnel central) donner le ROLE, distinct du perimetre ;
 #    puis ouvrir http://localhost:5173/admin/import et televerser un canevas .xlsx
-#    (infra/dev/sortie/affectations/*.xlsx ; charger d'abord le referentiel enseignants)
+#    (infra/dev/sortie/affectations/*.xlsx)
 bash infra/dev/donner-role-admin.sh <courriel>
+# 6. charger le referentiel enseignants (FICTIF) AVANT tout import : l'import ne cree jamais d'enseignant
+bash infra/dev/charger-referentiel.sh <courriel>
 ```
 
 - Une page (`/`), connexion et deconnexion en actions de formulaire, et
@@ -135,9 +137,13 @@ compte avant le premier login de dev) et SameSite dans un navigateur reel.
 
 ### Dette consignee
 
-- **Administration des perimetres** : doit devenir une **fonction du module** (ecran
-  d'administration, ADR 0002). `infra/dev/rattacher-compte.sh` est un **amorcage
-  unique**, pas un outil : a supprimer une fois la fonction livree.
+- **L'administration n'a pas d'interface** (motif, inscrit UNE fois). Trois scripts bash font aujourd'hui, en dev, ce que
+  l'ecran de l'administrateur fonctionnel central devra faire : `infra/dev/rattacher-compte.sh` (perimetres, ADR 0002),
+  `infra/dev/donner-role-admin.sh` (roles, ADR 0004) et `infra/dev/charger-referentiel.sh` (referentiel des enseignants).
+  Tous passent par les fonctions d'administration REELLES (jamais d'ecriture directe en table), donc l'audit est alimente et
+  l'ecran futur n'aura qu'a appeler les memes fonctions. Ce sont des **amorcages**, pas des outils : a supprimer au fur et a
+  mesure que l'ecran correspondant est livre. Tout nouveau script d'administration s'ajoute a cette liste, pas a une
+  nouvelle section de dette.
 
 ### Preuve que le test CSRF peut echouer (`tests/portail/csrf-production.test.js`)
 

@@ -217,6 +217,8 @@ services:
     env_file: [.env.dev]
     environment:
       PORTAIL_ORIGIN: http://localhost:5173
+      # Instance unique OBLIGATOIRE (jetons d'import en memoire) ; le portail refuse de demarrer sinon.
+      PORTAIL_INSTANCES: "1"
       GOOGLE_WORKSPACE_ALLOWED_DOMAIN: gd-gsr.com
       SESSION_COOKIE_NAME: edutrack_dev_session
       # app_role : aucun grant table, uniquement les vues de la couche d'acces (A1).

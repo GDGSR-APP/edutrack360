@@ -5,6 +5,7 @@
  * defaut pour un secret, jamais de mode degrade.
  */
 import { defineEnvVars } from "@sveltejs/kit/env";
+import { verifierInstanceUnique } from "#src/import-affectations/instance-unique.ts";
 
 const nonVide = (nom: string) => (value: string | undefined) => {
   if (!value || value.trim() === "") throw new Error(`${nom} est requis`);
@@ -26,6 +27,13 @@ export const variables = defineEnvVars({
     schema: (value: string | undefined) => {
       if (!value || !/^https?:\/\/[^/]+$/.test(value)) throw new Error("PORTAIL_ORIGIN doit etre une origine (http(s)://hote[:port], sans chemin)");
       return value;
+    },
+  },
+  // INSTANCE UNIQUE obligatoire : le jeton d'application des imports vit en memoire (voir src/import-affectations/instance-unique.ts).
+  PORTAIL_INSTANCES: {
+    schema: (value: string | undefined) => {
+      verifierInstanceUnique({ ...process.env, PORTAIL_INSTANCES: value });
+      return value as string;
     },
   },
   // Lue par src/data-access/db.ts via process.env ; declaree ici pour echouer au demarrage si absente.

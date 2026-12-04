@@ -11,7 +11,8 @@
  *
  * Le rapport ne reproduit AUCUN nom : ni dans les motifs (la base n'en rend pas), ni dans le nom du fichier (non rendu).
  * L'application n'est proposee que si le rapport est applicable ; le jeton d'application est a usage unique, lie a
- * l'utilisateur, garde en MEMOIRE du processus (une instance ; a revoir si le portail est replique).
+ * l'utilisateur, garde en MEMOIRE du processus : INSTANCE UNIQUE imposee au demarrage (instance-unique.ts) ; la reponse durable est un
+ * stockage en base (docs/architecture/deploiement-portail.md, section 1).
  */
 import { createHash, randomBytes } from "node:crypto";
 import { apercuAffectations, appliquerAffectations, type LigneAnalyse, type RapportBase } from "../data-access/imports";

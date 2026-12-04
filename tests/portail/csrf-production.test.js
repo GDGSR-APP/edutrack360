@@ -43,6 +43,7 @@ const envPortail = (port) => ({
   PORT: String(port),
   ORIGIN: `http://127.0.0.1:${port}`, // adapter-node : origine "propre" servant au controle CSRF
   PORTAIL_ORIGIN: `http://127.0.0.1:${port}`,
+  PORTAIL_INSTANCES: "1",
   GOOGLE_OAUTH_CLIENT_ID: "essai-factice",
   GOOGLE_OAUTH_CLIENT_SECRET: "essai-factice",
   GOOGLE_WORKSPACE_ALLOWED_DOMAIN: "exemple.invalid",
@@ -164,4 +165,48 @@ describe("/admin/import - construction de production (aucune base requise : le r
       expect(r.status, action).toBe(403);
     }
   });
+});
+
+describe("instance unique - le portail construit REFUSE de demarrer s'il est configure pour plus d'une instance", () => {
+  const demarrer = async (surcharge) => {
+    const port = await portLibre();
+    const env = { ...envPortail(port), ...surcharge };
+    for (const [k, v] of Object.entries(surcharge)) if (v === undefined) delete env[k];
+    const p = spawn(process.execPath, ["build"], { cwd: PORTAIL, env });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (out += d));
+    const fin = await new Promise((resolve) => {
+      const t = setTimeout(() => { p.kill(); resolve("encore-actif"); }, 8000);
+      p.on("exit", (code) => { clearTimeout(t); resolve(code); });
+    });
+    return { fin, out };
+  };
+
+  it("PORTAIL_INSTANCES absent : echec au demarrage, message explicite", async () => {
+    const r = await demarrer({ PORTAIL_INSTANCES: undefined });
+    expect(r.fin).not.toBe("encore-actif");
+    expect(r.fin).not.toBe(0);
+    expect(r.out).toContain("PORTAIL_INSTANCES");
+  }, 30_000);
+
+  it("PORTAIL_INSTANCES=2 : echec au demarrage", async () => {
+    const r = await demarrer({ PORTAIL_INSTANCES: "2" });
+    expect(r.fin).not.toBe("encore-actif");
+    expect(r.fin).not.toBe(0);
+    expect(r.out).toContain("instance unique");
+  }, 30_000);
+
+  it("WEB_CONCURRENCY=4 ou instance pm2 supplementaire : echec au demarrage meme avec PORTAIL_INSTANCES=1", async () => {
+    for (const surcharge of [{ WEB_CONCURRENCY: "4" }, { NODE_APP_INSTANCE: "1" }]) {
+      const r = await demarrer(surcharge);
+      expect(r.fin, JSON.stringify(surcharge)).not.toBe("encore-actif");
+      expect(r.fin, JSON.stringify(surcharge)).not.toBe(0);
+    }
+  }, 60_000);
+
+  it("TEMOIN : avec PORTAIL_INSTANCES=1 le meme serveur demarre (et repond), le refus vient bien de la declaration", async () => {
+    const r = await demarrer({});
+    expect(r.fin).toBe("encore-actif");
+  }, 30_000);
 });

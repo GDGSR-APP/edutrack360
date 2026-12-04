@@ -248,3 +248,14 @@ Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-des
   `meta-schema-owner-no-inheritance` (voir ADR 0004).
 - **Rapport** : un REFUS DE FICHIER (garde, onglet, en-tete, numerotation, delai...) et une LIGNE EN QUARANTAINE
   appellent deux actions differentes du directeur et doivent etre presentes de facon visuellement distincte.
+
+### Validation du 04/12/2026 (ecran /admin/import) : trois points
+
+- **Instance unique** : le portail refuse de demarrer sans `PORTAIL_INSTANCES=1` (et si WEB_CONCURRENCY > 1, instance pm2 > 0, worker cluster).
+  Le stockage des jetons en base reste la vraie solution le jour ou la replication est voulue. Voir `docs/architecture/deploiement-portail.md`.
+- **Dette** : « l'administration n'a pas d'interface » (motif inscrit une fois dans `docs/dev/generateur-donnees-fictives.md`, « Dette consignee ») ;
+  trois scripts : `rattacher-compte.sh`, `donner-role-admin.sh`, `charger-referentiel.sh`.
+- **BODY_SIZE_LIMIT** : a regler a 5 Mo au deploiement (aligner l'adaptateur sur la garde) ; tant que ce n'est pas fait, un fichier > 512 Ko est
+  rejete par l'adaptateur avec une erreur generique avant la garde. Dossier de deploiement : `docs/architecture/deploiement-portail.md`.
+- **Prochaine etape (en attente des arbitrages du directeur de projet)** : formulaire de saisie d'observation, perimetre v0 (contexte, onze mesures
+  brutes, treize niveaux, faits observes ; score et classe PROVISOIRES, sans suite declenchee). Non commence.
