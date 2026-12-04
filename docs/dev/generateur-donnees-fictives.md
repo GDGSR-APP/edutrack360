@@ -99,6 +99,8 @@ bash infra/dev/donner-role-admin.sh <courriel>
 bash infra/dev/charger-referentiel.sh <courriel>
 # 7. publier le referentiel d'observation (versionne, immuable) : necessaire a l'ecran /observation
 bash infra/dev/publier-referentiel-observation.sh
+# 8. roles de l'observation (evaluateur, direction_pedagogique, cellule_centrale), en plus du perimetre (rattacher-compte.sh)
+bash infra/dev/donner-role.sh <courriel> evaluateur
 ```
 
 - Une page (`/`), connexion et deconnexion en actions de formulaire, et

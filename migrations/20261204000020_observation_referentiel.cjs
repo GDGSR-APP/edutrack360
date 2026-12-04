@@ -23,6 +23,8 @@ const TABLES = [
   "observation_illustrations",
   "observation_classes",
   "observation_parametres",
+  "observation_mesures",
+  "observation_mesure_options",
 ];
 
 exports.up = (pgm) => {
@@ -34,7 +36,9 @@ exports.up = (pgm) => {
       date_effet date,
       source text NOT NULL,
       document_sha256 text,
-      publie_le timestamptz NOT NULL DEFAULT now()
+      publie_le timestamptz NOT NULL DEFAULT now(),
+      -- grandeurs citees par un « Mode de mesure » sans procedure de saisie definie : a arbitrer, jamais estimees
+      lacunes_mesures jsonb NOT NULL DEFAULT '[]'::jsonb
     );
     CREATE TABLE observation_niveaux (
       version_id uuid NOT NULL REFERENCES observation_referentiel_versions(id),
@@ -80,6 +84,32 @@ exports.up = (pgm) => {
       texte text NOT NULL CHECK (texte <> ''),
       PRIMARY KEY (version_id, indicateur_code, discipline),
       FOREIGN KEY (version_id, indicateur_code) REFERENCES observation_indicateurs(version_id, code)
+    );
+    -- Mesures de la seance (lexique, section 8) : ce que l'evaluateur releve, en face de l'indicateur qu'elle sert.
+    -- Meme definition pour les deux modes de saisie (direct / differe) : les mesures stockees sont identiques.
+    CREATE TABLE observation_mesures (
+      version_id uuid NOT NULL,
+      code text NOT NULL,
+      libelle text NOT NULL,
+      type text NOT NULL CHECK (type IN ('duree', 'compteur', 'liste', 'ratio', 'ratio_effectif', 'releves')),
+      indicateur_code text NOT NULL,
+      stockage text NOT NULL CHECK (stockage IN ('colonne', 'json')),
+      definition text,
+      a_confirmer text,
+      bornes jsonb,
+      nombre int,
+      position int NOT NULL,
+      PRIMARY KEY (version_id, code),
+      FOREIGN KEY (version_id, indicateur_code) REFERENCES observation_indicateurs(version_id, code)
+    );
+    CREATE TABLE observation_mesure_options (
+      version_id uuid NOT NULL,
+      mesure_code text NOT NULL,
+      code text NOT NULL,
+      libelle text NOT NULL,
+      position int NOT NULL,
+      PRIMARY KEY (version_id, mesure_code, code),
+      FOREIGN KEY (version_id, mesure_code) REFERENCES observation_mesures(version_id, code)
     );
     -- Regle de decision (section 11) EN DONNEES : score minimum + conditions complementaires, verifiees en cascade.
     CREATE TABLE observation_classes (
@@ -130,8 +160,8 @@ exports.up = (pgm) => {
       IF p_doc IS NULL OR jsonb_typeof(p_doc) <> 'object' THEN
         RAISE EXCEPTION 'document de referentiel invalide';
       END IF;
-      INSERT INTO public.observation_referentiel_versions (id, code, libelle, date_effet, source, document_sha256)
-      SELECT v_id, x.code, x.libelle, x.date_effet, x.source, x.document_sha256
+      INSERT INTO public.observation_referentiel_versions (id, code, libelle, date_effet, source, document_sha256, lacunes_mesures)
+      SELECT v_id, x.code, x.libelle, x.date_effet, x.source, x.document_sha256, coalesce(p_doc->'lacunes_mesures', '[]'::jsonb)
       FROM jsonb_to_record(p_doc->'version') AS x(code text, libelle text, date_effet date, source text, document_sha256 text);
 
       INSERT INTO public.observation_niveaux (version_id, niveau, libelle, points, seuil_exigence)
@@ -154,6 +184,16 @@ exports.up = (pgm) => {
       INSERT INTO public.observation_illustrations (version_id, indicateur_code, discipline, texte)
       SELECT v_id, i->>'code', d.key, d.value
       FROM jsonb_array_elements(p_doc->'indicateurs') AS i, jsonb_each_text(coalesce(i->'illustrations', '{}'::jsonb)) AS d;
+
+      INSERT INTO public.observation_mesures (version_id, code, libelle, type, indicateur_code, stockage, definition, a_confirmer, bornes, nombre, position)
+      SELECT v_id, x.code, x.libelle, x.type, x.indicateur, x.stockage, x.definition, x.a_confirmer, x.bornes, x.nombre, x.position
+      FROM jsonb_to_recordset(coalesce(p_doc->'mesures', '[]'::jsonb)) AS x(code text, libelle text, type text, indicateur text, stockage text,
+                                                                           definition text, a_confirmer text, bornes jsonb, nombre int, position int);
+
+      INSERT INTO public.observation_mesure_options (version_id, mesure_code, code, libelle, position)
+      SELECT v_id, m->>'code', o.value->>'code', o.value->>'libelle', o.ordinality
+      FROM jsonb_array_elements(coalesce(p_doc->'mesures', '[]'::jsonb)) AS m,
+           jsonb_array_elements(coalesce(m->'options', '[]'::jsonb)) WITH ORDINALITY AS o(value, ordinality);
 
       INSERT INTO public.observation_classes (version_id, code, libelle, score_min, niveau_min, max_niveau1_non_critiques, position)
       SELECT v_id, x.code, x.libelle, x.score_min, x.niveau_min, x.max_niveau1_non_critiques, x.position
@@ -236,6 +276,14 @@ exports.up = (pgm) => {
                                   FROM public.observation_illustrations l WHERE l.version_id = v_id AND l.indicateur_code = i.code)
             ) ORDER BY i.position), '[]'::jsonb)
                           FROM public.observation_indicateurs i WHERE i.version_id = v_id),
+        'mesures', (SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+              'code', m.code, 'libelle', m.libelle, 'type', m.type, 'indicateur', m.indicateur_code, 'stockage', m.stockage,
+              'definition', m.definition, 'a_confirmer', m.a_confirmer, 'bornes', m.bornes, 'nombre', m.nombre, 'position', m.position,
+              'options', (SELECT jsonb_agg(jsonb_build_object('code', o.code, 'libelle', o.libelle) ORDER BY o.position)
+                            FROM public.observation_mesure_options o WHERE o.version_id = v_id AND o.mesure_code = m.code)
+            )) ORDER BY m.position), '[]'::jsonb)
+                      FROM public.observation_mesures m WHERE m.version_id = v_id),
+        'lacunes_mesures', (SELECT lacunes_mesures FROM public.observation_referentiel_versions WHERE id = v_id),
         'classes', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', code, 'libelle', libelle, 'score_min', score_min,
                                                                  'niveau_min', niveau_min,
                                                                  'max_niveau1_non_critiques', max_niveau1_non_critiques,

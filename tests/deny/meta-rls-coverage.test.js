@@ -52,6 +52,7 @@ describe("Meta - RLS forcee sur toute table unit_id", () => {
       "grades",
       "grant_audit_log",
       "import_unit_aliases", // module A (migration 18) : lecture par resolve_import_unit seulement
+      "observations", // module observation (migration 21) : visibilite auteur OU (role + unite) ; ecriture par fonctions seulement
       "periods",
       "source_unit_mappings",
       "student_averages",

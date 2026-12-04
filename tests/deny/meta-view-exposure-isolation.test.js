@@ -52,7 +52,7 @@ const IDENTITY_SCOPED_VIEWS = new Set(["v_my_profile", "v_my_unit_grants", "v_my
 
 // Visibilite conditionnee par un ROLE (administrateur fonctionnel central : tout ; autre : enseignants affectes
 // dans son perimetre) - ni unit_id, ni identite. Teste dans tests/deny/roles-teachers-assignments.test.js.
-const ROLE_GATED_VIEWS = new Set(["v_teachers"]);
+const ROLE_GATED_VIEWS = new Set(["v_teachers", "v_observations"]); // v_observations : auteur, OU (direction pedagogique / cellule centrale ET unite dans le perimetre) ; teste dans tests/deny/observations.test.js
 
 // Aucune donnee individualisee par eleve/unite. Justification par vue :
 const GLOBAL_VIEWS = new Set([
@@ -116,6 +116,11 @@ const EXPOSED_FUNCTIONS = new Set([
   "load_teacher_referentiel", // SECURITY DEFINER (migration 19) : idem, charge le referentiel enseignants ; teste dans roles-teachers-assignments.test.js
   "set_teacher_end_date", // SECURITY DEFINER (migration 19) : desactive/reactive un enseignant (jamais de suppression), controle le role admin central ; teste dans roles-teachers-assignments.test.js
   "get_observation_referentiel", // SECURITY DEFINER (migration 20), STABLE : lit le referentiel d'observation (non lie a une unite, identique pour toutes) ; utilisateur authentifie requis (42501 sinon) ; teste dans tests/deny/observation-referentiel.test.js
+  "create_observation", // SECURITY DEFINER (migration 21) : controle ELLE-MEME identite, role, perimetre et statut ; teste dans tests/deny/observations.test.js
+  "save_observation", // SECURITY DEFINER (migration 21) : controle ELLE-MEME identite, role, perimetre et statut ; teste dans tests/deny/observations.test.js
+  "submit_observation", // SECURITY DEFINER (migration 21) : controle ELLE-MEME identite, role, perimetre et statut ; teste dans tests/deny/observations.test.js
+  "request_observation_reopening", // SECURITY DEFINER (migration 21) : controle ELLE-MEME identite, role, perimetre et statut ; teste dans tests/deny/observations.test.js
+  "decide_observation_reopening", // SECURITY DEFINER (migration 21) : controle ELLE-MEME identite, role, perimetre et statut ; teste dans tests/deny/observations.test.js
   "find_or_create_user", // SECURITY DEFINER, perimetre teste en detail dans tests/deny/find-or-create-user.test.js (cree/retrouve par google_subject exact, ne touche jamais user_unit_grants)
 ]);
 

@@ -71,6 +71,55 @@ for (const i of indicateurs) {
   if (!i.definition || !i.mode_mesure) throw new Error(`${i.code} : definition ou mode de mesure absent`);
 }
 
+// MESURES (section 8, lexique) : definitions et options LUES dans le document ; le rattachement mesure -> indicateur et le
+// type de saisie sont ecrits ici, une fois, d'apres la liste du directeur de projet (04/12/2026) et la ligne « Mode de mesure »
+// de chaque indicateur. Grandeurs du « Mode de mesure » sans procedure de saisie : voir `lacunes` (jamais estimees).
+const lexique = new Map();
+for (const b of blocs) {
+  if (b.t === "tbl" && b.lignes[0]?.[0] === "Grandeur mesurée") for (const [g, d] of b.lignes.slice(1)) lexique.set(g, d);
+}
+const lex = (g) => {
+  const d = lexique.get(g);
+  if (!d) throw new Error("lexique : grandeur absente : " + g);
+  return d;
+};
+const etapes = [...lex("Étapes clés de la séance").matchAll(/\((\d)\) ([^,.]+?)(?=, \(\d\)|\.$)/g)].map((m) => ({ code: "E" + m[1], libelle: m[2].trim()[0].toUpperCase() + m[2].trim().slice(1) }));
+if (etapes.length !== 5) throw new Error("lexique : 5 etapes cles attendues, trouve " + etapes.length);
+const modalitesTexte = /Organisation de la classe : ([^.]+)\./.exec(lex("Modalité de travail"))?.[1];
+const modalites = (modalitesTexte ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((l) => ({ code: l.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), libelle: l[0].toUpperCase() + l.slice(1) }));
+if (modalites.length !== 4) throw new Error("lexique : 4 modalites attendues, trouve " + modalites.length);
+const mesures = [
+  { code: "temps_actif", libelle: "Temps d'apprentissage actif", type: "duree", indicateur: "I2", stockage: "colonne", grandeur: "Temps d'apprentissage actif" },
+  { code: "temps_mort", libelle: "Temps mort", type: "duree", indicateur: "I2", stockage: "colonne", grandeur: "Temps mort" },
+  { code: "etapes_cles", libelle: "Étapes clés observées", type: "liste", indicateur: "I1", stockage: "json", grandeur: "Étapes clés de la séance", options: etapes },
+  { code: "reformulation", libelle: "Reformulation (apprenants interrogés / capables)", type: "ratio", indicateur: "I3", stockage: "json", grandeur: "Taux de reformulation", bornes: { interroges: [3, 5] } },
+  { code: "erreurs_contenu", libelle: "Erreurs de contenu non corrigées", type: "compteur", indicateur: "I4", stockage: "json", grandeur: "Erreur de contenu" },
+  { code: "modalites_travail", libelle: "Modalités de travail utilisées", type: "liste", indicateur: "I5", stockage: "json", grandeur: "Modalité de travail", options: modalites },
+  { code: "differenciation", libelle: "Dispositifs de différenciation", type: "compteur", indicateur: "I6", stockage: "json", grandeur: "Dispositif de différenciation" },
+  { code: "verifications", libelle: "Moments de vérification", type: "compteur", indicateur: "I7", stockage: "json", grandeur: "Moment de vérification" },
+  { code: "retroactions", libelle: "Rétroactions spécifiques", type: "compteur", indicateur: "I8", stockage: "json", grandeur: "Rétroaction spécifique" },
+  { code: "ajustements", libelle: "Ajustements", type: "compteur", indicateur: "I9", stockage: "json", grandeur: "Ajustement" },
+  { code: "questions_haut_niveau", libelle: "Questions de haut niveau", type: "compteur", indicateur: "I10", stockage: "json", grandeur: "Question de haut niveau" },
+  // AJOUT A CONFIRMER : « part des questions de haut niveau » (I10) exige le total des questions, que le lexique ne definit pas.
+  { code: "questions_total", libelle: "Questions posées (total)", type: "compteur", indicateur: "I10", stockage: "json", grandeur: null, a_confirmer: "denominateur de « part des questions de haut niveau » (I10) ; absent du lexique" },
+  { code: "participation", libelle: "Apprenants ayant pris la parole au moins une fois", type: "ratio_effectif", indicateur: "I10", stockage: "json", grandeur: "Taux de participation" },
+  // absente du lexique (section 8) : citee seulement par le « Mode de mesure » d'I11 ; a confirmer.
+  { code: "interruptions_discipline", libelle: "Interruptions pour discipline", type: "compteur", indicateur: "I11", stockage: "json", grandeur: null, a_confirmer: "grandeur citée par le mode de mesure d'I11, absente du lexique (section 8)" },
+  { code: "engagement", libelle: "Taux d'engagement (3 relevés : début, milieu, fin)", type: "releves", indicateur: "I12", stockage: "colonne", grandeur: "Taux d'engagement", nombre: 3 },
+  { code: "tache_sortie", libelle: "Tâche de sortie (réussites sur effectif présent)", type: "ratio_effectif", indicateur: "I13", stockage: "colonne", grandeur: "Tâche de sortie" },
+].map((m, i) => Object.fromEntries(Object.entries({ ...m, position: i + 1, definition: m.grandeur ? lex(m.grandeur) : null, grandeur: undefined }).filter(([, v]) => v !== null && v !== undefined)));
+for (const m of mesures) if (!indicateurs.some((i) => i.code === m.indicateur)) throw new Error("mesure rattachee a un indicateur inconnu : " + m.code);
+// Grandeurs citees par le « Mode de mesure » des indicateurs et SANS procedure de saisie definie : a arbitrer, jamais estimees.
+const lacunes = [
+  { indicateur: "I2", grandeur: "séance menée à terme dans le temps imparti" },
+  { indicateur: "I3", grandeur: "nombre de reprises de la même consigne" },
+  { indicateur: "I5", grandeur: "part des activités de recherche ou de production" },
+  { indicateur: "I5", grandeur: "nombre et nature des supports" },
+  { indicateur: "I7", grandeur: "part des apprenants dont la réponse est recueillie" },
+  { indicateur: "I8", grandeur: "part des rétroactions suivies d'une reprise par l'apprenant" },
+  { indicateur: "I12", grandeur: "initiatives spontanées des apprenants" },
+];
+
 // REGLES (sections 7, 10 et 11) : ecrites ici une seule fois ; chaque condition est une DONNEE lue par le moteur.
 const referentiel = {
   version: {
@@ -88,6 +137,8 @@ const referentiel = {
   ],
   domaines,
   indicateurs,
+  mesures,
+  lacunes_mesures: lacunes,
   // section 11, etape 2 : score minimum + conditions complementaires, en cascade vers la classe inferieure
   classes: [
     { code: "A", libelle: "Performance remarquable", score_min: 85, niveau_min: 3, max_niveau1_non_critiques: null, position: 1 },

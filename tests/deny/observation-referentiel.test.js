@@ -57,6 +57,8 @@ describe("publication et relecture", () => {
       expect(d.classes).toEqual(DOC.classes);
       expect(d.parametres).toEqual(DOC.parametres);
       expect(d.indicateurs).toEqual(DOC.indicateurs);
+      expect(d.mesures).toEqual(DOC.mesures);
+      expect(d.lacunes_mesures).toEqual(DOC.lacunes_mesures);
       expect(d.parametres.observations_annuelles_minimum).toBeNull(); // non arbitre
     });
   });
@@ -162,7 +164,7 @@ describe("droits (A1) : app_role ne lit que par la fonction, ne publie pas", () 
     const r = await c.query(
       `SELECT t, has_table_privilege('app_role', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS tbl
          FROM unnest($1::text[]) AS t`,
-      [["observation_referentiel_versions", "observation_niveaux", "observation_domaines", "observation_indicateurs", "observation_descripteurs", "observation_illustrations", "observation_classes", "observation_parametres"]]
+      [["observation_referentiel_versions", "observation_niveaux", "observation_domaines", "observation_indicateurs", "observation_descripteurs", "observation_illustrations", "observation_classes", "observation_parametres", "observation_mesures", "observation_mesure_options"]]
     );
     expect(r.rows.filter((x) => x.tbl)).toEqual([]);
     const f = await c.query(

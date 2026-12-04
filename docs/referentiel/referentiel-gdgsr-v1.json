@@ -339,6 +339,229 @@
       }
     }
   ],
+  "mesures": [
+    {
+      "code": "temps_actif",
+      "libelle": "Temps d'apprentissage actif",
+      "type": "duree",
+      "indicateur": "I2",
+      "stockage": "colonne",
+      "position": 1,
+      "definition": "Durée pendant laquelle les apprenants lisent, écrivent, calculent, recherchent, produisent ou échangent sur la tâche. Mesuré au chronomètre et rapporté à la durée totale de la séance (en %)."
+    },
+    {
+      "code": "temps_mort",
+      "libelle": "Temps mort",
+      "type": "duree",
+      "indicateur": "I2",
+      "stockage": "colonne",
+      "position": 2,
+      "definition": "Temps sans activité d'apprentissage : attente, transitions, distribution de matériel, rappels à l'ordre. Cumulé au chronomètre (en minutes)."
+    },
+    {
+      "code": "etapes_cles",
+      "libelle": "Étapes clés observées",
+      "type": "liste",
+      "indicateur": "I1",
+      "stockage": "json",
+      "options": [
+        {
+          "code": "E1",
+          "libelle": "Mise en situation et activation des prérequis"
+        },
+        {
+          "code": "E2",
+          "libelle": "Annonce de l'objectif"
+        },
+        {
+          "code": "E3",
+          "libelle": "Phase de recherche ou d'apprentissage"
+        },
+        {
+          "code": "E4",
+          "libelle": "Structuration ou institutionnalisation"
+        },
+        {
+          "code": "E5",
+          "libelle": "Évaluation ou synthèse finale"
+        }
+      ],
+      "position": 3,
+      "definition": "5 étapes de référence : (1) mise en situation et activation des prérequis, (2) annonce de l'objectif, (3) phase de recherche ou d'apprentissage, (4) structuration ou institutionnalisation, (5) évaluation ou synthèse finale."
+    },
+    {
+      "code": "reformulation",
+      "libelle": "Reformulation (apprenants interrogés / capables)",
+      "type": "ratio",
+      "indicateur": "I3",
+      "stockage": "json",
+      "bornes": {
+        "interroges": [
+          3,
+          5
+        ]
+      },
+      "position": 4,
+      "definition": "Part des apprenants interrogés au hasard (3 à 5) capables de dire ce qu'ils doivent faire et pourquoi."
+    },
+    {
+      "code": "erreurs_contenu",
+      "libelle": "Erreurs de contenu non corrigées",
+      "type": "compteur",
+      "indicateur": "I4",
+      "stockage": "json",
+      "position": 5,
+      "definition": "Erreur scientifique, linguistique (orthographe, grammaire, vocalisation) ou de procédure commise par l'enseignant et non corrigée pendant la séance."
+    },
+    {
+      "code": "modalites_travail",
+      "libelle": "Modalités de travail utilisées",
+      "type": "liste",
+      "indicateur": "I5",
+      "stockage": "json",
+      "options": [
+        {
+          "code": "individuel",
+          "libelle": "Individuel"
+        },
+        {
+          "code": "binome",
+          "libelle": "Binôme"
+        },
+        {
+          "code": "groupe",
+          "libelle": "Groupe"
+        },
+        {
+          "code": "collectif",
+          "libelle": "Collectif"
+        }
+      ],
+      "position": 6,
+      "definition": "Organisation de la classe : individuel, binôme, groupe, collectif. Comptée lorsqu'elle est effectivement utilisée pour une tâche."
+    },
+    {
+      "code": "differenciation",
+      "libelle": "Dispositifs de différenciation",
+      "type": "compteur",
+      "indicateur": "I6",
+      "stockage": "json",
+      "position": 7,
+      "definition": "Adaptation observable du contenu, de la démarche, du support, de l'aide ou de la production pour un apprenant ou un groupe."
+    },
+    {
+      "code": "verifications",
+      "libelle": "Moments de vérification",
+      "type": "compteur",
+      "indicateur": "I7",
+      "stockage": "json",
+      "position": 8,
+      "definition": "Arrêt explicite pendant lequel l'enseignant recueille la réponse de chaque apprenant ou d'un groupe ciblé (ardoise, cartes-réponses, mini-tâche, questions ciblées)."
+    },
+    {
+      "code": "retroactions",
+      "libelle": "Rétroactions spécifiques",
+      "type": "compteur",
+      "indicateur": "I8",
+      "stockage": "json",
+      "position": 9,
+      "definition": "Retour qui nomme précisément ce qui est réussi ou à améliorer (« tu as bien isolé la donnée utile ; vérifie l'unité »), par opposition à un jugement global (« bien », « non »). Comptée par tranche de 10 minutes."
+    },
+    {
+      "code": "ajustements",
+      "libelle": "Ajustements",
+      "type": "compteur",
+      "indicateur": "I9",
+      "stockage": "json",
+      "position": 10,
+      "definition": "Modification de l'enseignement déclenchée par une difficulté observée : nouvelle explication, nouvel exemple, changement de support, regroupement de besoin."
+    },
+    {
+      "code": "questions_haut_niveau",
+      "libelle": "Questions de haut niveau",
+      "type": "compteur",
+      "indicateur": "I10",
+      "stockage": "json",
+      "position": 11,
+      "definition": "Question qui exige d'expliquer, de justifier, de comparer, d'inférer ou de créer (« pourquoi », « comment le sais-tu », « que se passerait-il si »)."
+    },
+    {
+      "code": "questions_total",
+      "libelle": "Questions posées (total)",
+      "type": "compteur",
+      "indicateur": "I10",
+      "stockage": "json",
+      "a_confirmer": "denominateur de « part des questions de haut niveau » (I10) ; absent du lexique",
+      "position": 12
+    },
+    {
+      "code": "participation",
+      "libelle": "Apprenants ayant pris la parole au moins une fois",
+      "type": "ratio_effectif",
+      "indicateur": "I10",
+      "stockage": "json",
+      "position": 13,
+      "definition": "Part des apprenants ayant pris la parole au moins une fois de manière pertinente pendant la séance."
+    },
+    {
+      "code": "interruptions_discipline",
+      "libelle": "Interruptions pour discipline",
+      "type": "compteur",
+      "indicateur": "I11",
+      "stockage": "json",
+      "a_confirmer": "grandeur citée par le mode de mesure d'I11, absente du lexique (section 8)",
+      "position": 14
+    },
+    {
+      "code": "engagement",
+      "libelle": "Taux d'engagement (3 relevés : début, milieu, fin)",
+      "type": "releves",
+      "indicateur": "I12",
+      "stockage": "colonne",
+      "nombre": 3,
+      "position": 15,
+      "definition": "Moyenne de 3 relevés instantanés (début, milieu, fin de séance) : nombre d'apprenants visiblement occupés à la tâche divisée par l'effectif présent."
+    },
+    {
+      "code": "tache_sortie",
+      "libelle": "Tâche de sortie (réussites sur effectif présent)",
+      "type": "ratio_effectif",
+      "indicateur": "I13",
+      "stockage": "colonne",
+      "position": 16,
+      "definition": "Courte tâche individuelle (1 à 3 items, 3 à 5 minutes) proposée en fin de séance et directement liée à l'objectif. Le taux de réussite est la part des apprenants qui la réussissent."
+    }
+  ],
+  "lacunes_mesures": [
+    {
+      "indicateur": "I2",
+      "grandeur": "séance menée à terme dans le temps imparti"
+    },
+    {
+      "indicateur": "I3",
+      "grandeur": "nombre de reprises de la même consigne"
+    },
+    {
+      "indicateur": "I5",
+      "grandeur": "part des activités de recherche ou de production"
+    },
+    {
+      "indicateur": "I5",
+      "grandeur": "nombre et nature des supports"
+    },
+    {
+      "indicateur": "I7",
+      "grandeur": "part des apprenants dont la réponse est recueillie"
+    },
+    {
+      "indicateur": "I8",
+      "grandeur": "part des rétroactions suivies d'une reprise par l'apprenant"
+    },
+    {
+      "indicateur": "I12",
+      "grandeur": "initiatives spontanées des apprenants"
+    }
+  ],
   "classes": [
     {
       "code": "A",
