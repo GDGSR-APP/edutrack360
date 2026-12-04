@@ -16,10 +16,11 @@ mieux qu'un réglage deviné. Dernière mise à jour : 04/12/2026.
 L'écran `/admin/import` fait deux requêtes : un aperçu (qui n'écrit rien) puis l'application. Le jeton qui relie les deux est
 **gardé dans la mémoire du processus** (`src/import-affectations/service.ts`) : à usage unique, lié à l'utilisateur, valable
 15 minutes. Avec plus d'une instance, l'aperçu et l'application peuvent tomber sur deux processus ; l'import échoue alors à
-tort, et les garanties « usage unique » et « lié à l'utilisateur » ne tiennent plus que par hasard.
+tort. **La sécurité n'est pas en cause** : un jeton émis par une instance et présenté à une autre est simplement inconnu, donc
+refusé ; il ne peut pas être rejoué ailleurs, et « usage unique » et « lié à l'utilisateur » tiennent. Ce qui se dégrade est la
+**disponibilité**, et l'échec est visible (un import qui échoue selon l'instance atteinte).
 
-Parce qu'une protection qui disparaît en silence avec la réplication est pire qu'une protection absente, le portail **refuse de
-démarrer** si `PORTAIL_INSTANCES` n'est pas déclaré à `1` (jamais de valeur par défaut), ni si `WEB_CONCURRENCY` > 1, ni sous
+Pour éviter cette panne incompréhensible, le portail **refuse de démarrer** si `PORTAIL_INSTANCES` n'est pas déclaré à `1` (jamais de valeur par défaut), ni si `WEB_CONCURRENCY` > 1, ni sous
 une instance pm2 supplémentaire, ni dans un worker du module `cluster` (`src/import-affectations/instance-unique.ts`, testé sur
 la construction de production : `tests/portail/csrf-production.test.js`). Limite assumée : une réplication faite par
 l'orchestrateur (N conteneurs identiques) ne peut pas être détectée depuis un processus ; c'est la déclaration obligatoire, posée

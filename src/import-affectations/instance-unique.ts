@@ -2,9 +2,12 @@
  * CONTROLE DE DEMARRAGE : le portail ne demarre que declare en INSTANCE UNIQUE (decision du directeur de projet, 04/12/2026).
  *
  * Pourquoi : le jeton d'application d'un import (service.ts) vit dans la MEMOIRE du processus. Avec plus d'une instance,
- * l'apercu et l'application peuvent tomber sur deux processus : le jeton est alors introuvable (l'import echoue, a tort),
- * et surtout les garanties "usage unique" et "lie a l'utilisateur" ne tiennent plus que par hasard. Ce serait un mecanisme
- * de securite qui disparait EN SILENCE avec la replication : les tests passeraient, la protection non.
+ * l'apercu et l'application peuvent tomber sur deux processus : le jeton est alors INCONNU de la seconde instance et l'import
+ * echoue, a tort. La SECURITE n'est pas en cause : un jeton emis par une instance et presente a une autre est simplement
+ * refuse, il ne peut donc pas etre rejoue ailleurs ; "usage unique" et "lie a l'utilisateur" tiennent. Ce qui se degrade est la
+ * DISPONIBILITE, et l'echec est visible. Le controle evite une panne incomprehensible (un import qui echoue une fois sur N
+ * selon l'instance atteinte), pas une faille. (Correction du directeur de projet, 04/12/2026 : l'argument de securite avance
+ * d'abord etait faux.)
  *
  * Une replication ne peut pas etre detectee de facon fiable depuis un processus : le controle repose donc d'abord sur une
  * DECLARATION OBLIGATOIRE (PORTAIL_INSTANCES=1, a poser dans la configuration de deploiement), completee par la detection

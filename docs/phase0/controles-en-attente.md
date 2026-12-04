@@ -251,7 +251,8 @@ Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-des
 
 ### Validation du 04/12/2026 (ecran /admin/import) : trois points
 
-- **Instance unique** : le portail refuse de demarrer sans `PORTAIL_INSTANCES=1` (et si WEB_CONCURRENCY > 1, instance pm2 > 0, worker cluster).
+- **Instance unique** (correction du directeur : ce n'est PAS une protection de securite, la securite tient sous replication ; c'est la
+  disponibilite qui se degrade, visiblement) : le portail refuse de demarrer sans `PORTAIL_INSTANCES=1` (et si WEB_CONCURRENCY > 1, instance pm2 > 0, worker cluster).
   Le stockage des jetons en base reste la vraie solution le jour ou la replication est voulue. Voir `docs/architecture/deploiement-portail.md`.
 - **Dette** : « l'administration n'a pas d'interface » (motif inscrit une fois dans `docs/dev/generateur-donnees-fictives.md`, « Dette consignee ») ;
   trois scripts : `rattacher-compte.sh`, `donner-role-admin.sh`, `charger-referentiel.sh`.
