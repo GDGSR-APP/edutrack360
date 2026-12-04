@@ -78,6 +78,39 @@ describe("Perimetre de grants_admin_owner - jamais au-dela de l'administration d
     expect(actual).toEqual(EXPECTED_TABLE_GRANTS);
   });
 
+  it("edutrack_schema_owner en est membre SANS heritage (INHERIT FALSE) : il n'en a pas les droits de table (ADR 0004)", async () => {
+    const { rows } = await superuser.query(`
+      SELECT me.rolname AS member, m.inherit_option, m.set_option FROM pg_auth_members m
+      JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles me ON me.oid = m.member
+      WHERE r.rolname = 'grants_admin_owner'
+    `);
+    expect(rows).toEqual([{ member: "edutrack_schema_owner", inherit_option: false, set_option: true }]);
+    const { rows: p } = await superuser.query(
+      `SELECT has_table_privilege('edutrack_schema_owner', 'user_unit_grants', 'DELETE') AS owner_has_it`
+    );
+    // il est proprietaire de la table : le droit existe par sa propre qualite, pas par l'heritage ; on verifie
+    // donc l'heritage lui-meme via le catalogue ci-dessus, et que la FORCE RLS le contraint toujours :
+    expect(p[0].owner_has_it).toBe(true);
+    const { rows: f } = await superuser.query(
+      `SELECT relforcerowsecurity FROM pg_class WHERE relname = 'user_unit_grants'`
+    );
+    expect(f[0].relforcerowsecurity).toBe(true);
+  });
+
+  it("TEMOIN : un GRANT avec heritage rendrait cette detection rouge (transaction annulee)", async () => {
+    await superuser.query("BEGIN");
+    try {
+      await superuser.query("REVOKE grants_admin_owner FROM edutrack_schema_owner");
+      await superuser.query("GRANT grants_admin_owner TO edutrack_schema_owner WITH INHERIT TRUE");
+      const { rows } = await superuser.query(
+        `SELECT m.inherit_option FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE r.rolname = 'grants_admin_owner'`
+      );
+      expect(rows[0].inherit_option).toBe(true);
+    } finally {
+      await superuser.query("ROLLBACK");
+    }
+  });
+
   it("n'est membre d'aucun autre role", async () => {
     const { rows } = await superuser.query(`
       SELECT r.rolname FROM pg_auth_members m

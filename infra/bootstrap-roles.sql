@@ -96,7 +96,9 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grants_admin_owner') AS e
   \echo 'grants_admin_owner existe deja, ignore.'
 \else
   CREATE ROLE grants_admin_owner NOLOGIN BYPASSRLS;
-  GRANT grants_admin_owner TO edutrack_schema_owner;
+  -- INHERIT FALSE (ADR 0004) : l'appartenance suffit pour ALTER ... OWNER TO, sans donner au schema owner les
+  -- droits de table du role.
+  GRANT grants_admin_owner TO edutrack_schema_owner WITH INHERIT FALSE;
 \endif
 
 GRANT CREATE ON SCHEMA public TO grants_admin_owner;
