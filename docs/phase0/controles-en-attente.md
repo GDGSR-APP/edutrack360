@@ -219,3 +219,25 @@ Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-des
    affectation commence apres la date de fin (REGLE NON DEMANDEE, ajoutee comme simple signal : a confirmer ou retirer).
 6. Consignes et ligne d'aide : textes inventes conserves avec leur marquage ; l'analyseur les saute.
 7. En attente : l'en-tete reel de la liste officielle des enseignants (l'adaptateur reste en place).
+
+### Decisions du 04/12/2026 (tour 13) : lecteur .xlsx
+
+- **Formules** : jamais evaluees ; la valeur en cache est lue telle quelle ; un fichier contenant des formules n'est pas
+  rejete (aucune bibliotheque ne les evalue, une valeur en cache mensongere est indiscernable d'une valeur fausse
+  saisie, et le danger reel est a la sortie). **Neutralisation a l'export** (`neutralisation.ts`) : tout texte commencant
+  par =, +, - ou @ recoit une apostrophe en tete. Extension minimale (a confirmer) : tabulation / retour chariot en tete et
+  blancs ou caracteres invisibles avant le signe. Aucun export n'existe encore : tout futur export DOIT passer par ce module.
+- **Bibliotheque** : `read-excel-file` 9.3.20 (exacte), pas SheetJS : sur npm (notifications de vulnerabilite pour un
+  mainteneur seul), la plus recemment maintenue, seule a conserver les numeros de ligne Excel (attribut `r` de chaque
+  `<row>`). `exceljs` reste dev-only (generateur).
+- **Garde amont** (`garde-archive.ts`) sur le repertoire central du zip, sans decompresser : taille du fichier (5 Mo),
+  entrees (200), taille decompressee totale (50 Mo) et par entree (30 Mo), ratio (200:1 au-dela de 1 Mo), chiffrement,
+  methode, zip64, noms douteux/dupliques, coherence en-tetes locaux, chevauchement. Valeurs a ajuster si un vrai canevas
+  les approche (un canevas genere pese bien en dessous : test).
+- **Lecteur** (`lecteur.ts`) : `worker_thread` avec `resourceLimits` (192 Mo) et delai (15 s), lecture bornee a l'onglet
+  `Affectations` par son nom. Limite assumee : la garde ne voit pas un flux qui ment sur sa taille ; le worker est le
+  second rideau (teste avec une bombe menteuse de 300 Mo).
+- Hypothese acceptee : `levels.code` = codes de niveau du canevas (echec bruyant de toutes les lignes sinon).
+  Avertissement `enseignant_desactive` conserve.
+- Limite connue de la bibliotheque : si un `<row>` n'a pas d'attribut `r`, les numeros de ligne ne sont plus fiables
+  (non teste avec un fichier reel ; Excel ecrit toujours `r`).
