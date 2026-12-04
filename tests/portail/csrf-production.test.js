@@ -139,3 +139,29 @@ describe("CSRF - construction de production", () => {
     expect(r.headers.get("set-cookie")).toBeNull();
   });
 });
+
+describe("/admin/import - construction de production (aucune base requise : le refus precede tout acces)", () => {
+  const importPost = (action, headers = {}) => {
+    const fd = new FormData();
+    fd.set("fichier", new Blob(["x"]), "x.xlsx");
+    return fetch(`${origin}/admin/import?/${action}`, { method: "POST", redirect: "manual", headers: { Accept: "text/html", ...headers }, body: fd });
+  };
+
+  it("sans session, la page redirige vers l'accueil (303), sans erreur ni acces a la base", async () => {
+    const r = await fetch(origin + "/admin/import", { redirect: "manual" });
+    expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toBe("/");
+  });
+
+  it("temoin : un POST multipart d'origine legitime est traite (redirige faute de session), il n'est pas rejete par CSRF", async () => {
+    const r = await importPost("apercu", { Origin: origin });
+    expect(r.status).toBe(303);
+  });
+
+  it("refuse (403) l'envoi d'un fichier depuis une origine hostile, pour les deux actions", async () => {
+    for (const action of ["apercu", "appliquer"]) {
+      const r = await importPost(action, { Origin: "http://evil.example" });
+      expect(r.status, action).toBe(403);
+    }
+  });
+});

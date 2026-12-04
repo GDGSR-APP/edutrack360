@@ -91,6 +91,10 @@ docker compose -f infra/dev/docker-compose.dev.yml --profile portail up -d --bui
 docker logs edutrack-dev-portail          # (un refus y journalise le hd recu)
 # 4. rattacher le compte a deux unites (amorcage unique)
 bash infra/dev/rattacher-compte.sh <courriel> <UNITE> <UNITE>
+# 5. (administrateur fonctionnel central) donner le ROLE, distinct du perimetre ;
+#    puis ouvrir http://localhost:5173/admin/import et televerser un canevas .xlsx
+#    (infra/dev/sortie/affectations/*.xlsx ; charger d'abord le referentiel enseignants)
+bash infra/dev/donner-role-admin.sh <courriel>
 ```
 
 - Une page (`/`), connexion et deconnexion en actions de formulaire, et

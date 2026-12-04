@@ -55,7 +55,9 @@ export async function lireOnglet(octets: Uint8Array, options: OptionsLecture = {
   }
 
   const delaiMs = options.delaiMs ?? DEFAUTS.delaiMs;
-  const chemin = options.cheminWorker ?? path.join(__dirname, "lecture-worker.mjs");
+  // __dirname n'existe pas quand ce module est charge en ESM (portail, Vite SSR) : l'appelant DOIT alors passer cheminWorker.
+  const chemin = options.cheminWorker ?? (typeof __dirname === "string" ? path.join(__dirname, "lecture-worker.mjs") : null);
+  if (!chemin) throw new FichierRejete("lecture", "chemin du worker de lecture non fourni (cheminWorker)");
   return await new Promise<LigneBrute[]>((resolve, reject) => {
     // copie : le tampon de l'appelant n'est pas transfere ni partage avec le worker
     const copie = new Uint8Array(octets);
