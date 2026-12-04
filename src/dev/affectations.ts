@@ -21,9 +21,9 @@ import ExcelJS from "exceljs";
 import type { Assignment, TeacherRef } from "./generate";
 
 // Textes REELS du canevas (fournis par le directeur de projet le 04/12/2026).
-export const TITRE = "Affectations enseignant – classe – matière  |  2026-2027";
+export const TITRE = "Affectations enseignant â€“ classe â€“ matiÃ¨re  |  2026-2027";
 export const SOUS_TITRE =
-  "Une ligne par enseignant, classe et matière. Cellules bleues : liste déroulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi.";
+  "Une ligne par enseignant, classe et matiÃ¨re. Cellules bleues : liste dÃ©roulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi.";
 export const BLEU = "FFDDEBF7";
 export const JAUNE = "FFFFF2CC";
 /** colonnes (1-based) a liste deroulante = bleues ; les autres = saisie libre = jaunes */
@@ -325,6 +325,12 @@ export async function fichiersReconstruits(rows: Assignment[]): Promise<FichierR
     "code_classe qui n'existe pas dans l'unite (4AP-Q) sur la 4e ligne", mod((c, i) => (i === 3 ? avec(avec(c, C.classe, "4AP-Q"), C.niveau, "4AP") : c)));
   await add("motif-niveau-incoherent-avec-le-cycle.xlsx", "motif", "niveau_incoherent_avec_le_cycle",
     "niveau 2BAC dans une unite primaire (5e ligne)", mod((c, i) => (i === 4 ? avec(c, C.niveau, "2BAC") : c)));
+  await add("motif-niveau-incoherent-avec-la-classe.xlsx", "motif", "niveau_incoherent_avec_la_classe",
+    "niveau saisi different du niveau de la classe (cycle pourtant coherent), 2e ligne",
+    mod((c, i) => (i === 1 ? avec(c, C.niveau, c[C.niveau] === "4AP" ? "5AP" : "4AP") : c)));
+  await add("avertissement-nom-different-du-referentiel.xlsx", "avertissement", "avertissement:nom_different_du_referentiel",
+    "nom different du referentiel pour un matricule valide (2e ligne) : le fichier PASSE, la ligne est signalee",
+    mod((c, i) => (i === 1 ? avec(c, C.nom, "AUTRE PERSONNE") : c)));
   await add("motif-dates-incoherentes.xlsx", "motif", "dates_incoherentes", "date_fin anterieure a date_debut (1re ligne)",
     mod((c, i) => (i === 0 ? avec(avec(c, C.debut, jour("2027-06-30")), C.fin, jour("2026-09-07")) : c)));
   await add("motif-ligne-incomplete.xlsx", "motif", "ligne_incomplete", "discipline et code_classe non renseignes (2e ligne)",

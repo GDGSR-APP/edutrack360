@@ -13,11 +13,11 @@
  * fonctions SECURITY DEFINER a search_path vide ; SELECT par unite en policy distincte des policies d'ecriture
  * (une policy FOR ALL du proprietaire fuiterait par les vues, migration 8).
  *
- * CHOIX A VALIDER : l'administration des roles (grant_user_role / revoke_user_role) reste dans
- * edutrack_schema_owner et NON dans grants_admin_owner (role BYPASSRLS dont le perimetre est fige par un meta-test :
- * l'elargir est une decision de securite). Consequence : la policy SELECT de user_roles laisse le proprietaire lire
- * toutes les lignes (indispensable pour revoquer), et la vue v_my_roles ainsi que app_is_central_admin() filtrent
- * EXPLICITEMENT par app_current_user_id() au lieu de s'en remettre a la RLS.
+ * ROLES : l'administration des roles (grant_user_role / revoke_user_role) appartient a roles_admin_owner
+ * (docs/architecture/adr-0004-administration-des-roles.md), PAS a edutrack_schema_owner (qui peut supprimer
+ * une table : une fonction SECURITY DEFINER qui lui appartiendrait s'executerait avec ce pouvoir) ni a
+ * grants_admin_owner (BYPASSRLS, perimetre fige). roles_admin_owner n'a PAS BYPASSRLS : ses droits passent par
+ * des policies explicites, restreintes a user_roles et role_audit_log.
  */
 
 exports.up = (pgm) => {
@@ -38,6 +38,18 @@ exports.up = (pgm) => {
       ('niveau', '1AC', 'COLLEGE', 4), ('niveau', '2AC', 'COLLEGE', 5), ('niveau', '3AC', 'COLLEGE', 6),
       ('niveau', 'TC', 'LYCEE', 7), ('niveau', '1BAC', 'LYCEE', 8), ('niveau', '2BAC', 'LYCEE', 9);
 
+    -- ------------------------------------------------------------------ cycle des unites (explicite)
+    -- Colonne peuplee EXPLICITEMENT pour les treize unites, jamais deduite d'une chaine de caracteres.
+    -- Une unite creee plus tard sans cycle reste NULL : l'import le signale (cycle_unite_non_renseigne).
+    ALTER TABLE units ADD COLUMN cycle text CHECK (cycle IN ('PRIMAIRE', 'COLLEGE', 'LYCEE'));
+    UPDATE units SET cycle = v.cycle FROM (VALUES
+      ('BENGUERIR-PRIMAIRE', 'PRIMAIRE'), ('BENGUERIR-COLLEGE', 'COLLEGE'), ('BENGUERIR-LYCEE', 'LYCEE'),
+      ('SAFI-PRIMAIRE', 'PRIMAIRE'), ('SAFI-COLLEGE', 'COLLEGE'), ('SAFI-LYCEE', 'LYCEE'),
+      ('YOUSSOUFIA-PRIMAIRE', 'PRIMAIRE'), ('YOUSSOUFIA-COLLEGE', 'COLLEGE'), ('YOUSSOUFIA-LYCEE', 'LYCEE'),
+      ('KHOURIBGA-COLLEGE', 'COLLEGE'), ('KHOURIBGA-LYCEE', 'LYCEE'),
+      ('EL_JADIDA-PRIMAIRE', 'PRIMAIRE'), ('LAAYOUNE-PRIMAIRE', 'PRIMAIRE')
+    ) AS v(code, cycle) WHERE units.code = v.code;
+
     -- ------------------------------------------------------------------ roles
     CREATE TABLE user_roles (
       user_id uuid NOT NULL REFERENCES users(id),
@@ -47,10 +59,11 @@ exports.up = (pgm) => {
     );
     ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
     ALTER TABLE user_roles FORCE ROW LEVEL SECURITY;
+    -- lecture : soi-meme, ou roles_admin_owner (indispensable pour revoquer : DELETE exige de voir la ligne)
     CREATE POLICY roles_select ON user_roles FOR SELECT
-      USING (user_id = app_current_user_id() OR current_user = 'edutrack_schema_owner');
-    CREATE POLICY owner_write_insert ON user_roles FOR INSERT TO edutrack_schema_owner WITH CHECK (true);
-    CREATE POLICY owner_write_delete ON user_roles FOR DELETE TO edutrack_schema_owner USING (true);
+      USING (user_id = app_current_user_id() OR current_user = 'roles_admin_owner');
+    CREATE POLICY roles_admin_insert ON user_roles FOR INSERT TO roles_admin_owner WITH CHECK (true);
+    CREATE POLICY roles_admin_delete ON user_roles FOR DELETE TO roles_admin_owner USING (true);
 
     CREATE TABLE role_audit_log (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -64,7 +77,7 @@ exports.up = (pgm) => {
     ALTER TABLE role_audit_log ENABLE ROW LEVEL SECURITY;
     ALTER TABLE role_audit_log FORCE ROW LEVEL SECURITY;
     -- append-only : INSERT seulement, aucune policy de lecture/modification/suppression
-    CREATE POLICY owner_append_only ON role_audit_log FOR INSERT TO edutrack_schema_owner WITH CHECK (true);
+    CREATE POLICY owner_append_only ON role_audit_log FOR INSERT TO roles_admin_owner WITH CHECK (true);
 
     CREATE FUNCTION app_is_central_admin() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
@@ -102,11 +115,34 @@ exports.up = (pgm) => {
       code_discipline text,
       site text,
       cycle text,
+      -- depart : un enseignant est DESACTIVE avec une date de fin, jamais supprime (decision du 04/12/2026) ;
+      -- ses observations passees restent rattachees. NULL = en poste.
+      date_fin date,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT teachers_matricule_not_blank CHECK (normalize_unit_label(matricule) IS NOT NULL)
     );
     CREATE UNIQUE INDEX teachers_matricule_key ON teachers (normalize_unit_label(matricule));
+
+    CREATE FUNCTION teachers_never_deleted() RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+    AS $$ BEGIN
+      RAISE EXCEPTION 'un enseignant n''est jamais supprime : le desactiver avec une date de fin (set_teacher_end_date)'
+        USING ERRCODE = '23001';
+    END $$;
+    CREATE TRIGGER teachers_no_delete BEFORE DELETE ON teachers FOR EACH ROW EXECUTE FUNCTION teachers_never_deleted();
+    CREATE TRIGGER teachers_no_truncate BEFORE TRUNCATE ON teachers FOR EACH STATEMENT EXECUTE FUNCTION teachers_never_deleted();
+
+    CREATE TABLE teacher_status_log (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      teacher_id uuid NOT NULL REFERENCES teachers(id),
+      date_fin_avant date,
+      date_fin_apres date,
+      performed_by uuid REFERENCES users(id),
+      performed_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE teacher_status_log ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE teacher_status_log FORCE ROW LEVEL SECURITY;
+    CREATE POLICY owner_append_only ON teacher_status_log FOR INSERT TO edutrack_schema_owner WITH CHECK (true);
 
     -- ------------------------------------------------------------------ journal des imports (append-only)
     CREATE TABLE assignment_import_log (
@@ -154,7 +190,7 @@ exports.up = (pgm) => {
       SELECT user_id, role, granted_at FROM user_roles WHERE user_id = app_current_user_id();
 
     CREATE VIEW v_teachers AS
-      SELECT t.id, t.matricule, t.nom, t.prenom, t.emploi, t.discipline, t.code_discipline, t.site, t.cycle
+      SELECT t.id, t.matricule, t.nom, t.prenom, t.emploi, t.discipline, t.code_discipline, t.site, t.cycle, t.date_fin
       FROM teachers t
       -- test de role INLINE : le droit EXECUTE d'une fonction est verifie pour l'appelant (app_role), pas pour le
       -- proprietaire de la vue ; inliner evite d'exposer app_is_central_admin(). Filtre explicite par identite
@@ -166,6 +202,14 @@ exports.up = (pgm) => {
     CREATE VIEW v_teacher_assignments AS
       SELECT id, unit_id, teacher_id, class_id, discipline, school_year, date_debut, date_fin
       FROM teacher_assignments;
+
+    -- perimetre MINIMAL de roles_admin_owner : ces quatre droits de table, ses deux fonctions, rien d'autre
+    ALTER FUNCTION grant_user_role(uuid, text, uuid) OWNER TO roles_admin_owner;
+    ALTER FUNCTION revoke_user_role(uuid, text, uuid) OWNER TO roles_admin_owner;
+    GRANT SELECT, INSERT, DELETE ON user_roles TO roles_admin_owner;
+    GRANT INSERT ON role_audit_log TO roles_admin_owner;
+    GRANT EXECUTE ON FUNCTION grant_user_role(uuid, text, uuid) TO edutrack_schema_owner;
+    GRANT EXECUTE ON FUNCTION revoke_user_role(uuid, text, uuid) TO edutrack_schema_owner;
 
     GRANT SELECT ON v_my_roles, v_teachers, v_teacher_assignments TO app_role;
     REVOKE ALL ON FUNCTION grant_user_role(uuid, text, uuid) FROM PUBLIC;
@@ -221,6 +265,7 @@ exports.up = (pgm) => {
       WITH raw AS (
         SELECT (e->>'ligne')::int AS ligne,
                e->>'annee' AS annee, e->>'unite' AS unite, e->>'matricule' AS matricule,
+               e->>'nom' AS nom, e->>'prenom' AS prenom,
                e->>'discipline' AS discipline, e->>'niveau' AS niveau, e->>'classe' AS classe,
                e->>'date_debut' AS debut_brut, e->>'date_fin' AS fin_brut,
                public.import_safe_date(e->>'date_debut') AS date_debut,
@@ -238,60 +283,76 @@ exports.up = (pgm) => {
           (SELECT v.cycle FROM public.import_closed_values v
             WHERE v.kind = 'niveau' AND public.normalize_unit_label(v.value) = public.normalize_unit_label(raw.niveau)) AS niveau_cycle,
           public.resolve_import_unit(raw.unite) AS unit_id,
-          (SELECT t.id FROM public.teachers t
-            WHERE public.normalize_unit_label(t.matricule) = public.normalize_unit_label(raw.matricule)) AS teacher_id
+          t.id AS teacher_id, t.nom AS ref_nom, t.prenom AS ref_prenom, t.date_fin AS ref_date_fin
         FROM raw
+        LEFT JOIN public.teachers t
+          ON public.normalize_unit_label(t.matricule) = public.normalize_unit_label(raw.matricule)
       ),
       r2 AS (
         SELECT r.*,
-          (SELECT (regexp_match(u.code, '-([A-Z]+)$'))[1] FROM public.units u WHERE u.id = r.unit_id) AS unit_cycle,
+          (SELECT u.cycle FROM public.units u WHERE u.id = r.unit_id) AS unit_cycle,
           (SELECT c.id FROM public.classes c
             WHERE c.unit_id = r.unit_id
               AND public.normalize_unit_label(c.name) = public.normalize_unit_label(r.classe)
             ORDER BY c.id LIMIT 1) AS class_id
         FROM r
       ),
+      r3 AS (
+        SELECT r2.*,
+          (SELECT l.code FROM public.classes c JOIN public.levels l ON l.id = c.level_id WHERE c.id = r2.class_id) AS class_level
+        FROM r2
+      ),
       dup AS (
         SELECT ligne, row_number() OVER w AS rn, first_value(ligne) OVER w AS premiere
-        FROM r2
+        FROM r3
         WHERE teacher_id IS NOT NULL AND class_id IS NOT NULL AND disc_c IS NOT NULL AND annee_c IS NOT NULL
         WINDOW w AS (PARTITION BY teacher_id, class_id, disc_c, annee_c ORDER BY ligne)
       ),
       m AS (
         SELECT ligne, 'unite_inconnue' AS motif,
                'libellé d''unité non reconnu ou hors de votre périmètre : choisir une valeur dans la liste déroulante' AS detail
-          FROM r2 WHERE unit_id IS NULL
+          FROM r3 WHERE unit_id IS NULL
         UNION ALL
         SELECT ligne, 'matricule_vide', 'matricule enseignant vide : renseigner le matricule'
-          FROM r2 WHERE public.import_is_blank(matricule)
+          FROM r3 WHERE public.import_is_blank(matricule)
         UNION ALL
         SELECT ligne, 'matricule_inconnu', 'matricule absent du référentiel enseignants, faire mettre à jour le référentiel avant de relancer'
-          FROM r2 WHERE NOT public.import_is_blank(matricule) AND teacher_id IS NULL
+          FROM r3 WHERE NOT public.import_is_blank(matricule) AND teacher_id IS NULL
         UNION ALL
         SELECT ligne, 'discipline_non_reconnue', 'discipline non reconnue : choisir parmi ' || v_disciplines
-          FROM r2 WHERE NOT public.import_is_blank(discipline) AND disc_c IS NULL
+          FROM r3 WHERE NOT public.import_is_blank(discipline) AND disc_c IS NULL
         UNION ALL
         SELECT ligne, 'annee_scolaire_inconnue', 'année scolaire non reconnue : seule ' || v_annees || ' est acceptée'
-          FROM r2 WHERE NOT public.import_is_blank(annee) AND annee_c IS NULL
+          FROM r3 WHERE NOT public.import_is_blank(annee) AND annee_c IS NULL
         UNION ALL
         SELECT ligne, 'niveau_non_reconnu', 'niveau non reconnu : choisir une valeur dans la liste déroulante'
-          FROM r2 WHERE NOT public.import_is_blank(niveau) AND niveau_c IS NULL
+          FROM r3 WHERE NOT public.import_is_blank(niveau) AND niveau_c IS NULL
         UNION ALL
         SELECT ligne, 'niveau_incoherent_avec_le_cycle',
                'le niveau ' || niveau_c || ' est incompatible avec le cycle de l''unité (' || unit_cycle || ') : attendu '
                || (SELECT string_agg(v.value, ', ' ORDER BY v.position) FROM public.import_closed_values v
-                    WHERE v.kind = 'niveau' AND v.cycle = r2.unit_cycle)
-          FROM r2 WHERE unit_id IS NOT NULL AND niveau_c IS NOT NULL AND unit_cycle IS NOT NULL AND niveau_cycle <> unit_cycle
+                    WHERE v.kind = 'niveau' AND v.cycle = r3.unit_cycle)
+          FROM r3 WHERE unit_id IS NOT NULL AND niveau_c IS NOT NULL AND unit_cycle IS NOT NULL AND niveau_cycle <> unit_cycle
+        UNION ALL
+        SELECT ligne, 'cycle_unite_non_renseigne',
+               'le cycle de l''unité n''est pas renseigné côté administration : à corriger avant de relancer (ce n''est pas une erreur du fichier)'
+          FROM r3 WHERE unit_id IS NOT NULL AND unit_cycle IS NULL
+        UNION ALL
+        SELECT ligne, 'niveau_incoherent_avec_la_classe',
+               'le niveau saisi (' || niveau_c || ') ne correspond pas au niveau de la classe ' || classe || ' (' || class_level
+               || ') : corriger le niveau ou le code de classe, aucun des deux n''est retenu à votre place'
+          FROM r3 WHERE class_id IS NOT NULL AND niveau_c IS NOT NULL
+                    AND public.normalize_unit_label(class_level) IS DISTINCT FROM public.normalize_unit_label(niveau_c)
         UNION ALL
         SELECT ligne, 'classe_inexistante', 'classe absente de l''unité : vérifier le code de la classe (exemple 6AP-A)'
-          FROM r2 WHERE unit_id IS NOT NULL AND NOT public.import_is_blank(classe) AND class_id IS NULL
+          FROM r3 WHERE unit_id IS NOT NULL AND NOT public.import_is_blank(classe) AND class_id IS NULL
         UNION ALL
         SELECT ligne, 'dates_incoherentes',
                CASE WHEN (NOT public.import_is_blank(debut_brut) AND date_debut IS NULL)
                       OR (NOT public.import_is_blank(fin_brut) AND date_fin IS NULL)
                     THEN 'date illisible : saisir une vraie date (JJ/MM/AAAA)'
                     ELSE 'la date de fin est antérieure à la date de début' END
-          FROM r2
+          FROM r3
           WHERE (NOT public.import_is_blank(debut_brut) AND date_debut IS NULL)
              OR (NOT public.import_is_blank(fin_brut) AND date_fin IS NULL)
              OR (date_debut IS NOT NULL AND date_fin IS NOT NULL AND date_fin < date_debut)
@@ -304,7 +365,7 @@ exports.up = (pgm) => {
                  CASE WHEN public.import_is_blank(classe) THEN 'code_classe' END,
                  CASE WHEN public.import_is_blank(debut_brut) THEN 'date_debut' END
                ], NULL), ', ')
-          FROM r2
+          FROM r3
           WHERE public.import_is_blank(annee) OR public.import_is_blank(discipline) OR public.import_is_blank(niveau)
              OR public.import_is_blank(classe) OR public.import_is_blank(debut_brut)
         UNION ALL
@@ -312,18 +373,36 @@ exports.up = (pgm) => {
                'même clé que la ligne ' || premiere || ' (matricule + classe + discipline + année) : supprimer le doublon ou le corriger'
           FROM dup WHERE rn > 1
       ),
+      avert AS (
+        SELECT ligne, 'nom_different_du_referentiel' AS motif,
+               'le nom ou le prénom diffère de celui du référentiel pour ce matricule : vérifier qu''il ne s''agit pas d''une faute de matricule' AS detail
+          FROM r3
+          WHERE teacher_id IS NOT NULL AND NOT public.import_is_blank(nom) AND NOT public.import_is_blank(prenom)
+            AND (public.normalize_unit_label(nom) IS DISTINCT FROM public.normalize_unit_label(ref_nom)
+              OR public.normalize_unit_label(prenom) IS DISTINCT FROM public.normalize_unit_label(ref_prenom))
+        UNION ALL
+        SELECT ligne, 'nom_non_renseigne',
+               'nom ou prénom non renseigné : impossible de vérifier le matricule contre le référentiel'
+          FROM r3 WHERE teacher_id IS NOT NULL AND (public.import_is_blank(nom) OR public.import_is_blank(prenom))
+        UNION ALL
+        SELECT ligne, 'enseignant_desactive',
+               'enseignant désactivé dans le référentiel avec une date de fin antérieure au début de cette affectation : vérifier'
+          FROM r3 WHERE teacher_id IS NOT NULL AND ref_date_fin IS NOT NULL AND date_debut IS NOT NULL AND date_debut > ref_date_fin
+      ),
       bons AS (
-        SELECT r2.*, a.id AS existante, a.date_debut AS a_debut, a.date_fin AS a_fin, a.unit_id AS a_unit
-        FROM r2
+        SELECT r3.*, a.id AS existante, a.date_debut AS a_debut, a.date_fin AS a_fin, a.unit_id AS a_unit
+        FROM r3
         LEFT JOIN public.teacher_assignments a
-          ON a.teacher_id = r2.teacher_id AND a.class_id = r2.class_id
-         AND a.discipline = r2.disc_c AND a.school_year = r2.annee_c
-        WHERE NOT EXISTS (SELECT 1 FROM m WHERE m.ligne = r2.ligne)
+          ON a.teacher_id = r3.teacher_id AND a.class_id = r3.class_id
+         AND a.discipline = r3.disc_c AND a.school_year = r3.annee_c
+        WHERE NOT EXISTS (SELECT 1 FROM m WHERE m.ligne = r3.ligne)
       )
       SELECT jsonb_build_object(
-        'lignes', (SELECT count(*) FROM r2),
+        'lignes', (SELECT count(*) FROM r3),
         'quarantaine', (SELECT coalesce(jsonb_agg(jsonb_build_object('ligne', ligne, 'motif', motif, 'detail', detail)
                                                   ORDER BY ligne, motif), '[]'::jsonb) FROM m),
+        'avertissements', (SELECT coalesce(jsonb_agg(jsonb_build_object('ligne', ligne, 'motif', motif, 'detail', detail)
+                                                      ORDER BY ligne, motif), '[]'::jsonb) FROM avert),
         'a_creer', (SELECT count(*) FROM bons WHERE existante IS NULL),
         'a_mettre_a_jour', (SELECT count(*) FROM bons
                              WHERE existante IS NOT NULL
@@ -386,7 +465,7 @@ exports.up = (pgm) => {
         CASE WHEN v_refus THEN 0 ELSE (v_analyse->>'a_mettre_a_jour')::int END,
         CASE WHEN v_refus THEN 0 ELSE (v_analyse->>'inchangees')::int END,
         jsonb_array_length(v_analyse->'quarantaine'),
-        coalesce(p_meta, '{}'::jsonb)
+        coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('avertissements', jsonb_array_length(v_analyse->'avertissements'))
       );
 
       IF v_refus THEN
@@ -455,13 +534,37 @@ exports.up = (pgm) => {
     END;
     $$;
 
+    -- Depart / reprise d'un enseignant : date de fin posee (ou NULL pour reactiver), jamais de suppression.
+    CREATE FUNCTION set_teacher_end_date(p_matricule text, p_date_fin date) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+    AS $$
+    DECLARE v_id uuid; v_avant date;
+    BEGIN
+      IF NOT public.app_is_central_admin() THEN
+        RAISE EXCEPTION 'acces refuse' USING ERRCODE = '42501';
+      END IF;
+      SELECT id, date_fin INTO v_id, v_avant FROM public.teachers
+        WHERE public.normalize_unit_label(matricule) = public.normalize_unit_label(p_matricule);
+      IF v_id IS NULL THEN
+        RAISE EXCEPTION 'matricule absent du referentiel' USING ERRCODE = 'P0002';
+      END IF;
+      UPDATE public.teachers SET date_fin = p_date_fin, updated_at = now() WHERE id = v_id;
+      INSERT INTO public.teacher_status_log (teacher_id, date_fin_avant, date_fin_apres, performed_by)
+        VALUES (v_id, v_avant, p_date_fin, public.app_current_user_id());
+      RETURN jsonb_build_object('date_fin_avant', v_avant, 'date_fin_apres', p_date_fin);
+    END;
+    $$;
+
+    REVOKE ALL ON FUNCTION set_teacher_end_date(text, date) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION teachers_never_deleted() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION set_teacher_end_date(text, date) TO app_role;
     REVOKE ALL ON FUNCTION import_is_blank(text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION import_safe_date(text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION analyze_assignment_import(jsonb) FROM PUBLIC;
     REVOKE ALL ON FUNCTION preview_assignment_import(jsonb) FROM PUBLIC;
     REVOKE ALL ON FUNCTION apply_assignment_import(jsonb, text, jsonb) FROM PUBLIC;
     REVOKE ALL ON FUNCTION load_teacher_referentiel(jsonb) FROM PUBLIC;
-    REVOKE ALL ON TABLE import_closed_values, user_roles, role_audit_log, teachers, assignment_import_log, teacher_assignments FROM PUBLIC;
+    REVOKE ALL ON TABLE import_closed_values, user_roles, role_audit_log, teachers, teacher_status_log, assignment_import_log, teacher_assignments FROM PUBLIC;
     -- Seules fonctions accordees a app_role : chacune controle ELLE-MEME le role (acces refuse sinon).
     GRANT EXECUTE ON FUNCTION preview_assignment_import(jsonb) TO app_role;
     GRANT EXECUTE ON FUNCTION apply_assignment_import(jsonb, text, jsonb) TO app_role;
@@ -471,7 +574,8 @@ exports.up = (pgm) => {
 
 exports.down = (pgm) => {
   pgm.sql(`
-    REVOKE EXECUTE ON FUNCTION preview_assignment_import(jsonb), apply_assignment_import(jsonb, text, jsonb), load_teacher_referentiel(jsonb) FROM app_role;
+    REVOKE EXECUTE ON FUNCTION preview_assignment_import(jsonb), apply_assignment_import(jsonb, text, jsonb), load_teacher_referentiel(jsonb), set_teacher_end_date(text, date) FROM app_role;
+    DROP FUNCTION IF EXISTS set_teacher_end_date(text, date);
     DROP FUNCTION IF EXISTS load_teacher_referentiel(jsonb);
     DROP FUNCTION IF EXISTS apply_assignment_import(jsonb, text, jsonb);
     DROP FUNCTION IF EXISTS preview_assignment_import(jsonb);
@@ -484,12 +588,15 @@ exports.down = (pgm) => {
     DROP VIEW IF EXISTS v_my_roles;
     DROP TABLE IF EXISTS teacher_assignments;
     DROP TABLE IF EXISTS assignment_import_log;
+    DROP TABLE IF EXISTS teacher_status_log;
     DROP TABLE IF EXISTS teachers;
+    DROP FUNCTION IF EXISTS teachers_never_deleted();
     DROP FUNCTION IF EXISTS revoke_user_role(uuid, text, uuid);
     DROP FUNCTION IF EXISTS grant_user_role(uuid, text, uuid);
     DROP FUNCTION IF EXISTS app_is_central_admin();
     DROP TABLE IF EXISTS role_audit_log;
     DROP TABLE IF EXISTS user_roles;
     DROP TABLE IF EXISTS import_closed_values;
+    ALTER TABLE units DROP COLUMN IF EXISTS cycle;
   `);
 };

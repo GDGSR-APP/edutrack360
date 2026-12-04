@@ -30,7 +30,7 @@ check "eleve present dans DEUX unites (transfert inter-unites)" "$(q "select cou
 echo "=== Canevas d'affectations (classeurs .xlsx, hors base) ==="
 check "un classeur d'affectations par unite (.xlsx)" "$(ls infra/dev/sortie/affectations/*.xlsx 2>/dev/null | wc -l | tr -d ' ')" 13
 check "aucun ancien CSV d'affectations" "$(ls infra/dev/sortie/affectations/*.csv infra/dev/sortie/affectations.csv 2>/dev/null | wc -l | tr -d ' ')" 0
-check "classeurs reconstruits (structure, valeurs collees, hors zone, un par motif)" "$(ls infra/dev/sortie/affectations-reconstruits/*.xlsx 2>/dev/null | wc -l | tr -d ' ')" 26
+check "classeurs reconstruits (structure, valeurs collees, hors zone, un par motif)" "$(ls infra/dev/sortie/affectations-reconstruits/*.xlsx 2>/dev/null | wc -l | tr -d ' ')" 28
 # Un .xlsx est une archive zip : les trois onglets doivent y etre (verification sans bibliotheque Excel).
 ko_zip=$(MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/infra/dev/sortie/affectations:/d:ro" alpine sh -c 'k=0; for f in /d/*.xlsx; do n=$(unzip -l "$f" | grep -cE "xl/worksheets/sheet[0-9]+[.]xml$"); [ "$n" = 3 ] || k=$((k+1)); done; echo $k')
 check "chaque classeur contient 3 onglets (Consignes, Affectations, Listes)" "$ko_zip" 0

@@ -48,8 +48,10 @@ async function ecrire(ds: Dataset, client: Client): Promise<Record<string, numbe
   await client.query("BEGIN");
   try {
     await client.query(
-      `INSERT INTO units (id, code, name) SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[]) ON CONFLICT (code) DO NOTHING`,
-      [sh(UNITS, (u) => detUuid("unit", u.code)), sh(UNITS, (u) => u.code), sh(UNITS, (u) => u.name)]
+      // cycle EXPLICITE (colonne units.cycle, migration 19) : jamais deduit du code ; pose aussi sur une unite deja la, si elle n'en avait pas
+      `INSERT INTO units (id, code, name, cycle) SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[])
+       ON CONFLICT (code) DO UPDATE SET cycle = EXCLUDED.cycle WHERE units.cycle IS NULL`,
+      [sh(UNITS, (u) => detUuid("unit", u.code)), sh(UNITS, (u) => u.code), sh(UNITS, (u) => u.name), sh(UNITS, (u) => u.cycle)]
     );
     const levelCodes = Object.keys(LEVEL_NAMES);
     await client.query(

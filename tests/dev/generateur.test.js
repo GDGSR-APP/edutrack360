@@ -243,9 +243,9 @@ describe("fictif, deterministe, rejouable", () => {
   it("textes REELS du canevas : titre, consigne, couleurs bleu (liste) / jaune (saisie libre)", async () => {
     const wb = await lire(await classeurUnite(laayoune()));
     const ws = wb.getWorksheet("Affectations");
-    expect(ws.getCell("A1").value).toBe("Affectations enseignant – classe – matière  |  2026-2027");
+    expect(ws.getCell("A1").value).toBe("Affectations enseignant â€“ classe â€“ matiÃ¨re  |  2026-2027");
     expect(ws.getCell("A2").value).toBe(
-      "Une ligne par enseignant, classe et matière. Cellules bleues : liste déroulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi."
+      "Une ligne par enseignant, classe et matiÃ¨re. Cellules bleues : liste dÃ©roulante. Cellules jaunes : saisie libre. Supprimer les trois lignes d'exemple avant envoi."
     );
     const argb = (a) => ws.getCell(a).fill?.fgColor?.argb;
     for (const a of ["A8", "B8", "F8", "G8", "B300"]) expect(argb(a)).toBe("FFDDEBF7");
@@ -404,6 +404,9 @@ describe("fictif, deterministe, rejouable", () => {
       expect(cl.filter((c) => !classesLaayoune.has(c[K.classe]))).toHaveLength(1);
       expect(ds.classes.some((c) => c.name === "4AP-Q")).toBe(false); // jamais genere : 4AP-Z existe (petit effectif)
       expect((await m("motif-niveau-incoherent-avec-le-cycle.xlsx")).filter((c) => c[K.niveau] === "2BAC")).toHaveLength(1);
+      const ncl = await m("motif-niveau-incoherent-avec-la-classe.xlsx");
+      expect(ncl.filter((c) => c[K.classe].slice(0, 3) !== c[K.niveau])).toHaveLength(1);
+      expect((await m("avertissement-nom-different-du-referentiel.xlsx")).filter((c) => c[K.nom] === "AUTRE PERSONNE")).toHaveLength(1);
       expect((await m("motif-dates-incoherentes.xlsx")).filter((c) => c[K.fin] && c[K.fin] < c[K.debut])).toHaveLength(1);
       expect((await m("motif-ligne-incomplete.xlsx")).filter((c) => c[K.discipline] === null && c[K.classe] === null)).toHaveLength(1);
       const dbl = (await m("motif-doublon-dans-le-fichier.xlsx")).map((c) => [c[K.matricule], c[K.classe], c[K.discipline], c[K.annee]].join("|"));

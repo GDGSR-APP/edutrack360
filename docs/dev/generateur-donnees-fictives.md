@@ -242,7 +242,7 @@ code_discipline, site, cycle). Tout matricule affecte y figure, plus un enseigna
 limite `enseignant_sans_affectation`) : invisible des vues de perimetre, visible de l'administrateur central.
 
 `infra/dev/sortie/affectations-reconstruits/` (vide a chaque execution, `index.json` avec `motif_vise`) :
-26 classeurs. `motif_vise` vaut un motif de quarantaine, `aucun` (doit etre lu), `fichier_rejete`
+28 classeurs. `motif_vise` vaut un motif de quarantaine, `aucun` (doit etre lu), `fichier_rejete`
 (structure invalide) ou `a_decider` (comportement PAS encore tranche).
 - STRUCTURE : exemples non supprimes / lignes d'exemple SUPPRIMEES (donnees des la ligne 5) / exemples
   ecrases par des donnees ; ligne inseree avant l'en-tete ; ligne d'aide supprimee ; lignes vides

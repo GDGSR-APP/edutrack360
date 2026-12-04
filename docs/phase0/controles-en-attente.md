@@ -191,12 +191,31 @@ UNIQUE), `import_closed_values`, `assignment_import_log` (append-only), vues `v_
 `v_teacher_assignments`, fonctions `preview_assignment_import`, `apply_assignment_import`,
 `load_teacher_referentiel` (seules accordees a app_role ; chacune controle le role elle-meme).
 
-Choix a valider :
-- Les roles sont administres par `edutrack_schema_owner`, pas par `grants_admin_owner` (BYPASSRLS, perimetre fige
-  par un meta-test : l'elargir est une decision de securite).
-- Suppositions flaggees : le cycle d'une unite est deduit du suffixe de son code (`-PRIMAIRE/-COLLEGE/-LYCEE`) ;
-  nom et prenom du fichier ne sont pas verifies contre le referentiel (seul le matricule fait foi) ; un niveau
-  incoherent avec le niveau de la classe n'est pas un motif (seule la coherence niveau/cycle l'est) ;
-  `load_teacher_referentiel` ne supprime jamais un enseignant absent du lot (les departs restent a decider).
+Choix soumis au directeur de projet : voir « Arbitrages du 04/12/2026 » ci-dessous (tous tranches).
 - Piege decouvert : le droit EXECUTE d'une fonction est verifie pour l'APPELANT, pas pour le proprietaire d'une
   vue ; `v_teachers` inline donc le test de role au lieu d'exposer `app_is_central_admin()`.
+
+### Arbitrages du directeur de projet sur la couche base de donnees (04/12/2026)
+
+1. **Proprietaire des fonctions de roles** : `roles_admin_owner` dedie, perimetre minimal, avec meta-test
+   (`meta-roles-admin-owner-perimeter`) et ADR 0004. Sans BYPASSRLS (policies explicites) ; `edutrack_schema_owner`
+   en est membre en `INHERIT FALSE`. A trouver en route : avec l'heritage par defaut, le schema owner pouvait ecrire
+   dans `user_roles` directement par les policies du role ; le test l'a revele.
+2. **Cycle des unites** : colonne `units.cycle`, peuplee explicitement pour les treize unites par la migration,
+   plus aucune deduction depuis le code. Une unite sans cycle declenche le motif `cycle_unite_non_renseigne`
+   (l'import ne devine pas ; ce n'est pas une erreur du fichier mais de l'administration).
+3. **Nom compare au referentiel** : AVERTISSEMENT (jamais un rejet) `nom_different_du_referentiel`, plus
+   `nom_non_renseigne` quand le nom ou le prenom est vide (aucun signal de verification possible). Comparaison
+   insensible a la casse et aux accents. Le rapport ne reproduit aucun nom. A l'ecran : les avertissements doivent
+   etre affiches AVANT le bouton d'application.
+4. **Niveau / classe** : motif `niveau_incoherent_avec_la_classe`, en plus de la coherence niveau/cycle. Hypothese a
+   verifier avant la production : `levels.code` doit valoir le code de niveau du canevas (4AP, 5AP, 6AP, 1AC, 2AC,
+   3AC, TC, 1BAC, 2BAC) ; si les niveaux issus de la source portent d'autres codes, TOUTES les lignes tomberont en
+   quarantaine (bruyamment, pas en silence).
+5. **Departs** : un enseignant est desactive avec une date de fin (`teachers.date_fin`, fonction
+   `set_teacher_end_date`, reversible avec NULL, journal `teacher_status_log` append-only), jamais supprime :
+   trigger qui refuse DELETE et TRUNCATE, y compris pour le superutilisateur. Ses affectations restent rattachees ;
+   le rechargement du referentiel ne le reactive pas. Avertissement non bloquant `enseignant_desactive` quand une
+   affectation commence apres la date de fin (REGLE NON DEMANDEE, ajoutee comme simple signal : a confirmer ou retirer).
+6. Consignes et ligne d'aide : textes inventes conserves avec leur marquage ; l'analyseur les saute.
+7. En attente : l'en-tete reel de la liste officielle des enseignants (l'adaptateur reste en place).

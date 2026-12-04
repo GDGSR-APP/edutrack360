@@ -101,6 +101,23 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grants_admin_owner') AS e
 
 GRANT CREATE ON SCHEMA public TO grants_admin_owner;
 
+-- Ajoute en etape 4 du module A (ADR 0004) : proprietaire des fonctions d'administration des ROLES
+-- applicatifs (user_roles). SANS BYPASSRLS : ses droits passent par des policies explicites, limitees a
+-- user_roles et role_audit_log. N'est PAS edutrack_schema_owner, qui peut supprimer une table : une fonction
+-- SECURITY DEFINER lui appartenant s'executerait avec ce pouvoir. Perimetre fige par
+-- tests/deny/meta-roles-admin-owner-perimeter.test.js.
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'roles_admin_owner') AS exists \gset
+\if :exists
+  \echo 'roles_admin_owner existe deja, ignore.'
+\else
+  CREATE ROLE roles_admin_owner NOLOGIN;
+  -- INHERIT FALSE : l'appartenance suffit pour ALTER ... OWNER TO, mais NE DONNE PAS au schema owner les
+  -- droits ni les policies du role (sinon il ecrirait dans user_roles directement, hors fonctions).
+  GRANT roles_admin_owner TO edutrack_schema_owner WITH INHERIT FALSE;
+\endif
+
+GRANT CREATE ON SCHEMA public TO roles_admin_owner;
+
 -- Ajoute en Phase 7, meme cause mecanique que auth_bootstrap_owner/
 -- grants_admin_owner : edutrack_schema_owner n'a pas BYPASSRLS, et
 -- FORCE ROW LEVEL SECURITY sur classes/periods/grades/student_averages

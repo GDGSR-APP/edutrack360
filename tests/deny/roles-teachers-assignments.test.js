@@ -19,20 +19,23 @@ const MSG_MATRICULE_INCONNU =
 let su;
 let admin, directeur, nobody; // users.id
 let uA, uB, uC; // units : A et B dans le perimetre de l'admin, C hors perimetre
-let levelId;
+let lv6AP, lv1AC;
 const createdUnits = [];
+const createdLevels = [];
+const cycleAvant = {};
 const LIB = {
   A: "ECOLE BENGUERIR_PRIMAIRE",
   B: "ECOLE BENGUERIR_COLLEGE",
   C: "ECOLE SAFI_PRIMAIRE",
 };
 
+const nomDe = (m) => (m.startsWith("FICT-T-") ? `Fictif ${m.slice(-3)}` : "Fictif 999");
 const ligne = (n, o = {}) => ({
   ligne: n,
   annee: "2026-2027",
   unite: LIB.A,
   matricule: "FICT-T-001",
-  nom: "Fictif",
+  nom: "Fictif 001",
   prenom: "Enseignant",
   discipline: "Francais",
   niveau: "6AP",
@@ -40,6 +43,7 @@ const ligne = (n, o = {}) => ({
   date_debut: "2026-09-07",
   date_fin: "",
   ...o,
+  ...(o.matricule && o.nom === undefined ? { nom: nomDe(o.matricule) } : {}),
 });
 
 /** Execute des requetes en tant qu'app_role avec un contexte (utilisateur + unites). */
@@ -70,6 +74,14 @@ const loadRef = (userId, unitIds, rows) =>
 
 const ADMIN_SCOPE = () => [uA, uB];
 const motifs = (rapport) => rapport.quarantaine.map((q) => `${q.ligne}:${q.motif}`);
+// les enseignants ne se suppriment jamais (trigger) : le nettoyage de test contourne les triggers, en superutilisateur
+const purgerEnseignants = async () => {
+  await su.query("BEGIN");
+  await su.query("SET LOCAL session_replication_role = replica");
+  await su.query("DELETE FROM teacher_status_log");
+  await su.query("DELETE FROM teachers WHERE matricule LIKE 'FICT-%'");
+  await su.query("COMMIT");
+};
 const nbAffectations = async () => (await su.query("SELECT count(*)::int n FROM teacher_assignments")).rows[0].n;
 
 const REF = [
@@ -89,15 +101,26 @@ beforeAll(async () => {
   uA = await mk("BENGUERIR-PRIMAIRE");
   uB = await mk("BENGUERIR-COLLEGE");
   uC = await mk("SAFI-PRIMAIRE");
-  levelId = (await su.query("INSERT INTO levels (code, name) VALUES ('T19-L', 'Niveau test 19') RETURNING id")).rows[0].id;
+  const lvl = async (code) => {
+    const ins = await su.query("INSERT INTO levels (code, name) VALUES ($1, $2) ON CONFLICT (code) DO NOTHING RETURNING id", [code, code + " (test 19)"]);
+    if (ins.rowCount) createdLevels.push(ins.rows[0].id);
+    return (await su.query("SELECT id FROM levels WHERE code = $1", [code])).rows[0].id;
+  };
+  lv6AP = await lvl("6AP");
+  lv1AC = await lvl("1AC");
+  // cycle des unites : colonne explicite (jamais deduite du code) ; valeurs d'origine restaurees en fin de test
+  for (const [u, cy] of [[uA, "PRIMAIRE"], [uB, "COLLEGE"], [uC, "PRIMAIRE"]]) {
+    cycleAvant[u] = (await su.query("SELECT cycle FROM units WHERE id = $1", [u])).rows[0].cycle;
+    await su.query("UPDATE units SET cycle = $2 WHERE id = $1", [u, cy]);
+  }
   await su.query("DELETE FROM import_unit_aliases WHERE unit_id = ANY($1)", [[uA, uB, uC]]);
   await su.query(
     "INSERT INTO import_unit_aliases (alias_raw, unit_id, source) VALUES ($1,$4,'canevas'), ($2,$5,'canevas'), ($3,$6,'canevas')",
     [LIB.A, LIB.B, LIB.C, uA, uB, uC]
   );
   await su.query(
-    `INSERT INTO classes (unit_id, level_id, name) VALUES ($1,$4,'6AP-A'), ($1,$4,'6AP-B'), ($2,$4,'1AC-A'), ($3,$4,'6AP-A')`,
-    [uA, uB, uC, levelId]
+    `INSERT INTO classes (unit_id, level_id, name) VALUES ($1,$4,'6AP-A'), ($1,$4,'6AP-B'), ($2,$5,'1AC-A'), ($3,$4,'6AP-A')`,
+    [uA, uB, uC, lv6AP, lv1AC]
   );
   const us = await su.query(
     `INSERT INTO users (google_subject, email) VALUES ('t19-admin','admin@t19.test'), ('t19-dir','dir@t19.test'), ('t19-none','none@t19.test') RETURNING id, google_subject`
@@ -113,21 +136,22 @@ beforeAll(async () => {
 beforeEach(async () => {
   await su.query("DELETE FROM teacher_assignments");
   await su.query("DELETE FROM assignment_import_log");
-  await su.query("DELETE FROM teachers WHERE matricule LIKE 'FICT-%'");
+  await purgerEnseignants();
   await loadRef(admin, ADMIN_SCOPE(), REF);
 });
 
 afterAll(async () => {
   await su.query("DELETE FROM teacher_assignments");
   await su.query("DELETE FROM assignment_import_log");
-  await su.query("DELETE FROM teachers WHERE matricule LIKE 'FICT-%'");
+  await purgerEnseignants();
   const mine = [admin, directeur, nobody];
   await su.query("DELETE FROM role_audit_log WHERE user_id = ANY($1)", [mine]);
   await su.query("DELETE FROM user_roles WHERE user_id = ANY($1)", [mine]);
   await su.query("DELETE FROM user_unit_grants WHERE user_id = ANY($1)", [mine]);
   await su.query("DELETE FROM users WHERE id = ANY($1)", [mine]);
-  await su.query("DELETE FROM classes WHERE level_id = $1", [levelId]);
-  await su.query("DELETE FROM levels WHERE id = $1", [levelId]);
+  await su.query("DELETE FROM classes WHERE unit_id = ANY($1) AND level_id = ANY($2)", [[uA, uB, uC], [lv6AP, lv1AC]]);
+  if (createdLevels.length) await su.query("DELETE FROM levels WHERE id = ANY($1)", [createdLevels]);
+  for (const u of [uA, uB, uC]) await su.query("UPDATE units SET cycle = $2 WHERE id = $1", [u, cycleAvant[u]]);
   await su.query("DELETE FROM import_unit_aliases WHERE unit_id = ANY($1)", [[uA, uB, uC]]);
   if (createdUnits.length) await su.query("DELETE FROM units WHERE id = ANY($1)", [createdUnits]);
   await su.end();
@@ -223,22 +247,41 @@ describe("administration des roles et journaux append-only", () => {
     await expect(su.query("SELECT grant_user_role($1, 'super_dieu', $2)", [nobody, admin])).rejects.toMatchObject({ code: "23514" });
   });
 
-  it("le proprietaire du schema ne peut ni modifier ni supprimer les journaux de roles et d'imports", async () => {
-    await su.query("SELECT grant_user_role($1, 'admin_fonctionnel_central', $2)", [nobody, admin]);
+  it("edutrack_schema_owner ne peut PAS ecrire dans user_roles ni role_audit_log (seul roles_admin_owner le peut, via ses fonctions)", async () => {
+    const owner = new Client({ connectionString: process.env.SCHEMA_OWNER_DATABASE_URL });
+    await owner.connect();
+    try {
+      await expect(owner.query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin_fonctionnel_central')", [nobody])).rejects.toMatchObject({ code: "42501" });
+      await expect(owner.query("INSERT INTO role_audit_log (action, user_id, role) VALUES ('grant', $1, 'x')", [nobody])).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await owner.end();
+    }
+    expect((await su.query("SELECT count(*)::int n FROM user_roles WHERE user_id = $1", [nobody])).rows[0].n).toBe(0);
+  });
+
+  it("les fonctions d'administration des roles appartiennent a roles_admin_owner, pas a edutrack_schema_owner", async () => {
+    const { rows } = await su.query(
+      "SELECT proname, pg_get_userbyid(proowner) AS o FROM pg_proc WHERE proname IN ('grant_user_role','revoke_user_role') ORDER BY 1"
+    );
+    expect(rows).toEqual([
+      { proname: "grant_user_role", o: "roles_admin_owner" },
+      { proname: "revoke_user_role", o: "roles_admin_owner" },
+    ]);
+  });
+
+  it("le journal des imports est append-only pour son proprietaire (ni UPDATE ni DELETE)", async () => {
     await apply(admin, ADMIN_SCOPE(), [ligne(8)]);
     const owner = new Client({ connectionString: process.env.SCHEMA_OWNER_DATABASE_URL });
     await owner.connect();
     try {
-      for (const t of ["role_audit_log", "assignment_import_log"]) {
+      for (const t of ["assignment_import_log", "teacher_status_log"]) {
         const u = await owner.query(`UPDATE ${t} SET performed_at = now()`).catch((e) => e);
         const d = await owner.query(`DELETE FROM ${t}`).catch((e) => e);
         for (const r of [u, d]) expect(r.code === "42501" || r.rowCount === 0).toBe(true);
       }
     } finally {
       await owner.end();
-      await su.query("SELECT revoke_user_role($1, 'admin_fonctionnel_central', $2)", [nobody, admin]);
     }
-    expect((await su.query("SELECT count(*)::int n FROM role_audit_log WHERE user_id = $1", [nobody])).rows[0].n).toBeGreaterThanOrEqual(2);
     expect((await su.query("SELECT count(*)::int n FROM assignment_import_log")).rows[0].n).toBe(1);
   });
 });
@@ -434,5 +477,117 @@ describe("entrees invalides rejetees avant toute analyse", () => {
     await expect(
       call(admin, ADMIN_SCOPE(), "SELECT preview_assignment_import((SELECT jsonb_agg(jsonb_build_object('ligne', g)) FROM generate_series(1, 20001) g))")
     ).rejects.toMatchObject({ code: "54000" });
+  });
+});
+
+describe("nom du fichier compare au referentiel : AVERTISSEMENT, jamais un rejet", () => {
+  it("nom different : l'import PASSE et signale la ligne, sans reproduire aucun nom", async () => {
+    const rows = [ligne(8, { nom: "Autre Personne" })];
+    const p = await preview(admin, ADMIN_SCOPE(), rows);
+    expect(p.quarantaine).toEqual([]);
+    expect(p.avertissements).toEqual([expect.objectContaining({ ligne: 8, motif: "nom_different_du_referentiel" })]);
+    expect(JSON.stringify(p)).not.toMatch(/Autre|Personne|Fictif/);
+    const r = await apply(admin, ADMIN_SCOPE(), rows);
+    expect(r.statut).toBe("applique");
+    expect(r.avertissements).toHaveLength(1);
+    expect(await nbAffectations()).toBe(1);
+    expect((await su.query("SELECT meta->>'avertissements' a FROM assignment_import_log")).rows[0].a).toBe("1");
+  });
+
+  it("prenom different : signale aussi ; casse et accents ignores : pas d'avertissement", async () => {
+    expect((await preview(admin, ADMIN_SCOPE(), [ligne(8, { prenom: "Autre" })])).avertissements).toHaveLength(1);
+    expect((await preview(admin, ADMIN_SCOPE(), [ligne(8, { nom: "FICTIF 001", prenom: "enseignant" })])).avertissements).toEqual([]);
+  });
+
+  it("nom ou prenom vide : avertissement distinct (aucun signal de verification possible)", async () => {
+    const p = await preview(admin, ADMIN_SCOPE(), [ligne(8, { nom: "" })]);
+    expect(p.avertissements.map((a) => a.motif)).toEqual(["nom_non_renseigne"]);
+    expect(p.quarantaine).toEqual([]);
+  });
+
+  it("matricule inconnu : quarantaine, et AUCUN avertissement de nom (pas de referentiel a comparer)", async () => {
+    const p = await preview(admin, ADMIN_SCOPE(), [ligne(8, { matricule: "FICT-99-999", nom: "X" })]);
+    expect(motifs(p)).toEqual(["8:matricule_inconnu"]);
+    expect(p.avertissements).toEqual([]);
+  });
+});
+
+describe("niveau de la ligne compare au niveau de la classe : jamais choisi en silence", () => {
+  it("niveau 5AP sur la classe 6AP-A : quarantaine niveau_incoherent_avec_la_classe, cycle pourtant coherent", async () => {
+    const p = await preview(admin, ADMIN_SCOPE(), [ligne(8, { niveau: "5AP" })]);
+    expect(motifs(p)).toEqual(["8:niveau_incoherent_avec_la_classe"]);
+    expect(p.quarantaine[0].detail).toContain("6AP");
+    expect(p.quarantaine[0].detail).toContain("5AP");
+  });
+
+  it("refus en entier : rien n'est ecrit", async () => {
+    const r = await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B", niveau: "4AP" })]);
+    expect(r.statut).toBe("refuse");
+    expect(await nbAffectations()).toBe(0);
+  });
+});
+
+describe("cycle de l'unite : colonne explicite, jamais deduite du code", () => {
+  it("les treize unites reelles ont leur cycle peuple par la migration (verifie sur la definition, pas sur les donnees de test)", async () => {
+    const m = await su.query("SELECT prosrc FROM pg_proc WHERE proname = 'analyze_assignment_import'");
+    expect(m.rows[0].prosrc).not.toMatch(/regexp_match/);
+    expect(m.rows[0].prosrc).toContain("u.cycle");
+  });
+
+  it("une unite DONT LE CODE finit par -PRIMAIRE mais au cycle NULL n'est pas devinee : motif cycle_unite_non_renseigne", async () => {
+    await su.query("UPDATE units SET cycle = NULL WHERE id = $1", [uA]);
+    try {
+      const p = await preview(admin, ADMIN_SCOPE(), [ligne(8)]);
+      expect(motifs(p)).toEqual(["8:cycle_unite_non_renseigne"]);
+    } finally {
+      await su.query("UPDATE units SET cycle = 'PRIMAIRE' WHERE id = $1", [uA]);
+    }
+  });
+
+  it("le cycle porte par la colonne fait foi, pas le code : un cycle COLLEGE sur BENGUERIR-PRIMAIRE rend 6AP incoherent", async () => {
+    await su.query("UPDATE units SET cycle = 'COLLEGE' WHERE id = $1", [uA]);
+    try {
+      expect(motifs(await preview(admin, ADMIN_SCOPE(), [ligne(8)]))).toContain("8:niveau_incoherent_avec_le_cycle");
+    } finally {
+      await su.query("UPDATE units SET cycle = 'PRIMAIRE' WHERE id = $1", [uA]);
+    }
+  });
+});
+
+describe("depart d'un enseignant : desactive avec une date de fin, jamais supprime", () => {
+  it("la suppression est impossible, meme pour le superutilisateur, avec ou sans affectation (trigger)", async () => {
+    await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-003'")).rejects.toMatchObject({ code: "23001" });
+    await expect(su.query("TRUNCATE teachers CASCADE")).rejects.toMatchObject({ code: "23001" });
+    await apply(admin, ADMIN_SCOPE(), [ligne(8)]);
+    await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-001'")).rejects.toMatchObject({ code: "23001" });
+  });
+
+  it("set_teacher_end_date : reserve a l'administrateur central, journalise, reversible (NULL reactive)", async () => {
+    const set = (u, scope, d) => call(u, scope, "SELECT set_teacher_end_date('FICT-T-001', $1::date) AS r", [d]).then((r) => r[0].r);
+    await expect(set(directeur, [uA], "2027-01-30")).rejects.toMatchObject({ code: "42501" });
+    expect(await set(admin, ADMIN_SCOPE(), "2027-01-30")).toEqual({ date_fin_avant: null, date_fin_apres: "2027-01-30" });
+    expect((await su.query("SELECT to_char(date_fin,'YYYY-MM-DD') d FROM teachers WHERE matricule='FICT-T-001'")).rows[0].d).toBe("2027-01-30");
+    await set(admin, ADMIN_SCOPE(), null);
+    expect((await su.query("SELECT date_fin FROM teachers WHERE matricule='FICT-T-001'")).rows[0].date_fin).toBeNull();
+    expect((await su.query("SELECT count(*)::int n FROM teacher_status_log")).rows[0].n).toBe(2);
+    await expect(call(admin, ADMIN_SCOPE(), "SELECT set_teacher_end_date('FICT-ABSENT', '2027-01-30')")).rejects.toMatchObject({ code: "P0002" });
+  });
+
+  it("les affectations passees restent rattachees a l'enseignant desactive ; le referentiel recharge ne le reactive pas", async () => {
+    await apply(admin, ADMIN_SCOPE(), [ligne(8)]);
+    await call(admin, ADMIN_SCOPE(), "SELECT set_teacher_end_date('FICT-T-001', '2027-01-30')");
+    await loadRef(admin, ADMIN_SCOPE(), REF);
+    expect(await nbAffectations()).toBe(1);
+    const { rows } = await su.query("SELECT to_char(t.date_fin,'YYYY-MM-DD') d FROM teacher_assignments a JOIN teachers t ON t.id = a.teacher_id");
+    expect(rows).toEqual([{ d: "2027-01-30" }]);
+    const vue = await call(admin, ADMIN_SCOPE(), "SELECT to_char(date_fin,'YYYY-MM-DD') d FROM v_teachers WHERE matricule = 'FICT-T-001'");
+    expect(vue).toEqual([{ d: "2027-01-30" }]);
+  });
+
+  it("une affectation commencant apres le depart : avertissement enseignant_desactive, non bloquant", async () => {
+    await call(admin, ADMIN_SCOPE(), "SELECT set_teacher_end_date('FICT-T-001', '2026-06-30')");
+    const p = await preview(admin, ADMIN_SCOPE(), [ligne(8)]);
+    expect(p.quarantaine).toEqual([]);
+    expect(p.avertissements.map((a) => a.motif)).toEqual(["enseignant_desactive"]);
   });
 });

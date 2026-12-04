@@ -114,6 +114,7 @@ const EXPOSED_FUNCTIONS = new Set([
   "preview_assignment_import", // SECURITY DEFINER (migration 19) : controle ELLE-MEME le role admin central (42501 sinon), aucune ecriture ; teste dans roles-teachers-assignments.test.js
   "apply_assignment_import", // SECURITY DEFINER (migration 19) : idem, ecriture tout-ou-rien + journal ; teste dans roles-teachers-assignments.test.js
   "load_teacher_referentiel", // SECURITY DEFINER (migration 19) : idem, charge le referentiel enseignants ; teste dans roles-teachers-assignments.test.js
+  "set_teacher_end_date", // SECURITY DEFINER (migration 19) : desactive/reactive un enseignant (jamais de suppression), controle le role admin central ; teste dans roles-teachers-assignments.test.js
   "find_or_create_user", // SECURITY DEFINER, perimetre teste en detail dans tests/deny/find-or-create-user.test.js (cree/retrouve par google_subject exact, ne touche jamais user_unit_grants)
 ]);
 
@@ -282,7 +283,11 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
 
   afterAll(async () => {
     await superuser.query(`DELETE FROM teacher_assignments WHERE id IN ($1, $2)`, [assignA, assignB]);
+    // les enseignants ne se suppriment jamais (trigger) : nettoyage de test hors triggers
+    await superuser.query("BEGIN");
+    await superuser.query("SET LOCAL session_replication_role = replica");
     await superuser.query(`DELETE FROM teachers WHERE id IN ($1, $2)`, [teacherA, teacherB]);
+    await superuser.query("COMMIT");
     await superuser.query(`DELETE FROM user_roles WHERE user_id IN ($1, $2)`, [userA, userB]);
     await superuser.query(`DELETE FROM user_unit_grants WHERE user_id IN ($1, $2)`, [userA, userB]);
     await superuser.query(`DELETE FROM users WHERE id IN ($1, $2)`, [userA, userB]);
