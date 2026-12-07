@@ -53,8 +53,11 @@
       <section data-testid="rapport" style="margin-top: 1.5rem">
         <h2>Résultat de la vérification</h2>
         <ul>
-          <li>{b.lignes} ligne{b.lignes > 1 ? "s" : ""} de données lue{b.lignes > 1 ? "s" : ""}</li>
-          <li>{sortie.fichier.exemplesIgnores} ligne{sortie.fichier.exemplesIgnores > 1 ? "s" : ""} d'exemple ignorée{sortie.fichier.exemplesIgnores > 1 ? "s" : ""}</li>
+          <li data-testid="decompte">
+            <strong>{sortie.fichier.lignesZone} ligne{sortie.fichier.lignesZone > 1 ? "s" : ""} dans la zone de données
+            · {sortie.fichier.exemplesIgnores} ignorée{sortie.fichier.exemplesIgnores > 1 ? "s" : ""} comme exemple{sortie.fichier.exemplesIgnores > 1 ? "s" : ""}
+            · {b.lignes} lue{b.lignes > 1 ? "s" : ""}</strong>
+          </li>
           <li>{sortie.fichier.datesLuesCommeTexte} date{sortie.fichier.datesLuesCommeTexte > 1 ? "s" : ""} lue{sortie.fichier.datesLuesCommeTexte > 1 ? "s" : ""} comme texte</li>
           {#if sortie.quarantaine.length === 0}
             <li>À créer : <strong>{b.aCreer}</strong> · à mettre à jour : <strong>{b.aMettreAJour}</strong> · inchangées : <strong>{b.inchangees}</strong></li>

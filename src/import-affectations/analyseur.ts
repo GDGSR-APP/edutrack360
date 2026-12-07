@@ -35,6 +35,8 @@ export interface ResultatAnalyse {
   /** numero Excel de la ligne d'aide sautee, ou null */
   ligneAide: number | null;
   exemplesIgnores: number;
+  /** Lignes NON vides de la zone de donnees (ligne d'aide exclue), comptees a part : zone = lues + exemples ignores, sinon le fichier est rejete. */
+  lignesZone: number;
   datesLuesCommeTexte: number;
 }
 
@@ -94,7 +96,7 @@ export function analyserLignes(brutes: readonly LigneBrute[]): ResultatAnalyse {
     throw new FichierRejete("entete_introuvable", `en-tete introuvable dans les ${LIGNES_RECHERCHE_ENTETE} premieres lignes : attendu ${attendu}`);
   }
 
-  const out: ResultatAnalyse = { lignes: [], ligneEntete: idxEntete + 1, ligneAide: null, exemplesIgnores: 0, datesLuesCommeTexte: 0 };
+  const out: ResultatAnalyse = { lignes: [], ligneEntete: idxEntete + 1, ligneAide: null, exemplesIgnores: 0, lignesZone: 0, datesLuesCommeTexte: 0 };
   for (let i = idxEntete + 1; i < brutes.length; i++) {
     const l = brutes[i];
     if (estVide(l)) continue;
@@ -118,6 +120,12 @@ export function analyserLignes(brutes: readonly LigneBrute[]): ResultatAnalyse {
       date_fin: f.iso ?? enTexte(l[IDX_FIN]),
     });
     if (out.lignes.length > MAX_LIGNES) throw new FichierRejete("trop_de_lignes", `plus de ${MAX_LIGNES} lignes de donnees`);
+  }
+  // Decompte INDEPENDANT de la boucle ci-dessus : toutes les lignes non vides sous l'en-tete, moins la ligne d'aide.
+  out.lignesZone = brutes.slice(idxEntete + 1).filter((l) => !estVide(l)).length - (out.ligneAide === null ? 0 : 1);
+  // GARDE DE COHERENCE : une ligne ne disparait jamais en silence. Defaut interne si le decompte ne tombe pas juste.
+  if (out.lignesZone !== out.lignes.length + out.exemplesIgnores) {
+    throw new Error(`analyse incoherente : ${out.lignesZone} lignes dans la zone, ${out.lignes.length} lues + ${out.exemplesIgnores} ignorees`);
   }
   return out;
 }

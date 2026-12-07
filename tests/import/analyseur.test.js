@@ -71,6 +71,13 @@ describe("regles du directeur de projet, sur les classeurs reconstruits", () => 
     expect(r2.exemplesIgnores).toBe(2);
   });
 
+  it("DECOMPTE : zone = ignorees + lues, pour les classeurs a lignes d'exemple (aucune perte silencieuse)", async () => {
+    const nb = async (f) => { const r = await analyserClasseur(reconstruit(f)); return [r.lignesZone, r.exemplesIgnores, r.lignes.length]; };
+    expect(await nb("exemples-non-supprimes.xlsx")).toEqual([9, 3, 6]);
+    expect(await nb("exemples-ecrases-par-des-donnees.xlsx")).toEqual([6, 0, 6]); // les 3 exemples ont ete ECRASES : 6 lignes dans la zone, pas 9
+    expect(await nb("exemples-lignes-supprimees.xlsx")).toEqual([6, 0, 6]);
+  });
+
   it("regle 2 : en-tete retrouve par son contenu (ligne inseree avant), ligne d'aide absente acceptee", async () => {
     const r = await analyserClasseur(reconstruit("ligne-inseree-avant-entete.xlsx"));
     expect(r.ligneEntete).toBe(4);

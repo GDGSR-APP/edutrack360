@@ -81,7 +81,7 @@ export interface RapportApercu {
   type: "rapport";
   /** present SEULEMENT si l'import est applicable (aucune quarantaine, au moins une ligne) */
   jeton: string | null;
-  fichier: { exemplesIgnores: number; datesLuesCommeTexte: number; ligneEntete: number };
+  fichier: { lignesZone: number; exemplesIgnores: number; datesLuesCommeTexte: number; ligneEntete: number };
   base: { lignes: number; aCreer: number; aMettreAJour: number; inchangees: number; raison: string | null };
   quarantaine: LigneRapport[];
   avertissements: LigneRapport[];
@@ -167,7 +167,7 @@ export async function previsualiser(userId: string, octets: Uint8Array | null, o
   return {
     type: "rapport",
     jeton,
-    fichier: { exemplesIgnores: analyse.exemplesIgnores, datesLuesCommeTexte: analyse.datesLuesCommeTexte, ligneEntete: analyse.ligneEntete },
+    fichier: { lignesZone: analyse.lignesZone, exemplesIgnores: analyse.exemplesIgnores, datesLuesCommeTexte: analyse.datesLuesCommeTexte, ligneEntete: analyse.ligneEntete },
     base: resume(rapport),
     quarantaine: rapport.quarantaine.map(lib),
     avertissements: rapport.avertissements.map(lib),
