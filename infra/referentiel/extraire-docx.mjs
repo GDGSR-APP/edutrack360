@@ -94,6 +94,7 @@ const mesures = [
   // Cinq grandeurs requalifiees par le directeur de projet (04/12/2026) : un COMPTAGE n'est pas une estimation, et chacune sert un seuil.
   { code: "seance_terminee", libelle: "Séance menée à terme dans le temps imparti", type: "case", indicateur: "I2", stockage: "json", definition: "Oui si la séance a été menée à son terme dans le temps imparti. Niveau 1 d'I2 : « séance non terminée »." },
   { code: "etapes_cles", libelle: "Étapes clés observées", type: "liste", indicateur: "I1", stockage: "json", grandeur: "Étapes clés de la séance", options: etapes },
+  { code: "objectif_annonce", libelle: "Objectif annoncé", type: "case", indicateur: "I3", stockage: "json", definition: "Oui si l'objectif de la séance est annoncé aux apprenants. Descripteurs des niveaux 1 (« objectif non annoncé ») et 2 d'I3." },
   { code: "reprises_consigne", libelle: "Reprises de la même consigne", type: "compteur", indicateur: "I3", stockage: "json", definition: "Nombre de fois où la même consigne est reprise. Niveau 1 d'I3 : « consigne reprise plus de 2 fois »." },
   { code: "reformulation", libelle: "Reformulation (apprenants interrogés / capables)", type: "ratio", indicateur: "I3", stockage: "json", grandeur: "Taux de reformulation", bornes: { interroges: [3, 5] } },
   { code: "erreurs_contenu", libelle: "Erreurs de contenu non corrigées", type: "compteur", indicateur: "I4", stockage: "json", grandeur: "Erreur de contenu" },
@@ -102,6 +103,7 @@ const mesures = [
   { code: "differenciation", libelle: "Dispositifs de différenciation", type: "compteur", indicateur: "I6", stockage: "json", grandeur: "Dispositif de différenciation" },
   { code: "verifications", libelle: "Moments de vérification", type: "compteur", indicateur: "I7", stockage: "json", grandeur: "Moment de vérification" },
   { code: "reponses_recueillies", libelle: "Apprenants dont la réponse est recueillie", type: "ratio_effectif", indicateur: "I7", stockage: "json", definition: "Nombre d'apprenants dont la réponse est recueillie, rapporté à l'effectif présent. Niveau 2 d'I7 : « au moins 50 % »." },
+  { code: "autoevaluation_pairs", libelle: "Autoévaluation ou évaluation par les pairs", type: "case", indicateur: "I7", stockage: "json", definition: "Oui si l'autoévaluation ou l'évaluation par les pairs est pratiquée. Condition du niveau 4 d'I7." },
   { code: "retroactions", libelle: "Rétroactions spécifiques", type: "compteur", indicateur: "I8", stockage: "json", grandeur: "Rétroaction spécifique" },
   { code: "ajustements", libelle: "Ajustements", type: "compteur", indicateur: "I9", stockage: "json", grandeur: "Ajustement" },
   { code: "questions_haut_niveau", libelle: "Questions de haut niveau", type: "compteur", indicateur: "I10", stockage: "json", grandeur: "Question de haut niveau" },

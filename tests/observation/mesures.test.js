@@ -16,7 +16,7 @@ const complete = (o = {}) => {
     etapes_cles: ["E1", "E2", "E3"], reformulation: { interroges: 4, capables: 3 }, erreurs_contenu: 0, modalites_travail: ["groupe", "collectif"],
     differenciation: 1, verifications: 3, retroactions: 6, ajustements: 2, questions_haut_niveau: 4, questions_total: 12, participation: 18,
     interruptions_discipline: 1,
-    seance_terminee: true, reprises_consigne: 1, supports_differents: 2, reponses_recueillies: 20, initiatives_spontanees: false, ...(o.mesures ?? {}),
+    objectif_annonce: true, autoevaluation_pairs: false, seance_terminee: true, reprises_consigne: 1, supports_differents: 2, reponses_recueillies: 20, initiatives_spontanees: false, ...(o.mesures ?? {}),
   };
   return f;
 };
@@ -86,7 +86,7 @@ describe("brouillon et soumission : le brouillon n'est jamais refuse pour incomp
   it("fiche vide : a la soumission, effectif et toutes les mesures manquent (0 est une valeur, l'absence non)", () => {
     const e = verifierMesures(REF, mesuresVides(), { soumission: true });
     expect(codes(e)).toContain("effectif_requis:effectif_present");
-    for (const m of ["duree_seance_s", "temps_actif", "temps_mort", "tache_sortie", "engagement 1", "engagement 3", "erreurs_contenu", "interruptions_discipline", "etapes_cles", "seance_terminee", "reprises_consigne", "supports_differents", "reponses_recueillies", "initiatives_spontanees"]) expect(codes(e)).toContain(`mesure_manquante:${m}`);
+    for (const m of ["duree_seance_s", "temps_actif", "temps_mort", "tache_sortie", "engagement 1", "engagement 3", "erreurs_contenu", "interruptions_discipline", "etapes_cles", "objectif_annonce", "autoevaluation_pairs", "seance_terminee", "reprises_consigne", "supports_differents", "reponses_recueillies", "initiatives_spontanees"]) expect(codes(e)).toContain(`mesure_manquante:${m}`);
     expect(verifierMesures(REF, complete({ mesures: { erreurs_contenu: 0 } }), { soumission: true })).toEqual([]);
   });
   it("taux d'engagement : moyenne des 3 releves sur l'effectif (lexique)", () => {

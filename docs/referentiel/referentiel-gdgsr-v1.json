@@ -399,13 +399,22 @@
       "definition": "5 étapes de référence : (1) mise en situation et activation des prérequis, (2) annonce de l'objectif, (3) phase de recherche ou d'apprentissage, (4) structuration ou institutionnalisation, (5) évaluation ou synthèse finale."
     },
     {
+      "code": "objectif_annonce",
+      "libelle": "Objectif annoncé",
+      "type": "case",
+      "indicateur": "I3",
+      "stockage": "json",
+      "definition": "Oui si l'objectif de la séance est annoncé aux apprenants. Descripteurs des niveaux 1 (« objectif non annoncé ») et 2 d'I3.",
+      "position": 5
+    },
+    {
       "code": "reprises_consigne",
       "libelle": "Reprises de la même consigne",
       "type": "compteur",
       "indicateur": "I3",
       "stockage": "json",
       "definition": "Nombre de fois où la même consigne est reprise. Niveau 1 d'I3 : « consigne reprise plus de 2 fois ».",
-      "position": 5
+      "position": 6
     },
     {
       "code": "reformulation",
@@ -419,7 +428,7 @@
           5
         ]
       },
-      "position": 6,
+      "position": 7,
       "definition": "Part des apprenants interrogés au hasard (3 à 5) capables de dire ce qu'ils doivent faire et pourquoi."
     },
     {
@@ -428,7 +437,7 @@
       "type": "compteur",
       "indicateur": "I4",
       "stockage": "json",
-      "position": 7,
+      "position": 8,
       "definition": "Erreur scientifique, linguistique (orthographe, grammaire, vocalisation) ou de procédure commise par l'enseignant et non corrigée pendant la séance."
     },
     {
@@ -455,7 +464,7 @@
           "libelle": "Collectif"
         }
       ],
-      "position": 8,
+      "position": 9,
       "definition": "Organisation de la classe : individuel, binôme, groupe, collectif. Comptée lorsqu'elle est effectivement utilisée pour une tâche."
     },
     {
@@ -465,7 +474,7 @@
       "indicateur": "I5",
       "stockage": "json",
       "definition": "Nombre de supports différents utilisés. Niveau 2 d'I5 : « 2 supports différents ».",
-      "position": 9
+      "position": 10
     },
     {
       "code": "differenciation",
@@ -473,7 +482,7 @@
       "type": "compteur",
       "indicateur": "I6",
       "stockage": "json",
-      "position": 10,
+      "position": 11,
       "definition": "Adaptation observable du contenu, de la démarche, du support, de l'aide ou de la production pour un apprenant ou un groupe."
     },
     {
@@ -482,7 +491,7 @@
       "type": "compteur",
       "indicateur": "I7",
       "stockage": "json",
-      "position": 11,
+      "position": 12,
       "definition": "Arrêt explicite pendant lequel l'enseignant recueille la réponse de chaque apprenant ou d'un groupe ciblé (ardoise, cartes-réponses, mini-tâche, questions ciblées)."
     },
     {
@@ -492,7 +501,16 @@
       "indicateur": "I7",
       "stockage": "json",
       "definition": "Nombre d'apprenants dont la réponse est recueillie, rapporté à l'effectif présent. Niveau 2 d'I7 : « au moins 50 % ».",
-      "position": 12
+      "position": 13
+    },
+    {
+      "code": "autoevaluation_pairs",
+      "libelle": "Autoévaluation ou évaluation par les pairs",
+      "type": "case",
+      "indicateur": "I7",
+      "stockage": "json",
+      "definition": "Oui si l'autoévaluation ou l'évaluation par les pairs est pratiquée. Condition du niveau 4 d'I7.",
+      "position": 14
     },
     {
       "code": "retroactions",
@@ -500,7 +518,7 @@
       "type": "compteur",
       "indicateur": "I8",
       "stockage": "json",
-      "position": 13,
+      "position": 15,
       "definition": "Retour qui nomme précisément ce qui est réussi ou à améliorer (« tu as bien isolé la donnée utile ; vérifie l'unité »), par opposition à un jugement global (« bien », « non »). Comptée par tranche de 10 minutes."
     },
     {
@@ -509,7 +527,7 @@
       "type": "compteur",
       "indicateur": "I9",
       "stockage": "json",
-      "position": 14,
+      "position": 16,
       "definition": "Modification de l'enseignement déclenchée par une difficulté observée : nouvelle explication, nouvel exemple, changement de support, regroupement de besoin."
     },
     {
@@ -518,7 +536,7 @@
       "type": "compteur",
       "indicateur": "I10",
       "stockage": "json",
-      "position": 15,
+      "position": 17,
       "definition": "Question qui exige d'expliquer, de justifier, de comparer, d'inférer ou de créer (« pourquoi », « comment le sais-tu », « que se passerait-il si »)."
     },
     {
@@ -528,7 +546,7 @@
       "indicateur": "I10",
       "stockage": "json",
       "a_confirmer": "denominateur de « part des questions de haut niveau » (I10) ; absent du lexique",
-      "position": 16
+      "position": 18
     },
     {
       "code": "participation",
@@ -536,7 +554,7 @@
       "type": "ratio_effectif",
       "indicateur": "I10",
       "stockage": "json",
-      "position": 17,
+      "position": 19,
       "definition": "Part des apprenants ayant pris la parole au moins une fois de manière pertinente pendant la séance."
     },
     {
@@ -546,7 +564,7 @@
       "indicateur": "I11",
       "stockage": "json",
       "a_confirmer": "grandeur citée par le mode de mesure d'I11, absente du lexique (section 8)",
-      "position": 18
+      "position": 20
     },
     {
       "code": "initiatives_spontanees",
@@ -555,7 +573,7 @@
       "indicateur": "I12",
       "stockage": "json",
       "definition": "Oui si des initiatives spontanées (questions, propositions, entraide) sont observées. Niveau 4 d'I12.",
-      "position": 19
+      "position": 21
     },
     {
       "code": "engagement",
@@ -564,7 +582,7 @@
       "indicateur": "I12",
       "stockage": "colonne",
       "nombre": 3,
-      "position": 20,
+      "position": 22,
       "definition": "Moyenne de 3 relevés instantanés (début, milieu, fin de séance) : nombre d'apprenants visiblement occupés à la tâche divisée par l'effectif présent."
     },
     {
@@ -573,7 +591,7 @@
       "type": "ratio_effectif",
       "indicateur": "I13",
       "stockage": "colonne",
-      "position": 21,
+      "position": 23,
       "definition": "Courte tâche individuelle (1 à 3 items, 3 à 5 minutes) proposée en fin de séance et directement liée à l'objectif. Le taux de réussite est la part des apprenants qui la réussissent."
     }
   ],

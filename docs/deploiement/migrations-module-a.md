@@ -1,0 +1,36 @@
+# Déploiement des migrations 19 à 23 (module A) — consignes d'exploitation
+
+Décisions du directeur de projet, 07/12/2026.
+
+## 1. Avant la migration 22 : rejouer `infra/bootstrap-roles.sql`
+Le script contient désormais `app_functions_owner` (propriétaire unique des fonctions d'écriture applicatives). La migration 22
+l'utilise : **le bootstrap doit être rejoué, par un superutilisateur, AVANT `node-pg-migrate up`**, y compris en production.
+Il est idempotent (« existe déjà, ignoré »). Sans lui, la migration 22 échoue (rôle inconnu) et rien n'est modifié.
+
+## 2. Retour arrière : la restauration de la sauvegarde, jamais les `down`
+Pour les migrations **19 à 23**, le retour arrière est **la restauration de la sauvegarde prise avant le déploiement**
+(`infra/restore-database.sh`), pas l'exécution des `down`.
+- `edutrack_schema_owner` n'est membre des rôles propriétaires que sans héritage : il ne peut ni rendre ni supprimer une fonction
+  qui ne lui appartient plus. C'est le but de la migration 22, et ce qui rend son `down` impossible à rendre fidèle.
+- Le `down` de la 22 **échoue volontairement** avec un message explicite (garde `EDUTRACK_DOWN_22_DESTRUCTIF`, réservée aux bases
+  de test jetables). Un `down` qui réussirait supprimerait onze fonctions et laisserait 19 et 21 sans elles : une base cassée
+  que l'on croirait ramenée en arrière.
+- Prendre la sauvegarde (`infra/backup-database.sh`) et vérifier sa restauration (`docker-compose.restore-verify.yml`) avant toute
+  migration de cette série.
+
+## 3. Leçon : une base construite par incréments n'est pas une base construite à neuf
+Les migrations 10 à 19 faisaient `ALTER FUNCTION … OWNER TO <propriétaire dédié>` puis `REVOKE`/`GRANT` en tant que
+`edutrack_schema_owner`. Quand ce dernier est devenu membre de ces rôles **sans héritage** (commit `3ddf4d8`), ces `REVOKE`/`GRANT`
+sont devenus des **no-op silencieux** : PostgreSQL n'émet qu'un avertissement. Sur une base **neuve**, `PUBLIC` gardait `EXECUTE` et
+le vrai destinataire (`app_role`, `etl_loader_role`…) ne l'avait pas. Les bases existantes, construites avant, étaient correctes :
+**rien ne le montrait**. Deux `DROP FUNCTION` des migrations 12 et 17 échouaient aussi sur base neuve.
+Détecté en reconstruisant la base de test ; corrigé par la migration 23 (droits rejoués sous le rôle propriétaire, idempotente) et
+`SET LOCAL ROLE` dans 12 et 17.
+
+À retenir :
+- **Toute modification de la mécanique de rôles ou de droits se vérifie sur une base reconstruite à neuf**, pas seulement sur la base
+  de développement qui a accumulé les incréments.
+- Un `REVOKE`/`GRANT` exécuté par un rôle qui n'est pas propriétaire ne signale pas d'erreur : seuls des **tests sur l'état final**
+  (méta-tests des droits) le détectent, pas la lecture des migrations.
+- La CI (`.github/workflows/ci.yml`) construit une base neuve à chaque exécution (conteneur Postgres vierge, bootstrap des rôles,
+  `node-pg-migrate up`) puis joue `tests/deny` et `tests/auth`, méta-tests compris : c'est la configuration qui aurait échoué.

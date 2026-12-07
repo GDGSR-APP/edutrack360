@@ -89,6 +89,11 @@ exports.up = (pgm) => {
 // le role proprietaire, puis rend droits et policies. A enchainer avec les down de 21 et 19 ; un down de 22 seul laisse 19 et 21
 // sans leurs fonctions (voulu, documente).
 exports.down = (pgm) => {
+  // ECHEC VOLONTAIRE (directeur de projet, 07/12/2026) : le retour arriere de 19 a 23 est la RESTAURATION DE LA SAUVEGARDE, pas les down.
+  // Ce down supprimerait onze fonctions applicatives et laisserait 19 et 21 sans elles : une base cassee que l'on croirait ramenee en arriere.
+  if (process.env.EDUTRACK_DOWN_22_DESTRUCTIF !== "oui-test-jetable") {
+    throw new Error("down de la migration 22 REFUSE : il supprime les fonctions applicatives (import, observations) et ne rend pas la propriete. Retour arriere = restauration de la sauvegarde (docs/deploiement/migrations-module-a.md). Base de test jetable uniquement : EDUTRACK_DOWN_22_DESTRUCTIF=oui-test-jetable.");
+  }
   pgm.sql(`
     SET LOCAL ROLE app_functions_owner;
     ${FONCTIONS.map((f) => `DROP FUNCTION IF EXISTS ${f};`).join("\n    ")}
