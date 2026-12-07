@@ -41,7 +41,9 @@ done
 [ $manquantes = 0 ] && pass "chaque fichier de migrations/ est enregistre exactement une fois"
 # Meme critere que tests/deny/meta-rls-coverage.test.js : toute table a unit_id a la RLS activee ET forcee.
 check "tables a unit_id sans RLS forcee = 0"   "$(psql_db "select count(*) from pg_class c join pg_attribute a on a.attrelid=c.oid and a.attname='unit_id' where c.relkind='r' and c.relnamespace='public'::regnamespace and (not c.relrowsecurity or not c.relforcerowsecurity)")" 0
-check "tables a unit_id + RLS forcee = les 10 attendues"   "$(psql_db "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_attribute a on a.attrelid=c.oid and a.attname='unit_id' where c.relkind='r' and c.relnamespace='public'::regnamespace and c.relrowsecurity and c.relforcerowsecurity")"   "classes,grades,grant_audit_log,import_unit_aliases,observations,periods,source_unit_mappings,student_averages,teacher_assignments,user_unit_grants"
+# PAS de liste ecrite a la main (elle declenchait une fausse alerte a chaque table ajoutee) : le critere ci-dessus derive du catalogue.
+# Garde-fou de la detection : il existe au moins une table a unit_id (sinon le controle precedent passerait a vide).
+check "tables a unit_id + RLS forcee : au moins une (la detection voit quelque chose)"   "$(psql_db "select (count(*) > 0)::text from pg_class c join pg_attribute a on a.attrelid=c.oid and a.attname='unit_id' where c.relkind='r' and c.relnamespace='public'::regnamespace and c.relrowsecurity and c.relforcerowsecurity")"   "true"
 check "store : table student_code_mapping presente" "$(psql_st "select count(*) from information_schema.tables where table_name='student_code_mapping'")" 1
 check "store : fonction get_or_create_student_code presente" "$(psql_st "select count(*) from pg_proc where proname='get_or_create_student_code'")" 1
 check "conteneurs de taches uniques termines avec code 0" \
