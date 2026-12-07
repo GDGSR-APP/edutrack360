@@ -22,8 +22,13 @@
     {#if dedans.length === 0}<p>Aucune unité : aucune donnée n'est visible.</p>{/if}
 
     <p data-testid="hors-perimetre" style="color: #666; border-left: 4px solid #bbb; padding-left: .75rem">
-      <strong>{dehors} autre{dehors > 1 ? "s" : ""} unité{dehors > 1 ? "s" : ""} du réseau : hors de votre périmètre.</strong><br />
-      Aucune donnée, aucun nom, aucune classe de ces unités n'est visible pour ce compte.
+      {#if dedans.length === 0}
+        <strong>Les {dehors} unité{dehors > 1 ? "s" : ""} du réseau sont hors de votre périmètre.</strong><br />
+        Aucune donnée, aucun nom, aucune classe d'aucune unité n'est visible pour ce compte.
+      {:else}
+        <strong>{dehors} autre{dehors > 1 ? "s" : ""} unité{dehors > 1 ? "s" : ""} du réseau : hors de votre périmètre.</strong><br />
+        Aucune donnée, aucun nom, aucune classe de ces unités n'est visible pour ce compte.
+      {/if}
     </p>
 
     <form method="POST" action="?/logout"><button type="submit">Se déconnecter</button></form>
