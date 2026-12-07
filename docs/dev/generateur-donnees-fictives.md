@@ -148,6 +148,12 @@ compte avant le premier login de dev) et SameSite dans un navigateur reel.
   l'ecran futur n'aura qu'a appeler les memes fonctions. Ce sont des **amorcages**, pas des outils : a supprimer au fur et a
   mesure que l'ecran correspondant est livre. Tout nouveau script d'administration s'ajoute a cette liste, pas a une
   nouvelle section de dette.
+  Entrees de la liste a ce jour : `donner-role.sh` (roles evaluateur, direction pedagogique, cellule centrale) et
+  `voir-perimetre-enseignants.sh` (demonstration lecture seule, 07/12/2026).
+- **MANQUE DU MODULE A (pas seulement du dev) : aucune vue sur le referentiel des enseignants.** L'administrateur fonctionnel
+  central tient ce referentiel : il lui faut un ecran de consultation (decision du directeur de projet, 07/12/2026), qui rendra
+  `voir-perimetre-enseignants.sh` inutile. Les enseignants sans affectation y seront visibles de lui seul (v_teachers). L'ecran
+  de preparation d'observation, lui, ne couvrira que les enseignants AFFECTES.
 
 ### Preuve que le test CSRF peut echouer (`tests/portail/csrf-production.test.js`)
 
