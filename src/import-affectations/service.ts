@@ -85,10 +85,13 @@ export interface RapportApercu {
   base: { lignes: number; aCreer: number; aMettreAJour: number; inchangees: number; raison: string | null };
   quarantaine: LigneRapport[];
   avertissements: LigneRapport[];
+  /** Message pour l'ADMINISTRATEUR quand 100 % des lignes echouent sur la resolution d'unite ; jamais un nom d'unite ni un compte du reseau. */
+  signalConfiguration: string | null;
 }
 export interface ResultatApplication {
   type: "resultat";
   statut: "applique" | "refuse";
+  signalConfiguration?: null; // propre a l'apercu ; present ici pour que le gabarit lise le meme champ
   base: RapportApercu["base"];
   quarantaine: LigneRapport[];
   avertissements: LigneRapport[];
@@ -106,6 +109,10 @@ const resume = (r: RapportBase) => ({
   inchangees: r.inchangees,
   raison: r.raison ?? null,
 });
+
+/** Texte du signal : ne dit RIEN du reseau (ni nombre, ni noms d'unites, ni contenu de la table d'alias). */
+export const SIGNAL_CONFIGURATION = (n: number) =>
+  `Les ${n} lignes du fichier échouent toutes sur la reconnaissance de l'établissement. Si ce canevas est légitime, la cause est probablement un défaut de configuration du portail (correspondances d'établissements non alimentées), et non le fichier : prévenir l'administrateur technique avant de renvoyer quoi que ce soit aux directeurs.`;
 
 export function refusFichier(code: string, detail = ""): RefusFichier {
   const c = CODE_REFUS_VERS_CONSIGNE[code] ?? CODE_REFUS_VERS_CONSIGNE.lecture;
@@ -154,6 +161,9 @@ export async function previsualiser(userId: string, octets: Uint8Array | null, o
       expire: maintenant + DUREE_JETON_MS,
     });
   }
+  // La regle 4 rend une table d'alias VIDE indiscernable d'un mauvais fichier (meme message pour « inconnu » et « hors perimetre »).
+  // Quand TOUTES les lignes echouent pour ce seul motif, l'administrateur est prevenu que la configuration est probablement en cause.
+  const toutesSurUnite = rapport.lignes > 0 && rapport.quarantaine.length === rapport.lignes && rapport.quarantaine.every((q) => q.motif === "unite_inconnue");
   return {
     type: "rapport",
     jeton,
@@ -161,6 +171,7 @@ export async function previsualiser(userId: string, octets: Uint8Array | null, o
     base: resume(rapport),
     quarantaine: rapport.quarantaine.map(lib),
     avertissements: rapport.avertissements.map(lib),
+    signalConfiguration: toutesSurUnite ? SIGNAL_CONFIGURATION(rapport.lignes) : null,
   };
 }
 

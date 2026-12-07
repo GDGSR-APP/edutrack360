@@ -13,8 +13,18 @@ bash infra/dev/verifier-dev.sh                       # migrations + isolation (3
 
 # 2. Generer les donnees fictives (rejouable, sans doublon)
 docker compose -f infra/dev/docker-compose.dev.yml --profile donnees run --rm --build generateur --evaluations
-bash infra/dev/verifier-donnees.sh                   # structure + cas limites (18 controles)
+bash infra/dev/verifier-donnees.sh                   # structure + cas limites + alias d'import
+
+# 3. AMORCAGES DE REFERENCE, apres le generateur (les unites n'existent qu'apres lui). Sans eux, /admin/import rejette
+#    TOUT fichier legitime (« Etablissement inconnu ou hors perimetre ») : la table import_unit_aliases est vide apres les migrations.
+docker exec -i -e PGPASSWORD=edutrack_super_dev_local_only edutrack-dev-base-applicative   psql -U edutrack_super_dev -d edutrack_dev -v ON_ERROR_STOP=1 -q < infra/seeds/import-unit-aliases.sql   # 13 unites x 3 alias, idempotent
+bash infra/dev/publier-referentiel-observation.sh    # referentiel d'observation versionne
+bash infra/dev/verifier-donnees.sh                   # a rejouer : controle desormais les alias ET la resolution des 13 libelles
 ```
+
+**Reconstruction a neuf = `down -v`, `up --build`, generateur, amorcages (etape 3), verifications.** Le seed d'alias n'est PAS
+une migration (il depend des unites, que seul le generateur cree) : l'oublier laisse `verifier-dev.sh` au vert sur une base ou
+l'import ne peut pas fonctionner ; c'est `verifier-donnees.sh` qui le detecte.
 
 Options : `--classes-par-niveau=N` (defaut 1), `--eleves-par-classe=N`
 (defaut 12, minimum 6), `--graine=TEXTE`, `--evaluations` (exporte le detail

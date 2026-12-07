@@ -37,6 +37,13 @@ check "chaque classeur contient 3 onglets (Consignes, Affectations, Listes)" "$k
 check "referentiel des enseignants fictif (en-tete a 8 colonnes)" "$(head -1 infra/dev/sortie/referentiel-enseignants.csv | awk -F';' '{print NF}')" 8
 check "referentiel : un enseignant sans affectation + un enseignant dans deux unites (cas limites)" "$(grep -c -E '"enseignant_sans_affectation"|"enseignant_deux_unites"' infra/dev/sortie/cas-limites.json)" 2
 check "referentiel : uniquement des identites fictives" "$(tail -n +2 infra/dev/sortie/referentiel-enseignants.csv | cut -d';' -f1 | grep -vc '^FICT-')" 0
+echo "=== Alias d'import (sans eux, l'import rejette TOUT fichier legitime : « etablissement inconnu ») ==="
+check "chaque unite a ses 3 alias (canevas, dim_classes, dim_etablissement)" "$(q "select count(*) from units u where (select count(distinct a.source) from import_unit_aliases a where a.unit_id=u.id) <> 3")" 0
+# libelles lus DANS les 13 classeurs (meme analyseur que l'ecran), puis resolus par la fonction reelle, sous app_role, perimetre = toutes les unites
+libelles=$(node infra/dev/libelles-canevas.mjs 2>/dev/null)
+check "libelles distincts lus dans les classeurs = nombre d'unites" "$(echo "$libelles" | grep -c .)" "$(q "select count(*) from units")"
+arr=$(echo "$libelles" | sed "s/'/''/g; s/.*/'&'/" | paste -sd, -)
+check "resolve_import_unit reconnait chaque libelle du canevas (sous app_role)" "$(q "begin; select set_config('app.current_unit_ids', (select string_agg(id::text, ',') from units), true) is not null; select set_config('app.current_user_id', '00000000-0000-0000-0000-00000000a11a', true) is not null; set local role app_role; select count(*) filter (where resolve_import_unit(l) is not null) from unnest(array[$arr]) l; rollback;" | grep -E "^[0-9]+$" | tail -1)" "$(echo "$libelles" | grep -c .)"
 echo "=== Fictif ==="
 check "aucune colonne nominative dans grades/student_averages" "$(q "select count(*) from information_schema.columns where table_name in ('grades','student_averages') and column_name ~ '(nom|name|massar|prenom|birth|naissance)'")" 0
 check "etl_load_runs vide (rien n'a transite par l'ETL)" "$(q "select count(*) from etl_load_runs")" 0

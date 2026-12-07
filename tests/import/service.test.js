@@ -162,6 +162,28 @@ describe("QUARANTAINE DE LIGNE != REFUS DE FICHIER", () => {
     expect(await nbAffectations()).toBe(0);
   });
 
+  it("SIGNAL DE CONFIGURATION : 100 % des lignes en echec sur la resolution d'unite => l'administrateur est prevenu, sans rien reveler du reseau", async () => {
+    const inconnue = (n) => { const c = cellules(n); c[1] = "ECOLE INEXISTANTE_PRIMAIRE"; return c; };
+    const r = await previsualiser(admin, await classeur([inconnue(8), inconnue(9, { matricule: "FICT-S-002" })]));
+    expect(r.quarantaine.map((q) => q.motif)).toEqual(["unite_inconnue", "unite_inconnue"]);
+    expect(r.quarantaine[0].libelle).toBe("Établissement inconnu ou hors périmètre"); // le message du directeur est inchange
+    expect(r.signalConfiguration).toMatch(/probablement un défaut de configuration/);
+    expect(r.signalConfiguration).not.toMatch(/BENGUERIR|INEXISTANTE|alias|13/i); // rien du reseau
+    // table d'alias reellement vide : meme signal
+    await su.query("DELETE FROM import_unit_aliases WHERE unit_id = $1", [uA]);
+    const vide = await previsualiser(admin, await classeur([cellules(8), cellules(9, { matricule: "FICT-S-002" })]));
+    expect(vide.signalConfiguration).not.toBeNull();
+    await su.query("INSERT INTO import_unit_aliases (alias_raw, unit_id, source) VALUES ($1, $2, 'canevas')", [LIB, uA]);
+  });
+  it("pas de signal quand UNE SEULE ligne echoue sur l'unite, ou quand l'echec a un autre motif", async () => {
+    const inconnue = cellules(9, { matricule: "FICT-S-002" }); inconnue[1] = "ECOLE INEXISTANTE_PRIMAIRE";
+    expect((await previsualiser(admin, await classeur([cellules(8), inconnue]))).signalConfiguration).toBeNull();
+    const autre = await previsualiser(admin, await classeur([cellules(8, { matricule: "FICT-S-999" })]));
+    expect(autre.quarantaine[0].motif).toBe("matricule_inconnu");
+    expect(autre.signalConfiguration).toBeNull();
+    expect((await previsualiser(admin, await classeur([cellules(8)]))).signalConfiguration).toBeNull(); // fichier sain
+  });
+
   it("refus de fichier : type refus_fichier (jamais rapport), code, consigne, aucune ligne examinee", async () => {
     const poubelle = Buffer.from("ceci n'est pas un classeur Excel, mais du texte quelconque assez long");
     const r = await previsualiser(admin, poubelle);

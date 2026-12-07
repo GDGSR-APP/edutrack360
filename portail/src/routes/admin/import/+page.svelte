@@ -66,6 +66,12 @@
 
     {#if sortie.quarantaine.length > 0}
       <!-- QUARANTAINE DE LIGNE : le fichier est lisible ; ces lignes sont à corriger. -->
+      {#if sortie.signalConfiguration}
+        <section data-testid="signal-configuration" role="alert" style="border: 3px solid #a00; background: #fdecea; padding: 1rem; margin-top: 1rem">
+          <h2 style="margin-top: 0; color: #a00">Probable défaut de configuration, pas de fichier</h2>
+          <p>{sortie.signalConfiguration}</p>
+        </section>
+      {/if}
       <section data-testid="quarantaine" role="alert" style="margin-top: 1rem; border: 3px solid #c60; background: #fff3e0; padding: 1rem">
         <h2 style="margin-top: 0; color: #a50">⚠ {sortie.quarantaine.length} ligne{sortie.quarantaine.length > 1 ? "s" : ""} à corriger — rien n'est importé</h2>
         <p><strong>À faire :</strong> corriger ces lignes dans le fichier (numéros de ligne Excel), puis le renvoyer. L'import est « tout ou rien ».</p>
