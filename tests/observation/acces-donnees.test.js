@@ -107,6 +107,31 @@ describe("cycle complet par les fonctions d'acces", () => {
   });
 });
 
+describe("frontiere : aucun objet Date ne traverse la couche d'acces", () => {
+  it.each(["saisie_le", "maj_le"])("%s est une chaine ISO 8601 (lecture unitaire)", async (champ) => {
+    const c = await nouvelle();
+    const o = await lireObservation(U.eval, c.id);
+    expect(typeof o[champ]).toBe("string");
+    expect(new Date(o[champ]).toISOString()).toBe(o[champ]);
+  });
+  it("date_seance est une chaine AAAA-MM-JJ", async () => {
+    const c = await nouvelle();
+    expect((await lireObservation(U.eval, c.id)).date_seance).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("valide_le : chaine ISO apres validation, null avant", async () => {
+    const c = await nouvelle();
+    expect((await lireObservation(U.eval, c.id)).valide_le).toBeNull();
+    const s = await enregistrerObservation(U.eval, c.id, c.revision, COHERENT);
+    await valider(c.id, s.revision);
+    expect(typeof (await lireObservation(U.eval, c.id)).valide_le).toBe("string");
+  });
+  it("la liste normalise aussi", async () => {
+    const l = await listerObservations(U.eval);
+    expect(l.length).toBeGreaterThan(0);
+    expect(l.filter((o) => typeof o.maj_le !== "string").length).toBe(0);
+  });
+});
+
 describe("erreurs de la base traduites en causes typees", () => {
   it("revision perimee -> conflit ; cle hors liste blanche -> invalide ; modification apres validation -> etat", async () => {
     const c = await nouvelle();

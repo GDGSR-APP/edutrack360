@@ -15,6 +15,8 @@ dotenv.config({ path: ".env.test" });
 import { evaluerFiche } from "../../src/observation/calcul.ts";
 import { creerObservation, enregistrerObservation, lireObservation, ErreurObservation } from "../../src/data-access/observation.ts";
 import { traiterSoumission } from "../../src/observation/soumission.ts";
+import { traiterEnregistrement, CHAMPS_ENREGISTRABLES } from "../../src/observation/enregistrement.ts";
+import { etatVide, construirePatch } from "../../src/observation/fiche.ts";
 
 const DOC = JSON.parse(readFileSync("docs/referentiel/referentiel-gdgsr-v1.json", "utf8"));
 const VERSION = "TEST-SOUM-23-" + Date.now();
@@ -150,6 +152,72 @@ describe("message de refus lu par l'utilisateur", () => {
   it("aucun identifiant technique dans le message ni dans le detail", async () => {
     const e = await refus({ effectif_present: 30, duree_seance_s: 100, temps_actif_s: 80, temps_mort_s: 80 });
     for (const t of [e.message, ...e.details]) expect(t).not.toMatch(/[a-z]+_[a-z_]+|engagement [0-9]/);
+  });
+});
+
+describe("enregistrement continu (?/enregistrer)", () => {
+  const nouvelle = async () => {
+    const id = crypto.randomUUID();
+    const c = await creerObservation(eval_, { id, classId: cls, teacherId: teacher, discipline: "Francais", mode: "differe", dateSeance: hier, horaire: "09:00" });
+    return { id, revision: c.revision };
+  };
+  const enregistrer = (id, revision, patch) => traiterEnregistrement(eval_, formulaire({ id, revision: String(revision), patch: typeof patch === "string" ? patch : JSON.stringify(patch) }));
+  const erreur = (p) => p.then(() => null, (e) => e);
+
+  it("un patch valide est enregistre : la revision avance et l'horodatage du serveur est une chaine ISO", async () => {
+    const { id, revision } = await nouvelle();
+    const r = await enregistrer(id, revision, { effectif_present: 28 });
+    expect(r.revision).toBe(revision + 1);
+    expect(typeof r.maj_le).toBe("string");
+    expect(Number.isNaN(new Date(r.maj_le).getTime())).toBe(false);
+    expect((await lireObservation(eval_, id)).effectif_present).toBe(28);
+  });
+  it("une fiche vierge n'ecrit AUCUNE mesure : « absent n'est pas 0 »", async () => {
+    const { id, revision } = await nouvelle();
+    await enregistrer(id, revision, construirePatch(etatVide()));
+    const o = await lireObservation(eval_, id);
+    expect(o.mesures).toEqual({});
+    for (const c of ["effectif_present", "duree_seance_s", "temps_actif_s", "temps_mort_s", "engages_1", "reussites_sortie"]) expect(o[c], c).toBeNull();
+  });
+  it("une fiche remplie par l'ecran passe la validation du serveur, de bout en bout", async () => {
+    const { id, revision } = await nouvelle();
+    const e = etatVide();
+    Object.assign(e, { effectif_present: 30, duree_seance_s: 3000, temps_actif_s: 2000, temps_mort_s: 600, engages: [20, 25, 27], reussites_sortie: 22, mesures: MESURES, positionnement: POS });
+    const r = await enregistrer(id, revision, construirePatch(e));
+    await traiterSoumission(eval_, formulaire({ id, revision: String(r.revision) }));
+    expect((await lireObservation(eval_, id)).statut).toBe("valide");
+  });
+  it.each([["horaire", { horaire: "10:00" }], ["date_seance", { date_seance: "2026-01-01" }], ["un champ inconnu", { statut: "valide" }], ["resultat", { resultat: { score: 100 } }]])(
+    "%s : refuse (champ non modifiable depuis l'ecran)", async (_n, patch) => {
+      const { id, revision } = await nouvelle();
+      expect(await erreur(enregistrer(id, revision, patch))).toMatchObject({ cause: "invalide" });
+    });
+  it("la liste des champs enregistrables n'inclut ni la date, ni l'heure, ni le statut, ni le resultat", () => {
+    for (const k of ["horaire", "date_seance", "statut", "resultat", "mode", "revision"]) expect(CHAMPS_ENREGISTRABLES.has(k), k).toBe(false);
+  });
+  it.each([["effectif a 0", { effectif_present: 0 }], ["duree negative", { temps_actif_s: -5 }], ["engage negatif", { engages_1: -1 }]])(
+    "%s : refuse par la base (23514), rien n'est enregistre", async (_n, patch) => {
+      const { id, revision } = await nouvelle();
+      expect(await erreur(enregistrer(id, revision, patch))).toMatchObject({ cause: "invalide", codePg: "23514" });
+      expect((await lireObservation(eval_, id)).revision).toBe(revision);
+    });
+  it.each([["JSON illisible", "{pas du json"], ["un tableau", "[]"], ["null", "null"], ["une chaine", '"x"']])("patch %s : refuse", async (_n, brut) => {
+    const { id, revision } = await nouvelle();
+    expect(await erreur(enregistrer(id, revision, brut))).toMatchObject({ cause: "invalide" });
+  });
+  it("revision perimee : conflit EV001, rien n'est ecrase", async () => {
+    const { id, revision } = await nouvelle();
+    await enregistrer(id, revision, { effectif_present: 20 });
+    expect(await erreur(enregistrer(id, revision, { effectif_present: 99 }))).toMatchObject({ cause: "conflit", codePg: "EV001" });
+    expect((await lireObservation(eval_, id)).effectif_present).toBe(20);
+  });
+  it("fiche validee : etat (55006), lecture seule", async () => {
+    const { id, revision } = await brouillon();
+    await traiterSoumission(eval_, formulaire({ id, revision: String(revision) }));
+    expect(await erreur(enregistrer(id, revision + 1, { effectif_present: 5 }))).toMatchObject({ cause: "etat" });
+  });
+  it.each([["identifiant", { id: "pas-un-uuid", revision: "1" }], ["revision", { id: "2f1c0a6e-5b0c-4d57-9c40-8d8a1e6f9b01", revision: "abc" }]])("%s mal forme : refuse avant toute ecriture", async (_n, champs) => {
+    expect(await erreur(traiterEnregistrement(eval_, formulaire({ ...champs, patch: "{}" })))).toMatchObject({ cause: "invalide" });
   });
 });
 

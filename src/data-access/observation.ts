@@ -139,6 +139,17 @@ export const deciderReouverture = (userId: string, id: string, autorise: boolean
   appeler<{ id: string; statut: Statut; autorise: boolean; revision?: number }>(userId, "SELECT decide_observation_reopening($1, $2, $3) AS r", [id, autorise, commentaire]);
 
 /** Observations visibles de l'appelant (auteur, ou habilitation + perimetre : la vue l'applique). */
+/**
+ * Les colonnes timestamptz et date arrivent du pilote pg sous forme d'objets Date alors que leur type declare est une chaine
+ * (meme defaut que date_seance, corrige en SQL) : on les NORMALISE ici, a la frontiere, en ISO 8601. Aucun Date ne traverse la couche d'acces.
+ */
+const INSTANTS = ["saisie_le", "maj_le", "valide_le"] as const;
+function normaliser<T extends object>(ligne: T): T {
+  const r = ligne as Record<string, unknown>;
+  for (const k of INSTANTS) if (r[k] instanceof Date) r[k] = (r[k] as Date).toISOString();
+  return ligne;
+}
+
 export async function listerObservations(userId: string): Promise<ObservationResume[]> {
   return withAuthenticatedContext(userId, async (client) => {
     const { rows } = await client.query<ObservationResume>(
@@ -148,7 +159,7 @@ export async function listerObservations(userId: string): Promise<ObservationRes
          LEFT JOIN v_classes c ON c.id = o.class_id
         ORDER BY o.maj_le DESC LIMIT 500`
     );
-    return rows;
+    return rows.map(normaliser);
   });
 }
 
@@ -162,7 +173,7 @@ export async function lireObservation(userId: string, id: string): Promise<Obser
         WHERE o.id = $1`,
       [id]
     );
-    return rows[0] ?? null;
+    return rows[0] ? normaliser(rows[0]) : null;
   });
 }
 

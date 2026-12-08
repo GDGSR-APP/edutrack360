@@ -2,8 +2,11 @@
   import { resolve } from "$app/paths";
   import { enhance } from "$app/forms";
   import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
+  import EditeurFiche from "#lib/EditeurFiche.svelte";
   let { data, form } = $props();
   const o = $derived(data.o);
+  // construit en script : une espace en tete de bloc {#if} serait supprimee par le compilateur (« 2026à 15 h 40 »)
+  const quand = $derived(`${formaterDate(o.date_seance)}${formaterHoraire(o.horaire) ? ` à ${formaterHoraire(o.horaire)}` : ""}`);
 </script>
 
 <svelte:head><title>Fiche d'observation — EduTrack360</title></svelte:head>
@@ -12,7 +15,7 @@
   <p><a href={resolve("/observations")}>← Observations</a></p>
   <h1>{o.enseignant ?? "Enseignant"} · {o.discipline} · {o.classe ?? "—"}</h1>
   <p class="note">
-    Séance du {formaterDate(o.date_seance)}{#if formaterHoraire(o.horaire)} à {formaterHoraire(o.horaire)}{/if} · {o.mode === "direct" ? "saisie en direct" : "saisie en différé"} ·
+    Séance du {quand} · {o.mode === "direct" ? "saisie en direct" : "saisie en différé"} ·
     <b data-testid="statut">{o.statut === "valide" ? "Validée (lecture seule)" : "Brouillon"}</b>
     {#if o.hors_delai}<span class="badge">hors délai 48 h</span>{/if}
   </p>
@@ -46,16 +49,14 @@
         <button type="submit" name="decision" value="refuser">Refuser</button>
       </form>
     {/if}
-  {:else if data.mienne}
-    <p class="note">L'écran de saisie (mesures, chronomètres, positionnement) arrive au lot suivant. La fiche enregistrée peut déjà être soumise : le serveur la contrôle et calcule le résultat.</p>
-    <form method="POST" action="?/soumettre">
-      <input type="hidden" name="id" value={o.id} />
-      <input type="hidden" name="revision" value={o.revision} />
-      <button type="submit" class="grand">Valider la fiche</button>
-    </form>
-  {:else}
+  {:else if !data.mienne}
     <p class="note">Brouillon d'un autre évaluateur : lecture seule.</p>
   {/if}
+
+  <!-- la fiche en entier, en lecture seule si elle est validee ou n'est pas la sienne ; remontee a chaque changement d'etat reel -->
+  {#key `${o.id}:${o.revision}:${o.statut}`}
+    <EditeurFiche {o} referentiel={data.referentiel} editable={data.mienne && o.statut === "brouillon"} />
+  {/key}
 </main>
 
 <style>
@@ -67,5 +68,4 @@
   .score { font-size: 2rem; font-weight: 700; }
   label { display: block; margin: .8rem 0; font-weight: 600; }
   textarea { display: block; width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: .6rem; }
-  .grand { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.05rem; }
 </style>
