@@ -58,4 +58,4 @@ du portail avec ses dépendances (`read-excel-file`, `fflate`, installées par `
 
 - Pas de CSP posée aujourd'hui (voir `docs/dev/generateur-donnees-fictives.md`) : à traiter avant la production.
 - Cookie `secure` dérivé de `PORTAIL_ORIGIN` (désactivé en `http://localhost`).
-- Aucun contournement d'authentification n'existe, en dev comme en production.
+- Aucun contournement d'authentification n'existe, en dev comme en production. Forger une session de développement est encadré par `docs/dev/regle-sessions-forgees.md` (dev, données fictives, annoncé avant ; jamais sur des données réelles).

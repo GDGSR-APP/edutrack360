@@ -73,3 +73,7 @@ Tout résultat est PROVISOIRE et ne déclenche rien.
   rouverte. Depuis la migration 26, `observations.horaire` est `NOT NULL` : le `coalesce` dit « si nul, minuit » là où la contrainte dit
   « jamais nul ». Ce n'est pas que du code mort : deux couches se contredisent, et le prochain lecteur ne saurait pas laquelle croire
   (décision du directeur de projet, 08/12/2026). Laissé en place pour ne pas réécrire la fonction pour ce seul point.
+
+## Date et heure de séance : lecture seule dans l'écran de saisie
+
+Décision du directeur de projet, 08/12/2026 : la date et l'heure de début de la séance fondent le calcul du délai de 48 h, qui est une mesure de conformité. Un champ modifiable permettrait à un inspecteur en retard de s'ajuster sans même y penser. Elles ne sont donc pas modifiables depuis l'écran de saisie (le serveur refuse les champs `date_seance` et `horaire` dans `?/enregistrer`). Une correction légitime passera par un **chemin tracé** (à concevoir : demande motivée, décision par un autre utilisateur habilité, événement conservé), comme la réouverture d'une fiche validée.
