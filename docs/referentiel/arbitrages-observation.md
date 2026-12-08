@@ -66,3 +66,10 @@ Tout résultat est PROVISOIRE et ne déclenche rien.
 - **Supprimer l'écran v0 `/observation`** (saisie sans persistance, brouillon en localStorage) une fois l'écran de saisie persisté livré :
   deux chemins vers la même chose, c'est un de trop (décision du directeur de projet, 08/12/2026). Retirer aussi
   `src/dev/observations-demo.ts` s'il n'a plus d'usage, et le lien éventuel.
+
+## Nettoyages à faire à la prochaine ouverture d'une fonction
+
+- **`submit_observation` : retirer `coalesce(o.horaire, time '00:00')`** (calcul du délai de 48 h) la prochaine fois que la fonction est
+  rouverte. Depuis la migration 26, `observations.horaire` est `NOT NULL` : le `coalesce` dit « si nul, minuit » là où la contrainte dit
+  « jamais nul ». Ce n'est pas que du code mort : deux couches se contredisent, et le prochain lecteur ne saurait pas laquelle croire
+  (décision du directeur de projet, 08/12/2026). Laissé en place pour ne pas réécrire la fonction pour ce seul point.
