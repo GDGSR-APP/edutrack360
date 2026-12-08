@@ -90,60 +90,45 @@ function gradeRow(codeForPseudonym, gradeValue, levelCode = "ETLATOM-L1") {
 }
 
 describe("Atomicite - erreur rattrapee en cours de run (exigence 2)", () => {
-  it("un run reussi charge les deux eleves ; un run qui echoue en cours de route (second eleve invalide) n'en modifie aucun", async () => {
+  const r = {};
+  const notes = async () => (await superuser.query(
+    `SELECT student_code, grade_value FROM grades WHERE unit_id = $1 ORDER BY student_code`, [unitId]
+  )).rows.map((x) => Number(x.grade_value));
+  beforeAll(async () => {
     const etlLoaderRole = new Client({ connectionString: process.env.ETL_LOADER_DATABASE_URL });
     await etlLoaderRole.connect();
     try {
       const run1 = await runSchoolYearReload(
-        { loader: etlLoaderRole, pseudonym: identityPseudonym },
-        "2025-2026",
-        [gradeRow("A", 10), gradeRow("B", 11)]
+        { loader: etlLoaderRole, pseudonym: identityPseudonym }, "2025-2026", [gradeRow("A", 10), gradeRow("B", 11)]
       );
-      expect(run1.status).toBe("success");
-
-      let rows = await superuser.query(
-        `SELECT student_code, grade_value FROM grades WHERE unit_id = $1 ORDER BY student_code`,
-        [unitId]
-      );
-      expect(rows.rows.map((r) => Number(r.grade_value))).toEqual([10, 11]);
-
-      // Run 2 : A recoit une nouvelle valeur valide, B recoit un niveau
-      // INCONNU - RAISE EXCEPTION reelle dans load_grade, pas simulee.
+      r.statut1 = run1.status;
+      r.notesApres1 = await notes();
+      // Run 2 : A recoit une nouvelle valeur valide, B un niveau INCONNU - RAISE EXCEPTION reelle dans load_grade.
       const run2 = await runSchoolYearReload(
-        { loader: etlLoaderRole, pseudonym: identityPseudonym },
-        "2025-2026",
+        { loader: etlLoaderRole, pseudonym: identityPseudonym }, "2025-2026",
         [gradeRow("A", 99), gradeRow("B", 88, "NIVEAU-INCONNU-ATOMICITE")]
       );
-      expect(run2.status).toBe("failed");
-
-      // La transaction entiere doit avoir ete annulee - A n'a PAS sa
-      // nouvelle valeur (99) non plus, meme si son UPDATE a ete execute
-      // AVANT que B ne fasse echouer le run.
-      rows = await superuser.query(
-        `SELECT student_code, grade_value FROM grades WHERE unit_id = $1 ORDER BY student_code`,
-        [unitId]
-      );
-      expect(rows.rows.map((r) => Number(r.grade_value))).toEqual([10, 11]);
-
-      const runRow = await superuser.query(`SELECT status FROM etl_load_runs WHERE id = $1`, [
-        run2.runId,
-      ]);
-      expect(runRow.rows[0].status).toBe("failed");
+      r.statut2 = run2.status;
+      // la transaction entiere doit etre annulee : A n'a PAS sa nouvelle valeur (99) alors que son UPDATE a precede l'echec de B
+      r.notesApres2 = await notes();
+      r.ligneRun2 = (await superuser.query(`SELECT status FROM etl_load_runs WHERE id = $1`, [run2.runId])).rows[0]?.status;
     } finally {
       await etlLoaderRole.end();
     }
   });
+  it("un run reussi : le statut est success", () => expect(r.statut1).toBe("success"));
+  it("un run reussi : les deux eleves sont charges (10 et 11)", () => expect(r.notesApres1).toEqual([10, 11]));
+  it("un run qui echoue en cours de route : le statut est failed", () => expect(r.statut2).toBe("failed"));
+  it("un run qui echoue : aucune note n'est modifiee (A n'a pas 99)", () => expect(r.notesApres2).toEqual([10, 11]));
+  it("un run qui echoue : la ligne de suivi du run est marquee failed", () => expect(r.ligneRun2).toBe("failed"));
 });
 
 describe("Atomicite - connexion coupee brutalement, sans aucun code de rattrapage (exigence 2)", () => {
-  it("une transaction jamais commitee ne laisse AUCUNE trace, meme si la connexion est tuee avant tout ROLLBACK applicatif", async () => {
+  const r = {};
+  beforeAll(async () => {
     const etlLoaderRole = new Client({ connectionString: process.env.ETL_LOADER_DATABASE_URL });
-    // pg_terminate_backend emet un vrai evenement "error" sur le socket
-    // (FATAL: terminating connection due to administrator command) -
-    // attendu ICI puisque c'est exactement la coupure que ce test
-    // provoque deliberement. Sans ce gestionnaire, Node le traiterait
-    // comme une exception non rattrapee (trouvaille reelle, execution
-    // locale).
+    // pg_terminate_backend emet un vrai evenement "error" sur le socket : attendu ICI, c'est la coupure provoquee deliberement.
+    // Sans ce gestionnaire, Node le traiterait comme une exception non rattrapee.
     etlLoaderRole.on("error", () => {});
     await etlLoaderRole.connect();
 
@@ -164,33 +149,20 @@ describe("Atomicite - connexion coupee brutalement, sans aucun code de rattrapag
       sourceUpdatedAt: null,
     });
 
-    // Coupure brutale : pas de ROLLBACK, pas de COMMIT, pas de
-    // fail_school_year_reload - exactement une perte de connexion reelle
-    // au milieu d'un chargement.
+    // Coupure brutale : ni ROLLBACK, ni COMMIT, ni fail_school_year_reload - une vraie perte de connexion en plein chargement.
     const backendPid = (await etlLoaderRole.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
     await superuser.query(`SELECT pg_terminate_backend($1)`, [backendPid]);
     await etlLoaderRole.end().catch(() => {});
 
-    // Reconnexion fraiche, independante - verifie ce que Postgres a
-    // reellement fait, pas ce que le job PENSE avoir fait.
-    const fresh = new Client({ connectionString: process.env.ETL_LOADER_DATABASE_URL });
-    await fresh.connect();
+    // On verifie ce que Postgres a reellement fait, pas ce que le job pense avoir fait.
     try {
-      const graded = await superuser.query(
-        `SELECT 1 FROM grades WHERE student_code = 'cccccccc-0000-0000-0000-000000000003'`
-      );
-      expect(graded.rows, "aucune ligne de la transaction coupee ne doit avoir ete commitee").toEqual(
-        []
-      );
-
-      const runRow = await superuser.query(`SELECT status FROM etl_load_runs WHERE id = $1`, [runId]);
-      expect(
-        runRow.rows[0].status,
-        "jamais 'success' - reste a 'running' puisqu'aucun code n'a pu le marquer 'failed'"
-      ).toBe("running");
+      r.notes = (await superuser.query(`SELECT 1 FROM grades WHERE student_code = 'cccccccc-0000-0000-0000-000000000003'`)).rows;
+      r.statut = (await superuser.query(`SELECT status FROM etl_load_runs WHERE id = $1`, [runId])).rows[0]?.status;
     } finally {
-      await fresh.end();
       await superuser.query(`DELETE FROM etl_load_runs WHERE id = $1`, [runId]);
     }
   });
+  it("aucune ligne de la transaction coupee n'a ete commitee", () => expect(r.notes).toEqual([]));
+  // jamais 'success' : reste 'running' puisqu'aucun code n'a pu le marquer 'failed'
+  it("le run n'est jamais marque success : il reste running", () => expect(r.statut).toBe("running"));
 });

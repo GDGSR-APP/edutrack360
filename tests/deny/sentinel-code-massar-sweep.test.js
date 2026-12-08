@@ -78,33 +78,22 @@ afterAll(async () => {
 });
 
 describe("Balayage de sentinelle - code_massar ne peut pas atteindre la base applicative", () => {
-  it("fait transiter une sentinelle par le seul chemin reel (store de pseudonymisation -> load_grade) puis ne la trouve dans AUCUNE colonne texte de la base applicative", async () => {
-    const mapped = await pseudonymRole.query(`SELECT get_or_create_student_code($1) AS student_code`, [
-      SENTINEL_CODE_MASSAR,
-    ]);
-    const studentCode = mapped.rows[0].student_code;
-    expect(studentCode).toBeTruthy();
-    // La sentinelle elle-meme ne doit pas RESSEMBLER a un uuid - sinon le
-    // balayage ci-dessous serait vide par construction, pas par preuve.
-    expect(studentCode).not.toBe(SENTINEL_CODE_MASSAR);
+  const r = {};
+  beforeAll(async () => {
+    const mapped = await pseudonymRole.query(`SELECT get_or_create_student_code($1) AS student_code`, [SENTINEL_CODE_MASSAR]);
+    r.studentCode = mapped.rows[0].student_code;
 
     const run = await etlLoaderRole.query(`SELECT start_school_year_reload('2025-2026') AS id`);
     await etlLoaderRole.query(
       `SELECT load_grade($1, '2025-2026', 'SRC-SENTINEL', 'SENTINEL-L1', 'Sentinel Classe', $2, 'SENTINEL-S1', 'SENTINEL-P1', 10, 20, NULL, NULL)`,
-      [run.rows[0].id, studentCode]
+      [run.rows[0].id, r.studentCode]
     );
     await etlLoaderRole.query(`SELECT finish_school_year_reload($1)`, [run.rows[0].id]);
+    r.ecrites = (await superuser.query(`SELECT 1 FROM grades WHERE student_code = $1`, [r.studentCode])).rows;
 
-    // Preuve que le chemin a reellement ecrit quelque chose (sinon un
-    // balayage vide ne prouverait rien).
-    const written = await superuser.query(`SELECT 1 FROM grades WHERE student_code = $1`, [studentCode]);
-    expect(written.rows).toHaveLength(1);
-
-    // Decouverte depuis le catalogue : toutes les colonnes de type texte
-    // de toutes les tables de BASE du schema public, pas une liste ecrite
-    // a la main - une future table avec une colonne texte est couverte
-    // automatiquement.
-    const textColumns = await superuser.query(`
+    // Decouverte depuis le catalogue : toutes les colonnes texte de toutes les tables de BASE du schema public,
+    // pas une liste ecrite a la main - une future table est couverte automatiquement.
+    r.colonnes = (await superuser.query(`
       SELECT c.table_name, c.column_name
       FROM information_schema.columns c
       JOIN information_schema.tables t
@@ -112,19 +101,17 @@ describe("Balayage de sentinelle - code_massar ne peut pas atteindre la base app
       WHERE c.table_schema = 'public'
         AND t.table_type = 'BASE TABLE'
         AND c.data_type IN ('text', 'character varying', 'character')
-    `);
-    expect(textColumns.rows.length).toBeGreaterThan(0);
-
-    const hits = [];
-    for (const { table_name, column_name } of textColumns.rows) {
-      const { rows } = await superuser.query(
-        `SELECT 1 FROM ${table_name} WHERE ${column_name} = $1 LIMIT 1`,
-        [SENTINEL_CODE_MASSAR]
-      );
-      if (rows.length > 0) {
-        hits.push(`${table_name}.${column_name}`);
-      }
+    `)).rows;
+    r.hits = [];
+    for (const { table_name, column_name } of r.colonnes) {
+      const { rows } = await superuser.query(`SELECT 1 FROM ${table_name} WHERE ${column_name} = $1 LIMIT 1`, [SENTINEL_CODE_MASSAR]);
+      if (rows.length > 0) r.hits.push(`${table_name}.${column_name}`);
     }
-    expect(hits, "aucune colonne texte ne doit contenir la sentinelle code_massar").toEqual([]);
   });
+  // les quatre premiers tests sont les preconditions qui empechent un balayage vide par construction
+  it("precondition : le store de pseudonymisation rend un code", () => expect(r.studentCode).toBeTruthy());
+  it("precondition : le code rendu ne ressemble pas a la sentinelle", () => expect(r.studentCode).not.toBe(SENTINEL_CODE_MASSAR));
+  it("precondition : le chemin a reellement ecrit une note", () => expect(r.ecrites).toHaveLength(1));
+  it("precondition : le catalogue fournit des colonnes texte a balayer", () => expect(r.colonnes.length).toBeGreaterThan(0));
+  it("aucune colonne texte de la base applicative ne contient la sentinelle code_massar", () => expect(r.hits).toEqual([]));
 });
