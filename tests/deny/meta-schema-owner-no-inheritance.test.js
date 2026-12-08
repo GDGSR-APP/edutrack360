@@ -56,20 +56,24 @@ describe("edutrack_schema_owner n'herite d'AUCUN role (generique, catalogue)", (
     expect(rows.every((x) => x.inherit_option === false)).toBe(true);
   });
 
-  it("TEMOIN : un role qui hérite (cinquieme proprietaire hypothetique) est DETECTE, puis tout est retabli", async () => {
-    await su.query("BEGIN");
-    try {
-      await su.query("CREATE ROLE temoin_cinquieme_owner NOLOGIN");
-      await su.query(`GRANT temoin_cinquieme_owner TO ${SCHEMA_OWNER} WITH INHERIT TRUE`);
-      const vu = await heritages(su);
-      expect(vu.direct).toEqual(["temoin_cinquieme_owner"]);
-      expect(vu.transitif).toEqual(["temoin_cinquieme_owner"]);
-    } finally {
-      await su.query("ROLLBACK");
-    }
-    expect(await heritages(su)).toEqual({ direct: [], transitif: [] });
-    const { rowCount } = await su.query("SELECT 1 FROM pg_roles WHERE rolname = 'temoin_cinquieme_owner'");
-    expect(rowCount).toBe(0);
+  describe("TEMOIN : un role qui hérite (cinquieme proprietaire hypothetique) est DETECTE, puis tout est retabli", () => {
+    const r = {};
+    beforeAll(async () => {
+      await su.query("BEGIN");
+      try {
+        await su.query("CREATE ROLE temoin_cinquieme_owner NOLOGIN");
+        await su.query(`GRANT temoin_cinquieme_owner TO ${SCHEMA_OWNER} WITH INHERIT TRUE`);
+        r.vu = await heritages(su);
+      } finally {
+        await su.query("ROLLBACK");
+      }
+      r.apres = await heritages(su);
+      r.reste = (await su.query("SELECT 1 FROM pg_roles WHERE rolname = 'temoin_cinquieme_owner'")).rowCount;
+    });
+    it("l'heritage direct du temoin est detecte", () => expect(r.vu.direct).toEqual(["temoin_cinquieme_owner"]));
+    it("l'heritage transitif du temoin est detecte", () => expect(r.vu.transitif).toEqual(["temoin_cinquieme_owner"]));
+    it("apres annulation, plus aucun heritage", () => expect(r.apres).toEqual({ direct: [], transitif: [] }));
+    it("apres annulation, le role temoin n'existe plus", () => expect(r.reste).toBe(0));
   });
 
   it("TEMOIN : un role accorde SANS heritage n'est pas signale (le test ne crie pas au loup)", async () => {

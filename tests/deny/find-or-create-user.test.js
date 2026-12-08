@@ -48,22 +48,16 @@ describe("find_or_create_user - perimetre mesure par execution", () => {
     expect(check.rows[0].email).toBe("new@foctest.test");
   });
 
-  it("est idempotente : meme subject => meme id, et met a jour email/display_name", async () => {
-    const first = await appRole.query(`SELECT find_or_create_user($1, $2, $3) AS id`, [
-      "foctest-idem",
-      "avant@foctest.test",
-      "Avant",
-    ]);
-    const second = await appRole.query(`SELECT find_or_create_user($1, $2, $3) AS id`, [
-      "foctest-idem",
-      "apres@foctest.test",
-      "Apres",
-    ]);
-    expect(second.rows[0].id).toBe(first.rows[0].id);
-
-    const check = await superuser.query(`SELECT email, display_name FROM users WHERE google_subject = 'foctest-idem'`);
-    expect(check.rows[0].email).toBe("apres@foctest.test");
-    expect(check.rows[0].display_name).toBe("Apres");
+  describe("est idempotente : meme subject => meme id, et met a jour email/display_name", () => {
+    let first, second, check;
+    beforeAll(async () => {
+      first = await appRole.query(`SELECT find_or_create_user($1, $2, $3) AS id`, ["foctest-idem", "avant@foctest.test", "Avant"]);
+      second = await appRole.query(`SELECT find_or_create_user($1, $2, $3) AS id`, ["foctest-idem", "apres@foctest.test", "Apres"]);
+      check = await superuser.query(`SELECT email, display_name FROM users WHERE google_subject = 'foctest-idem'`);
+    });
+    it("le meme subject rend le meme id", () => expect(second.rows[0].id).toBe(first.rows[0].id));
+    it("l'email est mis a jour", () => expect(check.rows[0].email).toBe("apres@foctest.test"));
+    it("le display_name est mis a jour", () => expect(check.rows[0].display_name).toBe("Apres"));
   });
 
   it("ne cree jamais de ligne dans user_unit_grants - app_role n'a toujours aucun grant table dessus", async () => {

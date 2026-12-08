@@ -78,23 +78,21 @@ describe("Perimetre de grants_admin_owner - jamais au-dela de l'administration d
     expect(actual).toEqual(EXPECTED_TABLE_GRANTS);
   });
 
-  it("edutrack_schema_owner en est membre SANS heritage (INHERIT FALSE) : il n'en a pas les droits de table (ADR 0004)", async () => {
-    const { rows } = await superuser.query(`
-      SELECT me.rolname AS member, m.inherit_option, m.set_option FROM pg_auth_members m
-      JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles me ON me.oid = m.member
-      WHERE r.rolname = 'grants_admin_owner'
-    `);
-    expect(rows).toEqual([{ member: "edutrack_schema_owner", inherit_option: false, set_option: true }]);
-    const { rows: p } = await superuser.query(
-      `SELECT has_table_privilege('edutrack_schema_owner', 'user_unit_grants', 'DELETE') AS owner_has_it`
-    );
-    // il est proprietaire de la table : le droit existe par sa propre qualite, pas par l'heritage ; on verifie
-    // donc l'heritage lui-meme via le catalogue ci-dessus, et que la FORCE RLS le contraint toujours :
-    expect(p[0].owner_has_it).toBe(true);
-    const { rows: f } = await superuser.query(
-      `SELECT relforcerowsecurity FROM pg_class WHERE relname = 'user_unit_grants'`
-    );
-    expect(f[0].relforcerowsecurity).toBe(true);
+  describe("edutrack_schema_owner est membre de grants_admin_owner SANS heritage (INHERIT FALSE) : il n'en a pas les droits de table (ADR 0004)", () => {
+    const r = {};
+    beforeAll(async () => {
+      r.membres = (await superuser.query(`
+        SELECT me.rolname AS member, m.inherit_option, m.set_option FROM pg_auth_members m
+        JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles me ON me.oid = m.member
+        WHERE r.rolname = 'grants_admin_owner'
+      `)).rows;
+      r.droit = (await superuser.query(`SELECT has_table_privilege('edutrack_schema_owner', 'user_unit_grants', 'DELETE') AS owner_has_it`)).rows[0].owner_has_it;
+      r.force = (await superuser.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname = 'user_unit_grants'`)).rows[0].relforcerowsecurity;
+    });
+    it("l'adhesion est sans heritage (catalogue)", () => expect(r.membres).toEqual([{ member: "edutrack_schema_owner", inherit_option: false, set_option: true }]));
+    // il est proprietaire de la table : le droit existe par sa propre qualite, pas par l'heritage (verifie ci-dessus)
+    it("le droit de table existe par la qualite de proprietaire, pas par l'heritage", () => expect(r.droit).toBe(true));
+    it("la FORCE RLS contraint toujours le proprietaire sur user_unit_grants", () => expect(r.force).toBe(true));
   });
 
   it("TEMOIN : un GRANT avec heritage rendrait cette detection rouge (transaction annulee)", async () => {

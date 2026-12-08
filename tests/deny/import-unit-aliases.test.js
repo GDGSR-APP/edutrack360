@@ -80,13 +80,16 @@ afterAll(async () => {
 });
 
 describe("amorcage (infra/seeds/import-unit-aliases.sql)", () => {
-  it("39 lignes explicites : 13 unites x (canevas, dim_classes, dim_etablissement)", async () => {
-    const { rows } = await superuser.query(
-      "SELECT unit_id, array_agg(source ORDER BY source) AS s FROM import_unit_aliases GROUP BY unit_id"
-    );
-    expect(rows).toHaveLength(13);
-    for (const r of rows) expect(r.s).toEqual(["canevas", "dim_classes", "dim_etablissement"]);
-    expect(await countAliases()).toBe(39);
+  describe("39 lignes explicites : 13 unites x (canevas, dim_classes, dim_etablissement)", () => {
+    let rows;
+    beforeAll(async () => {
+      rows = (await superuser.query("SELECT unit_id, array_agg(source ORDER BY source) AS s FROM import_unit_aliases GROUP BY unit_id")).rows;
+    });
+    it("13 unites ont des alias", () => expect(rows).toHaveLength(13));
+    it("chaque unite a exactement les trois sources (les unites fautives sont nommees)", () => {
+      expect(rows.filter((r) => JSON.stringify(r.s) !== JSON.stringify(["canevas", "dim_classes", "dim_etablissement"])).map((r) => r.unit_id)).toEqual([]);
+    });
+    it("39 alias au total", async () => expect(await countAliases()).toBe(39));
   });
 
   it("les 13 valeurs du canevas sont presentes TELLES QUELLES", async () => {
@@ -219,18 +222,22 @@ describe("regle 4 - hors perimetre == inconnu, a l'identique", () => {
       else expect(r, label).toBeNull();
     }
   });
-  it("un libelle d'une unite HORS perimetre recoit la meme valeur qu'un libelle INCONNU (null === null, sans erreur)", async () => {
-    const horsPerimetre = await resolveAs([unitId[A]], "ECOLE SAFI_LYCEE"); // existe, mais pas pour ce directeur
-    const inconnu = await resolveAs([unitId[A]], "ECOLE SAFI_LYCE"); // n'existe pas
-    expect(horsPerimetre).toBeNull();
-    expect(inconnu).toBeNull();
-    expect(horsPerimetre).toBe(inconnu);
+  describe("un libelle d'une unite HORS perimetre recoit la meme valeur qu'un libelle INCONNU (null === null, sans erreur)", () => {
+    let horsPerimetre, inconnu;
+    beforeAll(async () => {
+      horsPerimetre = await resolveAs([unitId[A]], "ECOLE SAFI_LYCEE"); // existe, mais pas pour ce directeur
+      inconnu = await resolveAs([unitId[A]], "ECOLE SAFI_LYCE"); // n'existe pas
+    });
+    it("l'unite hors perimetre donne null", () => expect(horsPerimetre).toBeNull());
+    it("le libelle inconnu donne null", () => expect(inconnu).toBeNull());
+    it("les deux reponses sont indiscernables", () => expect(horsPerimetre).toBe(inconnu));
   });
   it("sans perimetre (aucun grant) : tout donne NULL, meme les libelles valides", async () => {
     expect(await resolveAs([], "ECOLE LAAYOUNE_PRIMAIRE")).toBeNull();
     expect(await resolveAs(null, "ECOLE LAAYOUNE_PRIMAIRE")).toBeNull();
   });
-  it("contexte de perimetre INVALIDE : meme erreur pour un libelle connu, inconnu ou vide (pas de sonde)", async () => {
+  describe("contexte de perimetre INVALIDE : meme erreur pour un libelle connu, inconnu ou vide (pas de sonde)", () => {
+    const r = {};
     const erreur = async (label) => {
       const c = new Client({ connectionString: process.env.APP_ROLE_DATABASE_URL });
       await c.connect();
@@ -245,10 +252,14 @@ describe("regle 4 - hors perimetre == inconnu, a l'identique", () => {
         await c.end();
       }
     };
-    const connu = await erreur("ECOLE SAFI_LYCEE");
-    expect(connu).not.toBe("aucune erreur");
-    expect(await erreur("ECOLE SAFI_LYCE")).toBe(connu);
-    expect(await erreur("")).toBe(connu);
+    beforeAll(async () => {
+      r.connu = await erreur("ECOLE SAFI_LYCEE");
+      r.inconnu = await erreur("ECOLE SAFI_LYCE");
+      r.vide = await erreur("");
+    });
+    it("un libelle connu echoue avec un contexte invalide", () => expect(r.connu).not.toBe("aucune erreur"));
+    it("un libelle inconnu donne la MEME erreur", () => expect(r.inconnu).toBe(r.connu));
+    it("un libelle vide donne la MEME erreur", () => expect(r.vide).toBe(r.connu));
   });
 });
 
@@ -271,15 +282,16 @@ describe("integrite et privileges", () => {
       }
   });
 
-  it("app_role n'a EXECUTE que sur resolve_import_unit ; PUBLIC n'a rien", async () => {
-    const q = (f) => superuser.query("SELECT has_function_privilege('app_role', $1, 'EXECUTE') AS ok", [f]);
-    expect((await q("resolve_import_unit(text)")).rows[0].ok).toBe(true);
-    expect((await q("normalize_unit_label(text)")).rows[0].ok).toBe(false);
-    expect((await q("import_unit_aliases_check_key()")).rows[0].ok).toBe(false);
-    const { rows } = await superuser.query(
-      "SELECT proname, proacl::text AS acl FROM pg_proc WHERE proname IN ('resolve_import_unit','normalize_unit_label','import_unit_aliases_check_key')"
-    );
-    for (const r of rows) expect(r.acl, r.proname).not.toMatch(/(^|[{,])=X\//);
+  describe("app_role n'a EXECUTE que sur resolve_import_unit ; PUBLIC n'a rien", () => {
+    const a = (f) => superuser.query("SELECT has_function_privilege('app_role', $1, 'EXECUTE') AS ok", [f]).then((r) => r.rows[0].ok);
+    it("app_role peut executer resolve_import_unit", async () => expect(await a("resolve_import_unit(text)")).toBe(true));
+    it("app_role ne peut pas executer normalize_unit_label", async () => expect(await a("normalize_unit_label(text)")).toBe(false));
+    it("app_role ne peut pas executer import_unit_aliases_check_key", async () => expect(await a("import_unit_aliases_check_key()")).toBe(false));
+    it.each(["resolve_import_unit", "normalize_unit_label", "import_unit_aliases_check_key"])("%s : PUBLIC n'a pas EXECUTE", async (nom) => {
+      const { rows } = await superuser.query("SELECT proacl::text AS acl FROM pg_proc WHERE proname = $1", [nom]);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) expect(r.acl).not.toMatch(/(^|[{,])=X\//);
+    });
   });
 
   it("l'ETL n'a aucun lien avec la table : etl_loader_role ne peut pas appeler la resolution", async () => {

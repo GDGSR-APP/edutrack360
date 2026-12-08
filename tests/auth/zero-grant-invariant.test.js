@@ -176,35 +176,26 @@ describe("Invariant central : compte valide sans grant => aucune donnee", () => 
    * v_student_averages) dans les deux bras - sans quoi "0 ligne" ne
    * prouvait l'isolation que pour une seule vue parmi quatre.
    */
-  it("etendu : v_classes, v_periods, v_student_averages suivent le meme invariant (0 ligne sans grant, puis seulement unite A)", async () => {
-    // Retrait du grant precedent via le superuser (hors perimetre teste -
-    // app_role n'a de toute facon aucun grant table sur user_unit_grants, A1).
-    await superuser.query(`DELETE FROM user_unit_grants WHERE user_id = $1`, [resolvedUserId]);
-
-    const zeroGrant = await withAuthenticatedContext(resolvedUserId, async (c) => {
-      const classes = await c.query(`SELECT id FROM v_classes`);
-      const periods = await c.query(`SELECT id FROM v_periods`);
-      const averages = await c.query(`SELECT id FROM v_student_averages`);
-      return { classes: classes.rows, periods: periods.rows, averages: averages.rows };
+  describe("etendu : v_classes, v_periods, v_student_averages suivent le meme invariant (0 ligne sans grant, puis seulement unite A)", () => {
+    const r = {};
+    const lire = () => withAuthenticatedContext(resolvedUserId, async (c) => ({
+      classes: (await c.query(`SELECT id FROM v_classes`)).rows,
+      periods: (await c.query(`SELECT id FROM v_periods`)).rows,
+      averages: (await c.query(`SELECT id FROM v_student_averages`)).rows,
+    }));
+    beforeAll(async () => {
+      // retrait du grant precedent via le superuser (hors perimetre teste : app_role n'a de toute facon aucun grant table sur user_unit_grants, A1)
+      await superuser.query(`DELETE FROM user_unit_grants WHERE user_id = $1`, [resolvedUserId]);
+      r.zero = await lire();
+      await superuser.query(`INSERT INTO user_unit_grants (user_id, unit_id) VALUES ($1, $2)`, [resolvedUserId, unitA]);
+      r.avec = await lire();
     });
-    expect(zeroGrant.classes).toEqual([]);
-    expect(zeroGrant.periods).toEqual([]);
-    expect(zeroGrant.averages).toEqual([]);
-
-    await superuser.query(`INSERT INTO user_unit_grants (user_id, unit_id) VALUES ($1, $2)`, [
-      resolvedUserId,
-      unitA,
-    ]);
-
-    const withGrant = await withAuthenticatedContext(resolvedUserId, async (c) => {
-      const classes = await c.query(`SELECT id FROM v_classes`);
-      const periods = await c.query(`SELECT id FROM v_periods`);
-      const averages = await c.query(`SELECT id FROM v_student_averages`);
-      return { classes: classes.rows, periods: periods.rows, averages: averages.rows };
-    });
-    expect(withGrant.classes.map((r) => r.id)).toEqual([classA]);
-    expect(withGrant.periods.map((r) => r.id)).toEqual([periodA]);
-    expect(withGrant.averages.map((r) => r.id)).toEqual([averageA]);
+    it("sans grant : v_classes est vide", () => expect(r.zero.classes).toEqual([]));
+    it("sans grant : v_periods est vide", () => expect(r.zero.periods).toEqual([]));
+    it("sans grant : v_student_averages est vide", () => expect(r.zero.averages).toEqual([]));
+    it("avec le grant A : v_classes ne montre que la classe A", () => expect(r.avec.classes.map((x) => x.id)).toEqual([classA]));
+    it("avec le grant A : v_periods ne montre que la periode A", () => expect(r.avec.periods.map((x) => x.id)).toEqual([periodA]));
+    it("avec le grant A : v_student_averages ne montre que la moyenne A", () => expect(r.avec.averages.map((x) => x.id)).toEqual([averageA]));
   });
 
   /*
@@ -238,60 +229,46 @@ describe("Invariant central : compte valide sans grant => aucune donnee", () => 
    * A5 de donnee individualisee), pas une liste ecrite a la main - une
    * future table avec cette colonne est couverte automatiquement.
    */
-  it("fermeture stricte : aucune ligne ET aucun agregat (meme un COUNT ou un effectif par classe) sur les donnees d'eleves, pour un utilisateur sans grant", async () => {
-    await superuser.query(`DELETE FROM user_unit_grants WHERE user_id = $1`, [resolvedUserId]);
-
-    const studentDataTables = await superuser.query(`
-      SELECT col.table_name
-      FROM information_schema.columns col
-      JOIN information_schema.tables t
-        ON t.table_schema = col.table_schema AND t.table_name = col.table_name
-      WHERE col.table_schema = 'public'
-        AND col.column_name = 'student_code'
-        AND t.table_type = 'BASE TABLE'
-      ORDER BY 1
-    `);
-    const tableNames = studentDataTables.rows.map((r) => r.table_name);
-    // Verrou de coherence : si ce test cesse de trouver les trois tables
-    // connues, c'est que le schema a change sans que ce test ait ete
-    // revu - echec explicite plutot qu'un test qui ne verifie plus rien.
-    // load_quarantine (Phase 7) porte aussi student_code (le code opaque,
-    // jamais code_massar - voir migration 20261126000015) mais n'a NI vue
-    // NI aucun GRANT a app_role, verifie separement par
-    // tests/deny/load-quarantine.test.js - exclu du controle par vue
-    // ci-dessous pour cette raison, pas par omission.
-    expect(tableNames).toEqual(["grades", "load_quarantine", "student_averages"]);
-
-    const exposedStudentViews = await superuser.query(`
-      SELECT DISTINCT c.relname AS view_name
-      FROM pg_class c
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      JOIN information_schema.columns col
-        ON col.table_schema = 'public' AND col.table_name = c.relname AND col.column_name = 'student_code'
-      WHERE c.relkind = 'v'
-        AND n.nspname = 'public'
-        AND has_table_privilege('app_role', c.oid, 'SELECT')
-      ORDER BY 1
-    `);
-    const viewNames = exposedStudentViews.rows.map((r) => r.view_name);
-    expect(viewNames.sort()).toEqual(["v_grades", "v_student_averages"]);
-
-    for (const viewName of viewNames) {
-      const result = await withAuthenticatedContext(resolvedUserId, async (c) => {
-        const allRows = await c.query(`SELECT * FROM ${viewName}`);
-        const countRow = await c.query(`SELECT COUNT(*) AS n FROM ${viewName}`);
-        const perClass = await c.query(
-          `SELECT class_id, COUNT(*) AS n FROM ${viewName} GROUP BY class_id`
-        );
-        return { allRows: allRows.rows, count: Number(countRow.rows[0].n), perClass: perClass.rows };
-      });
-
-      expect(result.allRows, `${viewName} : aucune ligne attendue`).toEqual([]);
-      expect(result.count, `${viewName} : COUNT(*) doit etre 0, pas un agregat masque`).toBe(0);
-      expect(
-        result.perClass,
-        `${viewName} : aucun effectif par classe, meme agrege, ne doit apparaitre`
-      ).toEqual([]);
-    }
+  describe("fermeture stricte : aucune ligne ET aucun agregat (meme un COUNT ou un effectif par classe) sur les donnees d'eleves, pour un utilisateur sans grant", () => {
+    const VUES = ["v_grades", "v_student_averages"];
+    const lire = {};
+    beforeAll(async () => {
+      await superuser.query(`DELETE FROM user_unit_grants WHERE user_id = $1`, [resolvedUserId]);
+      lire.tables = (await superuser.query(`
+        SELECT col.table_name
+        FROM information_schema.columns col
+        JOIN information_schema.tables t
+          ON t.table_schema = col.table_schema AND t.table_name = col.table_name
+        WHERE col.table_schema = 'public'
+          AND col.column_name = 'student_code'
+          AND t.table_type = 'BASE TABLE'
+        ORDER BY 1
+      `)).rows.map((r) => r.table_name);
+      lire.vues = (await superuser.query(`
+        SELECT DISTINCT c.relname AS view_name
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN information_schema.columns col
+          ON col.table_schema = 'public' AND col.table_name = c.relname AND col.column_name = 'student_code'
+        WHERE c.relkind = 'v'
+          AND n.nspname = 'public'
+          AND has_table_privilege('app_role', c.oid, 'SELECT')
+        ORDER BY 1
+      `)).rows.map((r) => r.view_name).sort();
+      for (const v of VUES) {
+        lire[v] = await withAuthenticatedContext(resolvedUserId, async (c) => ({
+          lignes: (await c.query(`SELECT * FROM ${v}`)).rows,
+          compte: Number((await c.query(`SELECT COUNT(*) AS n FROM ${v}`)).rows[0].n),
+          parClasse: (await c.query(`SELECT class_id, COUNT(*) AS n FROM ${v} GROUP BY class_id`)).rows,
+        }));
+      }
+    });
+    // verrou de coherence : si le schema change sans que ce test soit revu, echec explicite plutot qu'un test qui ne verifie plus rien.
+    // load_quarantine porte aussi student_code (code opaque, jamais code_massar) mais n'a NI vue NI GRANT a app_role (tests/deny/load-quarantine.test.js).
+    it("verrou : les tables portant student_code sont grades, load_quarantine, student_averages", () => expect(lire.tables).toEqual(["grades", "load_quarantine", "student_averages"]));
+    it("verrou : les vues exposees a app_role portant student_code sont v_grades et v_student_averages", () => expect(lire.vues).toEqual(VUES));
+    it.each(VUES)("%s : aucune ligne", (v) => expect(lire[v].lignes).toEqual([]));
+    it.each(VUES)("%s : COUNT(*) vaut 0, pas un agregat masque", (v) => expect(lire[v].compte).toBe(0));
+    it.each(VUES)("%s : aucun effectif par classe, meme agrege", (v) => expect(lire[v].parClasse).toEqual([]));
   });
 });

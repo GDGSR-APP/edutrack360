@@ -33,15 +33,17 @@ describe("aucune fonction SECURITY DEFINER accordee a app_role n'appartient a ed
     expect(await fautives()).toEqual([]);
   });
 
-  it("garde-fou de la detection : il existe bien des fonctions exposees, chez des proprietaires dedies, dont l'import", async () => {
-    const e = await exposees();
-    expect(e.length).toBeGreaterThanOrEqual(12);
-    expect([...new Set(e.map((x) => x.proprietaire))].sort()).toEqual(["app_functions_owner", "auth_bootstrap_owner"]);
-    const proprio = Object.fromEntries(e.map((x) => [x.fn.replace(/\(.*/, ""), x.proprietaire]));
-    for (const f of ["apply_assignment_import", "preview_assignment_import", "load_teacher_referentiel", "set_teacher_end_date", "resolve_import_unit",
-                     "create_observation", "save_observation", "submit_observation", "request_observation_reopening", "decide_observation_reopening", "get_observation_referentiel"]) {
-      expect(proprio[f], f).toBe("app_functions_owner");
-    }
+  describe("garde-fou de la detection : il existe bien des fonctions exposees, chez des proprietaires dedies, dont l'import", () => {
+    let e;
+    beforeAll(async () => { e = await exposees(); });
+    it("au moins 12 fonctions sont exposees", () => expect(e.length).toBeGreaterThanOrEqual(12));
+    it("les proprietaires sont dedies : app_functions_owner et auth_bootstrap_owner", () => expect([...new Set(e.map((x) => x.proprietaire))].sort()).toEqual(["app_functions_owner", "auth_bootstrap_owner"]));
+    it.each(["apply_assignment_import", "preview_assignment_import", "load_teacher_referentiel", "set_teacher_end_date", "resolve_import_unit",
+             "create_observation", "save_observation", "submit_observation", "request_observation_reopening", "decide_observation_reopening", "get_observation_referentiel"])(
+      "%s appartient a app_functions_owner", (f) => {
+        const proprio = Object.fromEntries(e.map((x) => [x.fn.replace(/\(.*/, ""), x.proprietaire]));
+        expect(proprio[f]).toBe("app_functions_owner");
+      });
   });
 
   describe("temoins : la detection voit une derive (transaction annulee)", () => {

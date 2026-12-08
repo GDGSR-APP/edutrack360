@@ -200,18 +200,15 @@ describe("Phase 4 - matrice de refus par etat de perimetre x par vue", () => {
     });
   });
 
-  it("R4 - authentifie, PLUSIEURS grants (A+B) : voit exactement A et B, jamais C", async () => {
-    const visible = await visibleUnitScopedIds(userMultiGrant);
-    expect(visible.classes.sort()).toEqual([classA, classB].sort());
-    expect(visible.periods.sort()).toEqual([periodA, periodB].sort());
-    expect(visible.grades.sort()).toEqual([gradeA, gradeB].sort());
-    expect(visible.averages.sort()).toEqual([averageA, averageB].sort());
-    for (const list of Object.values(visible)) {
-      expect(list).not.toContain(classC);
-      expect(list).not.toContain(periodC);
-      expect(list).not.toContain(gradeC);
-      expect(list).not.toContain(averageC);
-    }
+  describe("R4 - authentifie, PLUSIEURS grants (A+B) : voit exactement A et B, jamais C", () => {
+    let visible;
+    beforeAll(async () => { visible = await visibleUnitScopedIds(userMultiGrant); });
+    it("classes : exactement A et B", () => expect(visible.classes.sort()).toEqual([classA, classB].sort()));
+    it("periodes : exactement A et B", () => expect(visible.periods.sort()).toEqual([periodA, periodB].sort()));
+    it("notes : exactement A et B", () => expect(visible.grades.sort()).toEqual([gradeA, gradeB].sort()));
+    it("moyennes : exactement A et B", () => expect(visible.averages.sort()).toEqual([averageA, averageB].sort()));
+    it.each([["classes", () => classC], ["periods", () => periodC], ["grades", () => gradeC], ["averages", () => averageC]])(
+      "%s : jamais la ligne de l'unite C", (liste, interdit) => expect(visible[liste]).not.toContain(interdit()));
   });
 
   it("R5 - userId syntaxiquement valide mais sans ligne reelle dans users : aucune ligne (session forgee/perimee)", async () => {
@@ -234,19 +231,10 @@ describe("Phase 4 - matrice de refus par etat de perimetre x par vue", () => {
     }
   });
 
-  it("identite (v_my_unit_grants) : le nombre de lignes visibles correspond exactement au nombre de grants reels de chaque utilisateur", async () => {
-    const noGrantRows = await withAuthenticatedContext(userNoGrant, (c) =>
-      c.query(`SELECT unit_id FROM v_my_unit_grants`).then((r) => r.rows)
-    );
-    const oneGrantRows = await withAuthenticatedContext(userOneGrant, (c) =>
-      c.query(`SELECT unit_id FROM v_my_unit_grants`).then((r) => r.rows)
-    );
-    const multiGrantRows = await withAuthenticatedContext(userMultiGrant, (c) =>
-      c.query(`SELECT unit_id FROM v_my_unit_grants`).then((r) => r.rows)
-    );
-
-    expect(noGrantRows).toEqual([]);
-    expect(oneGrantRows.map((r) => r.unit_id)).toEqual([unitA]);
-    expect(multiGrantRows.map((r) => r.unit_id).sort()).toEqual([unitA, unitB].sort());
+  describe("identite (v_my_unit_grants) : le nombre de lignes visibles correspond exactement au nombre de grants reels de chaque utilisateur", () => {
+    const grants = (u) => withAuthenticatedContext(u, (c) => c.query(`SELECT unit_id FROM v_my_unit_grants`).then((r) => r.rows));
+    it("sans grant : aucune ligne", async () => expect(await grants(userNoGrant)).toEqual([]));
+    it("un grant : exactement l'unite A", async () => expect((await grants(userOneGrant)).map((r) => r.unit_id)).toEqual([unitA]));
+    it("deux grants : exactement les unites A et B", async () => expect((await grants(userMultiGrant)).map((r) => r.unit_id).sort()).toEqual([unitA, unitB].sort()));
   });
 });

@@ -67,11 +67,12 @@ describe("RLS - correction des policies via test_rls_probe", () => {
     expect(rows).toEqual([]);
   });
 
-  it("contexte unite A => seulement les lignes de l'unite A", async () => {
-    const rows = await queryAsProbe(unitA);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].id).toBe(classA);
-    expect(rows[0].unit_id).toBe(unitA);
+  describe("contexte unite A => seulement les lignes de l'unite A", () => {
+    let rows;
+    beforeAll(async () => { rows = await queryAsProbe(unitA); });
+    it("une seule ligne", () => expect(rows).toHaveLength(1));
+    it("c'est la classe A", () => expect(rows[0]?.id).toBe(classA));
+    it("elle appartient a l'unite A", () => expect(rows[0]?.unit_id).toBe(unitA));
   });
 
   it("contexte unite A+B => les deux, jamais une unite non listee", async () => {

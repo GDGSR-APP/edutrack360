@@ -153,18 +153,20 @@ describe("Perimetre de etl_loader_owner - jamais au-dela de la structure de char
     expect(actual).toEqual(EXPECTED_ROUTINE_GRANTS);
   });
 
-  it("les 2 tables possedees sont fermees par defaut : RLS activee ET forcee, aucune policy", async () => {
-    const { rows } = await superuser.query(`
-      SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
-        (SELECT count(*) FROM pg_policies p WHERE p.tablename = c.relname) AS policy_count
-      FROM pg_class c
-      WHERE c.relname IN ('source_unit_mappings', 'load_quarantine')
-      ORDER BY c.relname
-    `);
-    for (const row of rows) {
-      expect(row.relrowsecurity, `${row.relname} : RLS doit etre activee`).toBe(true);
-      expect(row.relforcerowsecurity, `${row.relname} : RLS doit etre forcee`).toBe(true);
-      expect(Number(row.policy_count), `${row.relname} : aucune policy attendue - fermee par defaut`).toBe(0);
-    }
+  describe("les 2 tables possedees sont fermees par defaut : RLS activee ET forcee, aucune policy", () => {
+    const lignes = {};
+    beforeAll(async () => {
+      const { rows } = await superuser.query(`
+        SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+          (SELECT count(*) FROM pg_policies p WHERE p.tablename = c.relname) AS policy_count
+        FROM pg_class c
+        WHERE c.relname IN ('source_unit_mappings', 'load_quarantine')
+        ORDER BY c.relname
+      `);
+      for (const row of rows) lignes[row.relname] = row;
+    });
+    it.each(["source_unit_mappings", "load_quarantine"])("%s : RLS activee", (t) => expect(lignes[t]?.relrowsecurity).toBe(true));
+    it.each(["source_unit_mappings", "load_quarantine"])("%s : RLS forcee", (t) => expect(lignes[t]?.relforcerowsecurity).toBe(true));
+    it.each(["source_unit_mappings", "load_quarantine"])("%s : aucune policy (fermee par defaut)", (t) => expect(Number(lignes[t]?.policy_count)).toBe(0));
   });
 });

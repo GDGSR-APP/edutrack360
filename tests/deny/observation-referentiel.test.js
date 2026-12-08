@@ -53,43 +53,46 @@ const refuse = async (doc, motif) => {
 };
 
 describe("publication et relecture", () => {
-  it("le referentiel relu en base est identique au fichier publie (descripteurs, illustrations, classes, parametres)", async () => {
-    await enTransaction(async () => {
-      await publier(DOC);
-      const d = await lire(DOC.version.code);
-      expect(d.version.code).toBe(DOC.version.code);
-      expect(d.version.document_sha256).toBe(DOC.version.document_sha256);
-      expect(d.niveaux).toEqual(DOC.niveaux);
-      expect(d.domaines).toEqual(DOC.domaines);
-      expect(d.classes).toEqual(DOC.classes);
-      expect(d.parametres).toEqual(DOC.parametres);
-      expect(d.indicateurs).toEqual(DOC.indicateurs);
-      expect(d.mesures).toEqual(DOC.mesures);
-      expect(d.lacunes_mesures).toEqual(DOC.lacunes_mesures);
-      expect(d.parametres.observations_annuelles_minimum).toBeNull(); // non arbitre
-    });
+  const relu = async () => enTransaction(async () => { await publier(DOC); return lire(DOC.version.code); });
+  it("le referentiel relu en base : le code de version est celui du fichier", async () => expect((await relu()).version.code).toBe(DOC.version.code));
+  it("le referentiel relu en base : l'empreinte du document est celle du fichier", async () => expect((await relu()).version.document_sha256).toBe(DOC.version.document_sha256));
+  it.each(["niveaux", "domaines", "classes", "parametres", "indicateurs", "mesures", "lacunes_mesures"])("le referentiel relu en base est identique au fichier publie : %s", async (cle) => {
+    expect((await relu())[cle]).toEqual(DOC[cle]);
+  });
+  it("le referentiel relu en base : le minimum annuel d'observations reste non arbitre (null)", async () => expect((await relu()).parametres.observations_annuelles_minimum).toBeNull());
+
+  const moteurSurBase = async (f) => enTransaction(async () => {
+    await publier(DOC);
+    const ref = await lire(DOC.version.code);
+    const tous = (n) => Object.fromEntries(ref.indicateurs.map((i) => [i.code, n]));
+    return f(ref, tous);
+  });
+  it("le moteur sur le referentiel relu EN BASE : tous les niveaux donnent 25, 50, 75, 100", async () => {
+    await moteurSurBase((ref, tous) => expect([1, 2, 3, 4].map((n) => evaluer(ref, tous(n)).score)).toEqual([25, 50, 75, 100]));
+  });
+  it("le moteur sur le referentiel relu EN BASE : l'exemple du document donne 63,5 / C", async () => {
+    const exemple = { I1: 3, I2: 2, I3: 3, I4: 3, I5: 2, I6: 2, I7: 3, I8: 2, I9: 2, I10: 3, I11: 3, I12: 3, I13: 2 };
+    await moteurSurBase((ref) => expect(evaluer(ref, exemple)).toMatchObject({ score: 63.5, classe: "C" }));
+  });
+  it("le moteur sur le referentiel relu EN BASE : tout a 4 sauf I6 a 1 donne 95,5 / C", async () => {
+    await moteurSurBase((ref, tous) => expect(evaluer(ref, { ...tous(4), I6: 1 })).toMatchObject({ score: 95.5, classe: "C" }));
   });
 
-  it("le moteur donne les memes resultats sur le referentiel relu EN BASE (63,5 / C ; 95,5 / C ; 25-50-75-100)", async () => {
-    await enTransaction(async () => {
-      await publier(DOC);
-      const ref = await lire(DOC.version.code);
-      const tous = (n) => Object.fromEntries(ref.indicateurs.map((i) => [i.code, n]));
-      expect([1, 2, 3, 4].map((n) => evaluer(ref, tous(n)).score)).toEqual([25, 50, 75, 100]);
-      const exemple = { I1: 3, I2: 2, I3: 3, I4: 3, I5: 2, I6: 2, I7: 3, I8: 2, I9: 2, I10: 3, I11: 3, I12: 3, I13: 2 };
-      expect(evaluer(ref, exemple)).toMatchObject({ score: 63.5, classe: "C" });
-      expect(evaluer(ref, { ...tous(4), I6: 1 })).toMatchObject({ score: 95.5, classe: "C" });
-    });
+  const deuxVersions = async (f) => enTransaction(async () => {
+    await publier(DOC);
+    const v2 = clone();
+    v2.version.code = "TEST-V2";
+    await publier(v2);
+    return f();
   });
-
-  it("sans version demandee, la plus recemment publiee est servie ; une version inconnue : aucune", async () => {
-    await enTransaction(async () => {
-      await publier(DOC);
-      const v2 = clone();
-      v2.version.code = "TEST-V2";
-      await publier(v2);
-      expect((await lire()).version.code).toBe("TEST-V2");
-      expect((await lire(DOC.version.code)).version.code).toBe(DOC.version.code);
+  it("sans version demandee, la plus recemment publiee est servie", async () => {
+    await deuxVersions(async () => expect((await lire()).version.code).toBe("TEST-V2"));
+  });
+  it("une version demandee par son code est servie, meme si une plus recente existe", async () => {
+    await deuxVersions(async () => expect((await lire(DOC.version.code)).version.code).toBe(DOC.version.code));
+  });
+  it("une version inconnue : aucun referentiel", async () => {
+    await deuxVersions(async () => {
       await c.query("SAVEPOINT s");
       await expect(lire("INCONNUE")).rejects.toThrow(/aucun referentiel/);
       await c.query("ROLLBACK TO SAVEPOINT s");
@@ -182,13 +185,15 @@ describe("droits (A1) : app_role ne lit que par la fonction, ne publie pas", () 
     expect(f.rows[0]).toEqual({ pub: false, lec: true, pub_public: false });
   });
 
-  it("app_role sans utilisateur authentifie : lecture refusee (42501) ; publication refusee (permission)", async () => {
+  it.each([
+    ["lecture du referentiel refusee (42501)", (a) => a.query("SELECT get_observation_referentiel()")],
+    ["publication refusee (42501)", (a) => a.query("SELECT publish_observation_referentiel($1::jsonb)", [JSON.stringify(DOC)])],
+    ["lecture directe d'une table refusee (42501)", (a) => a.query("SELECT * FROM observation_indicateurs")],
+  ])("app_role sans utilisateur authentifie : %s", async (_n, appel) => {
     const a = new Client({ connectionString: process.env.APP_ROLE_DATABASE_URL });
     await a.connect();
     try {
-      await expect(a.query("SELECT get_observation_referentiel()")).rejects.toMatchObject({ code: "42501" });
-      await expect(a.query("SELECT publish_observation_referentiel($1::jsonb)", [JSON.stringify(DOC)])).rejects.toMatchObject({ code: "42501" });
-      await expect(a.query("SELECT * FROM observation_indicateurs")).rejects.toMatchObject({ code: "42501" });
+      await expect(appel(a)).rejects.toMatchObject({ code: "42501" });
     } finally {
       await a.end();
     }

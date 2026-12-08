@@ -388,41 +388,27 @@ describe("Meta-test : toute vue exposee a app_role est classifiee et verifiee", 
     }
   });
 
-  it("preuve d'echec : une vue fautive (DEFINER = superutilisateur, BYPASSRLS) echappe au filtre, et le test generique le detecte", async () => {
-    await superuser.query(`CREATE VIEW v_fautive_classes AS SELECT id, unit_id, name FROM classes`);
-    await superuser.query(`GRANT SELECT ON v_fautive_classes TO app_role`);
-    try {
-      // 1. La detection par droits reels la voit, sans qu'on l'ait ecrite nulle part.
-      const exposed = await getViewsExposedToAppRole();
-      expect(exposed).toContain("v_fautive_classes");
-
-      // 2. Non declaree dans aucune des 3 listes => le test de couverture
-      //    globale (premier test ci-dessus) la ferait echouer. On le
-      //    revalide ici isolement pour un message explicite.
-      const isDeclared =
-        UNIT_SCOPED_VIEWS.has("v_fautive_classes") ||
-        IDENTITY_SCOPED_VIEWS.has("v_fautive_classes") ||
-        GLOBAL_VIEWS.has("v_fautive_classes");
-      expect(isDeclared).toBe(false);
-
-      // 3. Le critere FONCTIONNEL lui-meme la detecte aussi, independamment
-      //    de la classification : interrogee comme si elle etait
-      //    unit-scoped (ce que sa colonne unit_id suggererait a tort),
-      //    elle laisse fuiter la ligne de l'unite B malgre un contexte
-      //    pose sur l'unite A seule - parce qu'elle est DEFINER-style sous
-      //    le superutilisateur, qui a BYPASSRLS, donc FORCE ROW LEVEL
-      //    SECURITY sur classes ne s'applique pas du tout a cette vue.
-      let caught;
+  describe("preuve d'echec : une vue fautive (DEFINER = superutilisateur, BYPASSRLS) echappe au filtre, et le test generique le detecte", () => {
+    const r = {};
+    beforeAll(async () => {
+      await superuser.query(`CREATE VIEW v_fautive_classes AS SELECT id, unit_id, name FROM classes`);
+      await superuser.query(`GRANT SELECT ON v_fautive_classes TO app_role`);
       try {
-        await assertUnitIsolation("v_fautive_classes", classA, classB, unitA);
-      } catch (error) {
-        caught = error;
+        r.exposees = await getViewsExposedToAppRole();
+        r.declaree = UNIT_SCOPED_VIEWS.has("v_fautive_classes") || IDENTITY_SCOPED_VIEWS.has("v_fautive_classes") || GLOBAL_VIEWS.has("v_fautive_classes");
+        try {
+          await assertUnitIsolation("v_fautive_classes", classA, classB, unitA);
+        } catch (error) {
+          r.erreur = error;
+        }
+      } finally {
+        await superuser.query(`REVOKE SELECT ON v_fautive_classes FROM app_role`);
+        await superuser.query(`DROP VIEW v_fautive_classes`);
       }
-      expect(caught).toBeDefined();
-      expect(caught.message).toMatch(/expected .* to (deeply equal|strictly equal)/i);
-    } finally {
-      await superuser.query(`REVOKE SELECT ON v_fautive_classes FROM app_role`);
-      await superuser.query(`DROP VIEW v_fautive_classes`);
-    }
+    });
+    it("la detection par droits reels voit la vue, sans qu'on l'ait ecrite nulle part", () => expect(r.exposees).toContain("v_fautive_classes"));
+    it("la vue n'est declaree dans aucune des 3 listes (le test de couverture globale la ferait echouer)", () => expect(r.declaree).toBe(false));
+    it("le critere FONCTIONNEL detecte la fuite de la ligne de l'unite B, independamment de la classification", () => expect(r.erreur).toBeDefined());
+    it("l'echec du critere fonctionnel est bien une inegalite de lignes (et pas une autre erreur)", () => expect(r.erreur?.message).toMatch(/expected .* to (deeply equal|strictly equal)/i));
   });
 });

@@ -133,12 +133,17 @@ beforeAll(async () => {
   await su.query("SELECT grant_user_role($1, 'admin_fonctionnel_central', $1)", [admin]);
 });
 
-beforeEach(async () => {
+/** etat de depart de chaque test ; un scenario execute dans un beforeAll l'appelle lui-meme (le beforeEach ne court qu'avant chaque test) */
+async function remettreAZero() {
   await su.query("DELETE FROM teacher_assignments");
   await su.query("DELETE FROM assignment_import_log");
   await purgerEnseignants();
   await loadRef(admin, ADMIN_SCOPE(), REF);
-});
+}
+beforeEach(remettreAZero);
+
+/** une table de cas INDEPENDANTS : un test par cas, jamais une suite d'assertions dont la premiere masque les suivantes */
+const chacun = (cas) => cas.forEach(([nom, f]) => it(nom, f));
 
 afterAll(async () => {
   await su.query("DELETE FROM teacher_assignments");
@@ -158,12 +163,12 @@ afterAll(async () => {
 });
 
 describe("role : distinct du perimetre, reserve a l'administrateur fonctionnel central", () => {
-  it("le directeur (perimetre sur A, sans role) est refuse sur les trois fonctions (42501)", async () => {
-    await expect(preview(directeur, [uA], [ligne(8)])).rejects.toMatchObject({ code: "42501" });
-    await expect(apply(directeur, [uA], [ligne(8)])).rejects.toMatchObject({ code: "42501" });
-    await expect(loadRef(directeur, [uA], REF)).rejects.toMatchObject({ code: "42501" });
-    expect(await nbAffectations()).toBe(0);
-  });
+  chacun([
+    ["le directeur sans role : preview_assignment_import refuse (42501)", async () => { await expect(preview(directeur, [uA], [ligne(8)])).rejects.toMatchObject({ code: "42501" }); }],
+    ["le directeur sans role : apply_assignment_import refuse (42501)", async () => { await expect(apply(directeur, [uA], [ligne(8)])).rejects.toMatchObject({ code: "42501" }); }],
+    ["le directeur sans role : load_teacher_referentiel refuse (42501)", async () => { await expect(loadRef(directeur, [uA], REF)).rejects.toMatchObject({ code: "42501" }); }],
+    ["le refus n'a ecrit aucune affectation", async () => { await apply(directeur, [uA], [ligne(8)]).catch(() => {}); expect(await nbAffectations()).toBe(0); }],
+  ]);
 
   it("avoir le meme perimetre que l'administrateur ne donne PAS le role", async () => {
     await su.query("INSERT INTO user_unit_grants (user_id, unit_id) VALUES ($1,$2), ($1,$3)", [nobody, uA, uB]);
@@ -247,16 +252,24 @@ describe("administration des roles et journaux append-only", () => {
     await expect(su.query("SELECT grant_user_role($1, 'super_dieu', $2)", [nobody, admin])).rejects.toMatchObject({ code: "23514" });
   });
 
-  it("edutrack_schema_owner ne peut PAS ecrire dans user_roles ni role_audit_log (seul roles_admin_owner le peut, via ses fonctions)", async () => {
-    const owner = new Client({ connectionString: process.env.SCHEMA_OWNER_DATABASE_URL });
-    await owner.connect();
-    try {
-      await expect(owner.query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin_fonctionnel_central')", [nobody])).rejects.toMatchObject({ code: "42501" });
-      await expect(owner.query("INSERT INTO role_audit_log (action, user_id, role) VALUES ('grant', $1, 'x')", [nobody])).rejects.toMatchObject({ code: "42501" });
-    } finally {
-      await owner.end();
-    }
-    expect((await su.query("SELECT count(*)::int n FROM user_roles WHERE user_id = $1", [nobody])).rows[0].n).toBe(0);
+  describe("edutrack_schema_owner ne peut PAS ecrire dans user_roles ni role_audit_log (seul roles_admin_owner le peut, via ses fonctions)", () => {
+    const enProprietaire = async (sql, params) => {
+      const owner = new Client({ connectionString: process.env.SCHEMA_OWNER_DATABASE_URL });
+      await owner.connect();
+      try {
+        return await owner.query(sql, params);
+      } finally {
+        await owner.end();
+      }
+    };
+    chacun([
+      ["INSERT dans user_roles refuse (42501)", async () => { await expect(enProprietaire("INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin_fonctionnel_central')", [nobody])).rejects.toMatchObject({ code: "42501" }); }],
+      ["INSERT dans role_audit_log refuse (42501)", async () => { await expect(enProprietaire("INSERT INTO role_audit_log (action, user_id, role) VALUES ('grant', $1, 'x')", [nobody])).rejects.toMatchObject({ code: "42501" }); }],
+      ["aucun role n'a ete ecrit par ces tentatives", async () => {
+        await enProprietaire("INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin_fonctionnel_central')", [nobody]).catch(() => {});
+        expect((await su.query("SELECT count(*)::int n FROM user_roles WHERE user_id = $1", [nobody])).rows[0].n).toBe(0);
+      }],
+    ]);
   });
 
   it("les fonctions d'administration des roles appartiennent a roles_admin_owner, pas a edutrack_schema_owner", async () => {
@@ -295,38 +308,49 @@ describe("referentiel des enseignants", () => {
     expect((await su.query("SELECT count(*)::int n FROM teachers WHERE matricule LIKE 'FICT-%'")).rows[0].n).toBe(4);
   });
 
-  it("un lot invalide est rejete en entier (matricule vide, matricule en double, nom vide)", async () => {
-    await expect(loadRef(admin, ADMIN_SCOPE(), [{ ...REF[0], matricule: "  " }])).rejects.toMatchObject({ code: "22023" });
-    await expect(loadRef(admin, ADMIN_SCOPE(), [REF[0], { ...REF[0], matricule: " fict-t-001 " }])).rejects.toMatchObject({ code: "22023" });
-    await expect(loadRef(admin, ADMIN_SCOPE(), [{ ...REF[0], matricule: "FICT-T-777", nom: "" }])).rejects.toMatchObject({ code: "22023" });
-    expect((await su.query("SELECT count(*)::int n FROM teachers WHERE matricule = 'FICT-T-777'")).rows[0].n).toBe(0);
-  });
+  chacun([
+    ["lot invalide : matricule vide, rejete en entier (22023)", async () => { await expect(loadRef(admin, ADMIN_SCOPE(), [{ ...REF[0], matricule: "  " }])).rejects.toMatchObject({ code: "22023" }); }],
+    ["lot invalide : matricule en double, rejete en entier (22023)", async () => { await expect(loadRef(admin, ADMIN_SCOPE(), [REF[0], { ...REF[0], matricule: " fict-t-001 " }])).rejects.toMatchObject({ code: "22023" }); }],
+    ["lot invalide : nom vide, rejete en entier (22023)", async () => { await expect(loadRef(admin, ADMIN_SCOPE(), [{ ...REF[0], matricule: "FICT-T-777", nom: "" }])).rejects.toMatchObject({ code: "22023" }); }],
+    ["lot invalide : rien n'a ete ecrit (la ligne valide du lot n'existe pas)", async () => {
+      await loadRef(admin, ADMIN_SCOPE(), [{ ...REF[0], matricule: "FICT-T-777", nom: "" }]).catch(() => {});
+      expect((await su.query("SELECT count(*)::int n FROM teachers WHERE matricule = 'FICT-T-777'")).rows[0].n).toBe(0);
+    }],
+  ]);
 
   it("un enseignant absent du lot n'est jamais supprime", async () => {
     await loadRef(admin, ADMIN_SCOPE(), [REF[0]]);
     expect((await su.query("SELECT count(*)::int n FROM teachers WHERE matricule LIKE 'FICT-T-%'")).rows[0].n).toBe(3);
   });
 
-  it("v_teachers : l'administrateur voit tout le referentiel, le directeur seulement les enseignants affectes dans son perimetre", async () => {
-    expect((await call(admin, ADMIN_SCOPE(), "SELECT matricule FROM v_teachers WHERE matricule LIKE 'FICT-T-%' ORDER BY 1")).map((r) => r.matricule)).toEqual([
-      "FICT-T-001", "FICT-T-002", "FICT-T-003",
-    ]);
-    expect(await call(directeur, [uA], "SELECT matricule FROM v_teachers")).toEqual([]);
-    await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { unite: LIB.B, matricule: "FICT-T-002", niveau: "1AC", classe: "1AC-A", discipline: "Mathematiques" })]);
-    expect((await call(directeur, [uA], "SELECT matricule FROM v_teachers")).map((r) => r.matricule)).toEqual(["FICT-T-001"]);
-  });
+  chacun([
+    ["v_teachers : l'administrateur voit tout le referentiel", async () => {
+      expect((await call(admin, ADMIN_SCOPE(), "SELECT matricule FROM v_teachers WHERE matricule LIKE 'FICT-T-%' ORDER BY 1")).map((r) => r.matricule)).toEqual(["FICT-T-001", "FICT-T-002", "FICT-T-003"]);
+    }],
+    ["v_teachers : le directeur ne voit aucun enseignant sans affectation", async () => {
+      expect(await call(directeur, [uA], "SELECT matricule FROM v_teachers")).toEqual([]);
+    }],
+    ["v_teachers : le directeur ne voit que les enseignants affectes dans son perimetre", async () => {
+      await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { unite: LIB.B, matricule: "FICT-T-002", niveau: "1AC", classe: "1AC-A", discipline: "Mathematiques" })]);
+      expect((await call(directeur, [uA], "SELECT matricule FROM v_teachers")).map((r) => r.matricule)).toEqual(["FICT-T-001"]);
+    }],
+  ]);
 });
 
 describe("import des affectations : application, cle naturelle, tout ou rien", () => {
-  it("fichier valide : cree les lignes, journalise, rapport sans donnee nominative", async () => {
-    const rows = [ligne(8), ligne(9, { classe: "6AP-B" }), ligne(10, { matricule: "FICT-T-003", discipline: "Arabe", date_fin: "2027-01-30" })];
-    const r = await apply(admin, ADMIN_SCOPE(), rows, "sha-1");
-    expect(r).toMatchObject({ statut: "applique", lignes: 3, a_creer: 3, a_mettre_a_jour: 0, inchangees: 0 });
-    expect(r.quarantaine).toEqual([]);
-    expect(JSON.stringify(r)).not.toMatch(/Fictif|Enseignant/);
-    expect(await nbAffectations()).toBe(3);
-    const log = (await su.query("SELECT statut, file_sha256, creees, performed_by FROM assignment_import_log")).rows;
-    expect(log).toEqual([{ statut: "applique", file_sha256: "sha-1", creees: 3, performed_by: admin }]);
+  describe("fichier valide : cree les lignes, journalise, rapport sans donnee nominative", () => {
+    const r = {};
+    beforeAll(async () => {
+      await remettreAZero();
+      r.rapport = await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B" }), ligne(10, { matricule: "FICT-T-003", discipline: "Arabe", date_fin: "2027-01-30" })], "sha-1");
+      r.nb = await nbAffectations();
+      r.log = (await su.query("SELECT statut, file_sha256, creees, performed_by FROM assignment_import_log")).rows;
+    });
+    it("le rapport annonce applique, 3 lignes, 3 a creer", () => expect(r.rapport).toMatchObject({ statut: "applique", lignes: 3, a_creer: 3, a_mettre_a_jour: 0, inchangees: 0 }));
+    it("aucune quarantaine", () => expect(r.rapport.quarantaine).toEqual([]));
+    it("le rapport ne contient aucune donnee nominative", () => expect(JSON.stringify(r.rapport)).not.toMatch(/Fictif|Enseignant/));
+    it("les 3 affectations sont ecrites", () => expect(r.nb).toBe(3));
+    it("le journal consigne l'import (statut, empreinte, creations, auteur)", () => expect(r.log).toEqual([{ statut: "applique", file_sha256: "sha-1", creees: 3, performed_by: admin }]));
   });
 
   it("fichier renvoye corrige : met a jour, ne duplique pas ; renvoi a l'identique : inchange", async () => {
@@ -347,13 +371,18 @@ describe("import des affectations : application, cle naturelle, tout ou rien", (
     expect(rows[0].f).toBe("2027-01-30");
   });
 
-  it("TOUT OU RIEN : une seule ligne en quarantaine et rien n'est applique ; le refus est journalise", async () => {
-    const r = await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B" }), ligne(10, { matricule: "FICT-ABSENT" })]);
-    expect(r.statut).toBe("refuse");
-    expect(motifs(r)).toEqual(["10:matricule_inconnu"]);
-    expect(await nbAffectations()).toBe(0);
-    const log = (await su.query("SELECT statut, creees, en_quarantaine FROM assignment_import_log")).rows;
-    expect(log).toEqual([{ statut: "refuse", creees: 0, en_quarantaine: 1 }]);
+  describe("TOUT OU RIEN : une seule ligne en quarantaine et rien n'est applique ; le refus est journalise", () => {
+    const r = {};
+    beforeAll(async () => {
+      await remettreAZero();
+      r.rapport = await apply(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B" }), ligne(10, { matricule: "FICT-ABSENT" })]);
+      r.nb = await nbAffectations();
+      r.log = (await su.query("SELECT statut, creees, en_quarantaine FROM assignment_import_log")).rows;
+    });
+    it("le rapport est un refus", () => expect(r.rapport.statut).toBe("refuse"));
+    it("seule la ligne fautive est signalee (matricule_inconnu, ligne 10)", () => expect(motifs(r.rapport)).toEqual(["10:matricule_inconnu"]));
+    it("aucune des lignes valides n'est appliquee", () => expect(r.nb).toBe(0));
+    it("le refus est journalise (0 creee, 1 en quarantaine)", () => expect(r.log).toEqual([{ statut: "refuse", creees: 0, en_quarantaine: 1 }]));
   });
 
   it("TOUT OU RIEN aussi sur un fichier deja applique : un envoi corrige mais encore fautif ne modifie rien", async () => {
@@ -368,12 +397,18 @@ describe("import des affectations : application, cle naturelle, tout ou rien", (
     expect(r).toMatchObject({ statut: "refuse", raison: "aucune ligne de donnees" });
   });
 
-  it("l'apercu n'ecrit RIEN (ni affectation, ni journal)", async () => {
-    const r = await preview(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B" })]);
-    expect(r).toMatchObject({ a_creer: 2 });
-    expect(r).not.toHaveProperty("lignes_resolues");
-    expect(await nbAffectations()).toBe(0);
-    expect((await su.query("SELECT count(*)::int n FROM assignment_import_log")).rows[0].n).toBe(0);
+  describe("l'apercu n'ecrit RIEN (ni affectation, ni journal)", () => {
+    const r = {};
+    beforeAll(async () => {
+      await remettreAZero();
+      r.apercu = await preview(admin, ADMIN_SCOPE(), [ligne(8), ligne(9, { classe: "6AP-B" })]);
+      r.nb = await nbAffectations();
+      r.journal = (await su.query("SELECT count(*)::int n FROM assignment_import_log")).rows[0].n;
+    });
+    it("l'apercu annonce 2 affectations a creer", () => expect(r.apercu).toMatchObject({ a_creer: 2 }));
+    it("l'apercu n'expose pas les lignes resolues", () => expect(r.apercu).not.toHaveProperty("lignes_resolues"));
+    it("aucune affectation n'est ecrite", () => expect(r.nb).toBe(0));
+    it("aucune ligne de journal n'est ecrite", () => expect(r.journal).toBe(0));
   });
 
   it("fichier multi-unites dans le perimetre : accepte, sans regle speciale", async () => {
@@ -410,11 +445,15 @@ describe("motifs de quarantaine : numero de ligne + motif, un par anomalie", () 
     ["ligne_incomplete", { classe: "" }],
     ["ligne_incomplete", { date_debut: "" }],
   ];
-  it.each(cas)("%s", async (motif, surcharge) => {
-    const r = await preview(admin, ADMIN_SCOPE(), [ligne(8), ligne(12, { classe: "6AP-B", ...surcharge })]);
-    expect(motifs(r)).toContain(`12:${motif}`);
-    expect(r.quarantaine.every((q) => q.ligne === 12)).toBe(true);
-    expect(r.quarantaine.every((q) => q.detail.length > 10)).toBe(true);
+  const apercuCas = (surcharge) => preview(admin, ADMIN_SCOPE(), [ligne(8), ligne(12, { classe: "6AP-B", ...surcharge })]);
+  it.each(cas)("%s : le motif est signale sur la ligne 12", async (motif, surcharge) => {
+    expect(motifs(await apercuCas(surcharge))).toContain(`12:${motif}`);
+  });
+  it.each(cas)("%s : seule la ligne 12 est en quarantaine", async (_motif, surcharge) => {
+    expect((await apercuCas(surcharge)).quarantaine.every((q) => q.ligne === 12)).toBe(true);
+  });
+  it.each(cas)("%s : le detail est actionnable (plus de 10 caracteres)", async (_motif, surcharge) => {
+    expect((await apercuCas(surcharge)).quarantaine.every((q) => q.detail.length > 10)).toBe(true);
   });
 
   it("matricule_inconnu : message EXACT demande par le directeur de projet", async () => {
@@ -471,27 +510,33 @@ describe("regle 4 : hors perimetre == inconnu, sans cas particulier", () => {
 });
 
 describe("entrees invalides rejetees avant toute analyse", () => {
-  it("ni tableau, ni numero de ligne : erreur ; trop de lignes : erreur", async () => {
-    await expect(call(admin, ADMIN_SCOPE(), "SELECT preview_assignment_import('{}'::jsonb)")).rejects.toMatchObject({ code: "22023" });
-    await expect(preview(admin, ADMIN_SCOPE(), [{ matricule: "x" }])).rejects.toMatchObject({ code: "22023" });
-    await expect(
-      call(admin, ADMIN_SCOPE(), "SELECT preview_assignment_import((SELECT jsonb_agg(jsonb_build_object('ligne', g)) FROM generate_series(1, 20001) g))")
-    ).rejects.toMatchObject({ code: "54000" });
-  });
+  chacun([
+    ["un objet au lieu d'un tableau : erreur (22023)", async () => { await expect(call(admin, ADMIN_SCOPE(), "SELECT preview_assignment_import('{}'::jsonb)")).rejects.toMatchObject({ code: "22023" }); }],
+    ["une ligne sans numero : erreur (22023)", async () => { await expect(preview(admin, ADMIN_SCOPE(), [{ matricule: "x" }])).rejects.toMatchObject({ code: "22023" }); }],
+    ["trop de lignes : erreur (54000)", async () => {
+      await expect(call(admin, ADMIN_SCOPE(), "SELECT preview_assignment_import((SELECT jsonb_agg(jsonb_build_object('ligne', g)) FROM generate_series(1, 20001) g))")).rejects.toMatchObject({ code: "54000" });
+    }],
+  ]);
 });
 
 describe("nom du fichier compare au referentiel : AVERTISSEMENT, jamais un rejet", () => {
-  it("nom different : l'import PASSE et signale la ligne, sans reproduire aucun nom", async () => {
-    const rows = [ligne(8, { nom: "Autre Personne" })];
-    const p = await preview(admin, ADMIN_SCOPE(), rows);
-    expect(p.quarantaine).toEqual([]);
-    expect(p.avertissements).toEqual([expect.objectContaining({ ligne: 8, motif: "nom_different_du_referentiel" })]);
-    expect(JSON.stringify(p)).not.toMatch(/Autre|Personne|Fictif/);
-    const r = await apply(admin, ADMIN_SCOPE(), rows);
-    expect(r.statut).toBe("applique");
-    expect(r.avertissements).toHaveLength(1);
-    expect(await nbAffectations()).toBe(1);
-    expect((await su.query("SELECT meta->>'avertissements' a FROM assignment_import_log")).rows[0].a).toBe("1");
+  describe("nom different : l'import PASSE et signale la ligne, sans reproduire aucun nom", () => {
+    const r = {};
+    beforeAll(async () => {
+      await remettreAZero();
+      const rows = [ligne(8, { nom: "Autre Personne" })];
+      r.apercu = await preview(admin, ADMIN_SCOPE(), rows);
+      r.applique = await apply(admin, ADMIN_SCOPE(), rows);
+      r.nb = await nbAffectations();
+      r.journal = (await su.query("SELECT meta->>'avertissements' a FROM assignment_import_log")).rows[0].a;
+    });
+    it("l'apercu : aucune quarantaine", () => expect(r.apercu.quarantaine).toEqual([]));
+    it("l'apercu : un avertissement nom_different_du_referentiel sur la ligne 8", () => expect(r.apercu.avertissements).toEqual([expect.objectContaining({ ligne: 8, motif: "nom_different_du_referentiel" })]));
+    it("l'apercu ne reproduit aucun nom", () => expect(JSON.stringify(r.apercu)).not.toMatch(/Autre|Personne|Fictif/));
+    it("l'import est applique", () => expect(r.applique.statut).toBe("applique"));
+    it("l'import rapporte un avertissement", () => expect(r.applique.avertissements).toHaveLength(1));
+    it("l'affectation est ecrite", () => expect(r.nb).toBe(1));
+    it("le journal consigne 1 avertissement", () => expect(r.journal).toBe("1"));
   });
 
   it("prenom different : signale aussi ; casse et accents ignores : pas d'avertissement", async () => {
@@ -513,11 +558,15 @@ describe("nom du fichier compare au referentiel : AVERTISSEMENT, jamais un rejet
 });
 
 describe("niveau de la ligne compare au niveau de la classe : jamais choisi en silence", () => {
-  it("niveau 5AP sur la classe 6AP-A : quarantaine niveau_incoherent_avec_la_classe, cycle pourtant coherent", async () => {
-    const p = await preview(admin, ADMIN_SCOPE(), [ligne(8, { niveau: "5AP" })]);
-    expect(motifs(p)).toEqual(["8:niveau_incoherent_avec_la_classe"]);
-    expect(p.quarantaine[0].detail).toContain("6AP");
-    expect(p.quarantaine[0].detail).toContain("5AP");
+  describe("niveau 5AP sur la classe 6AP-A : quarantaine niveau_incoherent_avec_la_classe, cycle pourtant coherent", () => {
+    const r = {};
+    beforeAll(async () => {
+      await remettreAZero();
+      r.p = await preview(admin, ADMIN_SCOPE(), [ligne(8, { niveau: "5AP" })]);
+    });
+    it("le motif est niveau_incoherent_avec_la_classe sur la ligne 8", () => expect(motifs(r.p)).toEqual(["8:niveau_incoherent_avec_la_classe"]));
+    it("le detail nomme le niveau de la classe (6AP)", () => expect(r.p.quarantaine[0].detail).toContain("6AP"));
+    it("le detail nomme le niveau de la ligne (5AP)", () => expect(r.p.quarantaine[0].detail).toContain("5AP"));
   });
 
   it("refus en entier : rien n'est ecrit", async () => {
@@ -555,12 +604,14 @@ describe("cycle de l'unite : colonne explicite, jamais deduite du code", () => {
 });
 
 describe("depart d'un enseignant : desactive avec une date de fin, jamais supprime", () => {
-  it("la suppression est impossible, meme pour le superutilisateur, avec ou sans affectation (trigger)", async () => {
-    await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-003'")).rejects.toMatchObject({ code: "23001" });
-    await expect(su.query("TRUNCATE teachers CASCADE")).rejects.toMatchObject({ code: "23001" });
-    await apply(admin, ADMIN_SCOPE(), [ligne(8)]);
-    await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-001'")).rejects.toMatchObject({ code: "23001" });
-  });
+  chacun([
+    ["suppression d'un enseignant sans affectation : impossible meme pour le superutilisateur (23001)", async () => { await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-003'")).rejects.toMatchObject({ code: "23001" }); }],
+    ["vidage de la table des enseignants : impossible (23001)", async () => { await expect(su.query("TRUNCATE teachers CASCADE")).rejects.toMatchObject({ code: "23001" }); }],
+    ["suppression d'un enseignant AVEC affectation : impossible (23001)", async () => {
+      await apply(admin, ADMIN_SCOPE(), [ligne(8)]);
+      await expect(su.query("DELETE FROM teachers WHERE matricule = 'FICT-T-001'")).rejects.toMatchObject({ code: "23001" });
+    }],
+  ]);
 
   it("set_teacher_end_date : reserve a l'administrateur central, journalise, reversible (NULL reactive)", async () => {
     const set = (u, scope, d) => call(u, scope, "SELECT set_teacher_end_date('FICT-T-001', $1::date) AS r", [d]).then((r) => r[0].r);

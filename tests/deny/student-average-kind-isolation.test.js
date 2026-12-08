@@ -101,20 +101,15 @@ describe("Isolation par unite - les deux natures de moyenne, l'une contre l'autr
     expect(visible).toEqual([]);
   });
 
-  it("un utilisateur avec grant SEULEMENT sur l'unite A voit les deux natures de A, aucune de B", async () => {
-    const visible = await withAuthenticatedContext(userA, async (c) => {
-      const { rows } = await c.query(`SELECT id, average_kind FROM v_student_averages ORDER BY average_kind`);
-      return rows;
+  describe("un utilisateur avec grant SEULEMENT sur l'unite A voit les deux natures de A, aucune de B", () => {
+    let visible;
+    beforeAll(async () => {
+      visible = await withAuthenticatedContext(userA, async (c) => (await c.query(`SELECT id, average_kind FROM v_student_averages ORDER BY average_kind`)).rows);
     });
-    const ids = visible.map((r) => r.id).sort();
-    expect(ids).toEqual([subjectAvgA, generalAvgA].sort());
-
-    const kinds = new Set(visible.map((r) => r.average_kind));
-    expect(kinds).toEqual(new Set(["subject", "general"]));
-
-    // Jamais les moyennes de B, ni l'une ni l'autre nature.
-    expect(ids).not.toContain(subjectAvgB);
-    expect(ids).not.toContain(generalAvgB);
+    it("voit exactement les deux moyennes de A", () => expect(visible.map((r) => r.id).sort()).toEqual([subjectAvgA, generalAvgA].sort()));
+    it("voit les deux natures (matiere et generale)", () => expect(new Set(visible.map((r) => r.average_kind))).toEqual(new Set(["subject", "general"])));
+    it("ne voit pas la moyenne de matiere de B", () => expect(visible.map((r) => r.id)).not.toContain(subjectAvgB));
+    it("ne voit pas la moyenne generale de B", () => expect(visible.map((r) => r.id)).not.toContain(generalAvgB));
   });
 
   it("acces direct a la table de base (hors vue) refuse pour app_role, quelle que soit la nature de la ligne visee", async () => {

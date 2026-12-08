@@ -125,24 +125,21 @@ describe("Meta - recensement de TOUS les roles BYPASSRLS de la base applicative"
    * quatrieme. Les deux sont annules a la fin, reussis ou pas - jamais
    * laisses en place.
    */
-  it("preuve par mutation : un role BYPASSRLS non declare fait echouer le controle de liste, puis est annule", async () => {
-    await superuser.query(`CREATE ROLE meta_bypassrls_mutation_test NOLOGIN BYPASSRLS`);
-    try {
-      const { rows } = await superuser.query(`
-        SELECT rolname FROM pg_roles WHERE rolbypassrls = true AND rolsuper = false
-      `);
-      const actual = new Set(rows.map((r) => r.rolname));
-      const expected = new Set(Object.keys(ALLOWED_BYPASSRLS_ROLES));
-      expect(actual).not.toEqual(expected);
-      expect(actual.has("meta_bypassrls_mutation_test")).toBe(true);
-    } finally {
-      await superuser.query(`DROP ROLE meta_bypassrls_mutation_test`);
-    }
-
-    const { rows: after } = await superuser.query(`
-      SELECT rolname FROM pg_roles WHERE rolbypassrls = true AND rolsuper = false
-    `);
-    expect(new Set(after.map((r) => r.rolname))).toEqual(new Set(Object.keys(ALLOWED_BYPASSRLS_ROLES)));
+  describe("preuve par mutation : un role BYPASSRLS non declare fait echouer le controle de liste, puis est annule", () => {
+    const r = {};
+    const liste = async () => new Set((await superuser.query(`SELECT rolname FROM pg_roles WHERE rolbypassrls = true AND rolsuper = false`)).rows.map((x) => x.rolname));
+    beforeAll(async () => {
+      await superuser.query(`CREATE ROLE meta_bypassrls_mutation_test NOLOGIN BYPASSRLS`);
+      try {
+        r.pendant = await liste();
+      } finally {
+        await superuser.query(`DROP ROLE meta_bypassrls_mutation_test`);
+      }
+      r.apres = await liste();
+    });
+    it("le controle de liste echoue : la liste observee differe de la liste declaree", () => expect(r.pendant).not.toEqual(new Set(Object.keys(ALLOWED_BYPASSRLS_ROLES))));
+    it("le role de mutation est vu par le controle", () => expect(r.pendant.has("meta_bypassrls_mutation_test")).toBe(true));
+    it("apres annulation, la liste observee redevient la liste declaree", () => expect(r.apres).toEqual(new Set(Object.keys(ALLOWED_BYPASSRLS_ROLES))));
   });
 
   it("preuve par mutation : un role devenu membre d'un role BYPASSRLS fait echouer le controle de membres, puis est annule", async () => {
