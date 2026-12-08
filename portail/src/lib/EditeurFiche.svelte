@@ -11,7 +11,7 @@
   } from "#src/observation/fiche.ts";
   import { demarrer, transition, peutEnvoyer, libelleAutosave, type Autosave, type Evenement } from "#src/observation/autosave.ts";
   import { expliquerRefus, formaterHeureMaroc } from "#src/observation/libelles.ts";
-  import { cleBrouillon, emballer, deballer, etatDepuisBrouillon, apporteQuelqueChose, serveurPlusRecent, type BrouillonLocal } from "#src/observation/brouillon-local.ts";
+  import { cleBrouillon, emballer, deballer, etatDepuisBrouillon, apporteQuelqueChose, serveurPlusRecent, estPerimee, type BrouillonLocal } from "#src/observation/brouillon-local.ts";
   import {
     chronosVides, basculerSeance, basculerPartie, toutArreter, fixer, ecoule, secondes, enMarche, rappelDu, prochainReleveVide, chronosDepuisJson,
     type Chronos, type NomChrono,
@@ -124,7 +124,7 @@
         localStorage.removeItem(cleLocale);
       } else {
         const b = deballer(localStorage.getItem(cleCopie));
-        if (b && apporteQuelqueChose(o, b)) copieProposee = b;
+        if (b && !estPerimee(b, Date.now()) && apporteQuelqueChose(o, b)) copieProposee = b;
         else localStorage.removeItem(cleCopie);
       }
     } catch { /* idem */ }

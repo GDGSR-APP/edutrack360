@@ -64,3 +64,46 @@ export const apporteQuelqueChose = (ligne: LigneFiche, b: BrouillonLocal): boole
 
 /** La fiche a change cote serveur depuis la copie : la reprise ecraserait ce changement. */
 export const serveurPlusRecent = (ligne: { revision: number }, b: BrouillonLocal): boolean => ligne.revision > b.base;
+
+// ------------------------------------------------------------------------------------------------ expiration et purge
+
+const jourMaroc = (ms: number): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+
+/**
+ * Une copie ne survit pas a la journee (heure du Maroc) : elle sert a passer un plantage ou une coupure, pas a passer la nuit sur
+ * un appareil. Une copie dont la date est illisible ou posterieure a maintenant est aussi perimee (horloge deregleee : on ne garde pas).
+ */
+export function estPerimee(b: BrouillonLocal, maintenant: number): boolean {
+  const t = Date.parse(b.at);
+  return Number.isNaN(t) || t > maintenant + 5 * 60_000 || jourMaroc(t) !== jourMaroc(maintenant);
+}
+
+/** Identifiant de l'utilisateur auquel une cle locale est rattachee (`edutrack.<sorte>.<utilisateur>.<fiche>`), null si la forme est inconnue. */
+export function proprietaireDeLaCle(cle: string): string | null {
+  const m = /^edutrack\.[a-z]+\.([0-9a-f-]{36})\.[0-9a-f-]{36}$/.exec(cle);
+  return m ? m[1] : null;
+}
+
+/**
+ * Cles a EFFACER a l'ouverture d'une session par `userId`. Les copies gardees dans le navigateur sont lisibles par n'importe qui
+ * ouvre la console : le rattachement a un compte ne protege que l'affichage. Donc, des qu'un compte se connecte :
+ *  - tout ce qui appartient a un AUTRE compte part ;
+ *  - tout ce que l'application a pose sous une forme inconnue part (fermeture par defaut) ;
+ *  - la cle de l'ancienne page de saisie part ;
+ *  - ses propres copies parties : perimees (fin de journee) ou illisibles.
+ */
+export function clesAPurger(entrees: ReadonlyArray<readonly [string, string | null]>, userId: string, maintenant: number): string[] {
+  const out: string[] = [];
+  for (const [cle, valeur] of entrees) {
+    if (cle === CLE_V0) { out.push(cle); continue; }
+    if (!cle.startsWith(PREFIXE_LOCAL)) continue;
+    const proprio = proprietaireDeLaCle(cle);
+    if (proprio === null || proprio !== userId) { out.push(cle); continue; }
+    if (estCleBrouillon(cle)) {
+      const b = deballer(valeur);
+      if (b === null || estPerimee(b, maintenant)) out.push(cle);
+    }
+  }
+  return out;
+}
+

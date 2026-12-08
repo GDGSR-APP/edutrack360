@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  cleBrouillon, estCleBrouillon, aEffacerALaDeconnexion, emballer, deballer, etatDepuisBrouillon, apporteQuelqueChose, serveurPlusRecent, CLE_V0,
+  cleBrouillon, estCleBrouillon, aEffacerALaDeconnexion, emballer, deballer, etatDepuisBrouillon, apporteQuelqueChose, serveurPlusRecent, CLE_V0, estPerimee, proprietaireDeLaCle, clesAPurger,
 } from "../../src/observation/brouillon-local.ts";
 import { construirePatch, depuisLigne } from "../../src/observation/fiche.ts";
 
@@ -76,3 +76,68 @@ describe("reprise", () => {
     expect(serveurPlusRecent({ revision: 4 }, { base: 4, patch: {}, at: AT })).toBe(false);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ expiration et purge
+// Consigne du directeur de projet : copies courtes (fin de journee, pas 24 h) et « PURGE A LA CONNEXION D'UN AUTRE COMPTE :
+// toutes les copies qui ne sont pas les siennes partent » (tablette partagee ; la console du navigateur lit tout).
+const U1 = "11111111-1111-4111-8111-111111111111";
+const U2 = "22222222-2222-4222-8222-222222222222";
+const F1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const F2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const MIDI = Date.parse("2026-06-10T12:00:00Z"); // juin : le Maroc est a UTC+1
+const copie = (at) => emballer(4, patchDe({}), at);
+
+describe("expiration : la copie ne survit pas a la journee (heure du Maroc)", () => {
+  it.each([
+    ["il y a une heure", "2026-06-10T11:00:00Z", false],
+    ["ce matin", "2026-06-10T05:00:00Z", false],
+    ["hier soir", "2026-06-09T22:00:00Z", true],
+    ["il y a 25 h", "2026-06-09T11:00:00Z", true],
+    // 23 h 30 UTC = 00 h 30 le lendemain au Maroc (UTC+1 en juin) : « aujourd'hui » se compte en heure du Maroc, pas en UTC
+    ["23 h 30 UTC la veille = apres minuit au Maroc", "2026-06-09T23:30:00Z", false],
+    ["22 h 30 UTC la veille = avant minuit au Maroc", "2026-06-09T22:30:00Z", true],
+  ])("copie de %s : perimee = %j", (_n, at, attendu) => {
+    expect(estPerimee(deballer(copie(at)), MIDI)).toBe(attendu);
+  });
+  it("une copie datee du futur (horloge deregleee) est perimee : on ne garde pas", () => {
+    expect(estPerimee(deballer(copie("2026-06-10T20:00:00Z")), MIDI)).toBe(true);
+  });
+});
+
+describe("cles locales : a qui appartiennent-elles ?", () => {
+  it.each([
+    [cleBrouillon(U1, F1), U1], [`edutrack.chrono.${U2}.${F2}`, U2],
+  ])("%s -> %s", (cle, u) => expect(proprietaireDeLaCle(cle)).toBe(u));
+  it.each([["edutrack.brouillon.pas-un-id.x"], ["edutrack.autre"], ["edutrack.brouillon." + U1], [`edutrack.brouillon.${U1}.${F1}.suite`], [""]])("forme inconnue %j : aucun proprietaire", (cle) => {
+    expect(proprietaireDeLaCle(cle)).toBeNull();
+  });
+});
+
+describe("purge a l'ouverture d'une session par un compte", () => {
+  const frais = copie("2026-06-10T11:00:00Z");
+  const purge = (entrees, user = U1) => clesAPurger(entrees, user, MIDI).sort();
+  it("les copies et chronometres d'UN AUTRE compte partent, meme recents et lisibles", () => {
+    expect(purge([[cleBrouillon(U2, F2), frais], [`edutrack.chrono.${U2}.${F2}`, "{}"]])).toEqual([cleBrouillon(U2, F2), `edutrack.chrono.${U2}.${F2}`].sort());
+  });
+  it("les copies fraiches du compte qui se connecte restent (plantage, coupure)", () => {
+    expect(purge([[cleBrouillon(U1, F1), frais], [`edutrack.chrono.${U1}.${F1}`, "{}"]])).toEqual([]);
+  });
+  it("ses propres copies perimees partent", () => {
+    expect(purge([[cleBrouillon(U1, F1), copie("2026-06-08T11:00:00Z")]])).toEqual([cleBrouillon(U1, F1)]);
+  });
+  it("ses propres copies illisibles partent", () => {
+    expect(purge([[cleBrouillon(U1, F1), "n'importe quoi"], [cleBrouillon(U1, F2), null]])).toEqual([cleBrouillon(U1, F1), cleBrouillon(U1, F2)].sort());
+  });
+  it("une cle de l'application de forme inconnue part (fermeture par defaut)", () => {
+    expect(purge([["edutrack.mystere", "x"], ["edutrack.brouillon.sans-utilisateur", "x"]])).toEqual(["edutrack.brouillon.sans-utilisateur", "edutrack.mystere"]);
+  });
+  it("la cle de l'ancienne page de saisie part", () => expect(purge([[CLE_V0, "{}"]])).toEqual([CLE_V0]));
+  it("ce qui n'appartient pas a l'application n'est jamais touche", () => {
+    expect(purge([["autre.application", "x"], ["theme", "sombre"]])).toEqual([]);
+  });
+  it("le second inspecteur se connecte : tout ce qui etait au premier part, et seulement cela", () => {
+    const stock = [[cleBrouillon(U1, F1), frais], [`edutrack.chrono.${U1}.${F1}`, "{}"], [cleBrouillon(U2, F2), frais], ["theme", "sombre"]];
+    expect(purge(stock, U2)).toEqual([cleBrouillon(U1, F1), `edutrack.chrono.${U1}.${F1}`].sort());
+  });
+});
+

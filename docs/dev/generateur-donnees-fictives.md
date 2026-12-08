@@ -107,7 +107,7 @@ bash infra/dev/rattacher-compte.sh <courriel> <UNITE> <UNITE>
 bash infra/dev/donner-role-admin.sh <courriel>
 # 6. charger le referentiel enseignants (FICTIF) AVANT tout import : l'import ne cree jamais d'enseignant
 bash infra/dev/charger-referentiel.sh <courriel>
-# 7. publier le referentiel d'observation (versionne, immuable) : necessaire a l'ecran /observation
+# 7. publier le referentiel d'observation (versionne, immuable) : necessaire a la creation d'une fiche (/observations)
 bash infra/dev/publier-referentiel-observation.sh
 # 8. roles de l'observation (evaluateur, direction_pedagogique, cellule_centrale), en plus du perimetre (rattacher-compte.sh)
 bash infra/dev/donner-role.sh <courriel> evaluateur

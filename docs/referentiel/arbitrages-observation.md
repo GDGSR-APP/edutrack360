@@ -63,9 +63,10 @@ Tout résultat est PROVISOIRE et ne déclenche rien.
 
 ## Lot 2 (écran de saisie) — tâches consignées
 
-- **Supprimer l'écran v0 `/observation`** (saisie sans persistance, brouillon en localStorage) une fois l'écran de saisie persisté livré :
-  deux chemins vers la même chose, c'est un de trop (décision du directeur de projet, 08/12/2026). Retirer aussi
-  `src/dev/observations-demo.ts` s'il n'a plus d'usage, et le lien éventuel.
+- **FAIT (09/12/2026) — Supprimer l'écran v0 `/observation`** (saisie sans persistance, brouillon en localStorage) une fois l'écran de saisie persisté livré :
+  deux chemins vers la même chose, c'est un de trop (décision du directeur de projet, 08/12/2026). `src/dev/observations-demo.ts` est CONSERVÉ : il garde un usage (le générateur écrit `observations-demo.json` et
+  `tests/dev/observations-demo.test.js` rejoue ses cas, calculés à la main, contre le moteur). Aucun lien vers l'ancienne page n'existait. La clé
+  `localStorage` de la v0 est effacée à la connexion et à la déconnexion (`src/observation/brouillon-local.ts`).
 
 ## Nettoyages à faire à la prochaine ouverture d'une fonction
 

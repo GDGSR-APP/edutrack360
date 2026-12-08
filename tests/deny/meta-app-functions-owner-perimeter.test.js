@@ -21,7 +21,7 @@ afterAll(async () => {
 
 const ROLE = "app_functions_owner";
 const EXPECTED_FUNCTIONS = [
-  "analyze_assignment_import", "app_is_central_admin", "apply_assignment_import", "create_observation", "decide_observation_reopening",
+  "analyze_assignment_import", "annotate_observation", "app_is_central_admin", "apply_assignment_import", "create_observation", "decide_observation_reopening",
   "get_observation_referentiel", "load_teacher_referentiel", "preview_assignment_import", "request_observation_reopening", "resolve_import_unit",
   "save_observation", "set_teacher_end_date", "submit_observation",
 ];
@@ -54,7 +54,7 @@ const tableGrants = async () =>
   (await su.query(`SELECT table_name || '.' || privilege_type AS g FROM information_schema.table_privileges WHERE grantee = $1 ORDER BY 1`, [ROLE])).rows.map((r) => r.g).sort();
 
 describe("Perimetre de app_functions_owner - le proprietaire unique des fonctions d'ecriture applicatives", () => {
-  it("possede exactement les 13 fonctions attendues, et AUCUNE table/vue/sequence", async () => {
+  it("possede exactement les 14 fonctions attendues, et AUCUNE table/vue/sequence", async () => {
     expect(await ownedFunctions()).toEqual(EXPECTED_FUNCTIONS);
     expect(await ownedRelations()).toEqual([]);
   });
