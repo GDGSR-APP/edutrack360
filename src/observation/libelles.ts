@@ -87,3 +87,14 @@ export function expliquerRefus(
   const phrase = morceaux.join(" ; ");
   return { message: `La fiche n'est pas validable : ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}.`, details: [...autres, ...manquants] };
 }
+
+/** Heure (Maroc) d'un instant ISO : « 14 h 05 ». Le fuseau est fixe : le serveur et la tablette peuvent etre ailleurs. */
+export function formaterHeureMaroc(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", hour: "numeric", minute: "2-digit", hour12: false }).formatToParts(d);
+  const h = p.find((x) => x.type === "hour")?.value ?? "";
+  const m = p.find((x) => x.type === "minute")?.value ?? "";
+  return `${Number(h)} h ${m}`;
+}
