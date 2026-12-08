@@ -127,6 +127,32 @@ describe("le resultat enregistre est calcule par le serveur", () => {
   });
 });
 
+describe("message de refus lu par l'utilisateur", () => {
+  const refus = async (patch) => {
+    const { id, revision } = await brouillon(patch);
+    return traiterSoumission(eval_, formulaire({ id, revision: String(revision) })).catch((x) => x);
+  };
+  it("fiche vide : sa propre phrase, sans liste de puces", async () => {
+    const e = await refus({});
+    expect(e.message).toMatch(/^La fiche est vide/);
+    expect(e.details).toEqual([]);
+  });
+  it("fiche renseignee mais sans positionnement : le compte des indicateurs en tete, intitules en detail", async () => {
+    const e = await refus({ ...COHERENT, positionnement: {} });
+    expect(e.message).toBe(`La fiche n'est pas validable : ${DOC.indicateurs.length} indicateurs ne sont pas positionnés.`);
+    expect(e.details[0]).toMatch(/^I1 — \S/);
+  });
+  it("fiche partiellement renseignee : le compte des mesures manquantes en tete", async () => {
+    const e = await refus({ ...COHERENT, mesures: { erreurs_contenu: 0 }, positionnement: POS });
+    const nb = DOC.mesures.filter((m) => m.stockage === "json").length - 1;
+    expect(e.message).toBe(`La fiche n'est pas validable : il manque ${nb} mesures.`);
+  });
+  it("aucun identifiant technique dans le message ni dans le detail", async () => {
+    const e = await refus({ effectif_present: 30, duree_seance_s: 100, temps_actif_s: 80, temps_mort_s: 80 });
+    for (const t of [e.message, ...e.details]) expect(t).not.toMatch(/[a-z]+_[a-z_]+|engagement [0-9]/);
+  });
+});
+
 describe("point d'entree unique", () => {
   const fichiers = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return n === "node_modules" || n === ".svelte-kit" ? [] : statSync(p).isDirectory() ? fichiers(p) : /\.(ts|svelte|js)$/.test(n) ? [p] : []; });
   it("seuls la couche d'acces et le service de soumission mentionnent soumettreObservation ; l'action passe par traiterSoumission", () => {

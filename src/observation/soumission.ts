@@ -1,5 +1,6 @@
 import { ErreurObservation, lireObservation, lireReferentielObservation, soumettreObservation } from "../data-access/observation";
 import { evaluerFiche, verifier, type FaitsObserves, type Positionnement } from "./calcul";
+import { expliquerRefus } from "./libelles";
 import { verifierMesures, type MesuresFiche } from "./mesures";
 
 /*
@@ -35,8 +36,15 @@ export async function traiterSoumission(userId: string, form: FormData) {
   };
   const positionnement = o.positionnement as Positionnement;
   const faits = o.faits as FaitsObserves;
-  const erreurs = [...verifierMesures(ref, mesures, { soumission: true }).map((e) => e.message), ...verifier(ref, positionnement, faits).map((e) => e.message)];
-  if (erreurs.length) throw new ErreurObservation("invalide", "la fiche n'est pas validable", undefined, erreurs);
+  const erreursMesures = verifierMesures(ref, mesures, { soumission: true });
+  const erreursIndicateurs = verifier(ref, positionnement, faits).map((e) => ({ code: e.code, message: e.message }));
+  if (erreursMesures.length || erreursIndicateurs.length) {
+    const vide =
+      Object.values({ ...mesures, engages: undefined }).every((v) => v === null || v === undefined || (typeof v === "object" && Object.keys(v).length === 0)) &&
+      mesures.engages.every((v) => v === null) && Object.keys(positionnement).length === 0 && Object.keys(faits).length === 0;
+    const { message, details } = expliquerRefus(ref, erreursMesures, erreursIndicateurs, vide);
+    throw new ErreurObservation("invalide", message, undefined, details);
+  }
 
   // calcule sur la revision lue, soumis avec cette meme revision : la base refuse (EV001) si la fiche a bouge entre-temps
   return soumettreObservation(userId, id, o.revision, evaluerFiche(ref, positionnement, faits));

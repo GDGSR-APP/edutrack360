@@ -14,6 +14,8 @@
  *     une condition remplie (D n'en a pas).
  */
 
+import { intituleIndicateur } from "./libelles";
+
 export type Niveau = 1 | 2 | 3 | 4;
 export type Valeur = Niveau | "NO";
 export type Positionnement = Record<string, Valeur | undefined>;
@@ -107,16 +109,16 @@ export function verifier(ref: Referentiel, pos: Positionnement, faits?: FaitsObs
   for (const i of ref.indicateurs) {
     const v = pos[i.code];
     if (v === undefined) {
-      erreurs.push({ code: "indicateur_manquant", indicateur: i.code, message: `${i.code} : niveau (1 à 4) ou NO requis` });
+      erreurs.push({ code: "indicateur_manquant", indicateur: i.code, message: `${intituleIndicateur(ref, i.code)} : niveau (1 à 4) ou NO requis` });
     } else if (v === "NO") {
       nbNo++;
       if (i.critique) {
-        erreurs.push({ code: "no_interdit_sur_critique", indicateur: i.code, message: `${i.code} est un indicateur critique : NO interdit, une nouvelle observation est à programmer` });
+        erreurs.push({ code: "no_interdit_sur_critique", indicateur: i.code, message: `${intituleIndicateur(ref, i.code)} est un indicateur critique : NO interdit, une nouvelle observation est à programmer` });
       }
     } else if (!estNiveau(v)) {
-      erreurs.push({ code: "niveau_invalide", indicateur: i.code, message: `${i.code} : niveau invalide (${String(v)})` });
+      erreurs.push({ code: "niveau_invalide", indicateur: i.code, message: `${intituleIndicateur(ref, i.code)} : niveau invalide (${String(v)})` });
     } else if (v === 1 && faits && !(faits[i.code] ?? "").trim()) {
-      erreurs.push({ code: "faits_observes_requis", indicateur: i.code, message: `${i.code} : les faits observés sont obligatoires au niveau 1` });
+      erreurs.push({ code: "faits_observes_requis", indicateur: i.code, message: `${intituleIndicateur(ref, i.code)} : les faits observés sont obligatoires au niveau 1` });
     }
   }
   if (nbNo > ref.parametres.max_no) {

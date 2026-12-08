@@ -142,7 +142,7 @@ export const deciderReouverture = (userId: string, id: string, autorise: boolean
 export async function listerObservations(userId: string): Promise<ObservationResume[]> {
   return withAuthenticatedContext(userId, async (client) => {
     const { rows } = await client.query<ObservationResume>(
-      `SELECT o.*, t.nom || ' ' || t.prenom || ' (' || t.matricule || ')' AS enseignant, c.name AS classe
+      `SELECT o.*, to_char(o.date_seance, 'YYYY-MM-DD') AS date_seance, t.nom || ' ' || t.prenom || ' (' || t.matricule || ')' AS enseignant, c.name AS classe
          FROM v_observations o
          LEFT JOIN v_teachers t ON t.id = o.teacher_id
          LEFT JOIN v_classes c ON c.id = o.class_id
@@ -155,7 +155,7 @@ export async function listerObservations(userId: string): Promise<ObservationRes
 export async function lireObservation(userId: string, id: string): Promise<ObservationResume | null> {
   return withAuthenticatedContext(userId, async (client) => {
     const { rows } = await client.query<ObservationResume>(
-      `SELECT o.*, t.nom || ' ' || t.prenom || ' (' || t.matricule || ')' AS enseignant, c.name AS classe
+      `SELECT o.*, to_char(o.date_seance, 'YYYY-MM-DD') AS date_seance, t.nom || ' ' || t.prenom || ' (' || t.matricule || ')' AS enseignant, c.name AS classe
          FROM v_observations o
          LEFT JOIN v_teachers t ON t.id = o.teacher_id
          LEFT JOIN v_classes c ON c.id = o.class_id

@@ -8,6 +8,7 @@
  * Un brouillon n'est jamais refuse : ces controles signalent ; seule la SOUMISSION les exige (et la base les re-controle).
  */
 import type { Referentiel } from "./calcul";
+import { libelleChamp } from "./libelles";
 
 export type ModeSaisie = "direct" | "differe";
 
@@ -53,7 +54,7 @@ export function verifierMesures(ref: Referentiel, f: MesuresFiche, opts: { soumi
   const defs = ((ref as unknown as { mesures?: MesureDef[] }).mesures ?? []) as MesureDef[];
   const effectif = f.effectif_present;
   const typeEntier = (nom: string, v: unknown) => {
-    if (present(v) && !entier(v)) e.push({ code: "valeur_invalide", mesure: nom, message: `${nom} : entier positif ou nul attendu` });
+    if (present(v) && !entier(v)) e.push({ code: "valeur_invalide", mesure: nom, message: `${libelleChamp(ref, nom)} : entier positif ou nul attendu` });
   };
   for (const [nom, v] of Object.entries({ effectif_present: f.effectif_present, duree_seance_s: f.duree_seance_s, temps_actif_s: f.temps_actif_s, temps_mort_s: f.temps_mort_s, reussites_sortie: f.reussites_sortie })) typeEntier(nom, v);
   f.engages.forEach((v, i) => typeEntier(`engagement ${i + 1}`, v));
@@ -68,7 +69,7 @@ export function verifierMesures(ref: Referentiel, f: MesuresFiche, opts: { soumi
   }
   // chaque releve d'engagement et la tache de sortie <= effectif present
   f.engages.forEach((v, i) => {
-    if (entier(v) && entier(effectif) && v > effectif) e.push({ code: "engagement_depasse", mesure: `engagement ${i + 1}`, message: `relevé d'engagement ${i + 1} : ${v} engagés pour ${effectif} présents` });
+    if (entier(v) && entier(effectif) && v > effectif) e.push({ code: "engagement_depasse", mesure: `engagement ${i + 1}`, message: `${libelleChamp(ref, `engagement ${i + 1}`)} : ${v} engagés pour ${effectif} présents` });
   });
   if (entier(f.reussites_sortie) && entier(effectif) && f.reussites_sortie > effectif) {
     e.push({ code: "reussites_depassees", mesure: "tache_sortie", message: `tâche de sortie : ${f.reussites_sortie} réussites pour ${effectif} présents` });
@@ -112,8 +113,8 @@ export function verifierMesures(ref: Referentiel, f: MesuresFiche, opts: { soumi
   if (opts.soumission) {
     // a la soumission, rien n'est estime : toute mesure definie doit etre renseignee (0 est une valeur, l'absence n'en est pas une)
     const requis: [string, unknown][] = [["duree_seance_s", f.duree_seance_s], ["temps_actif", f.temps_actif_s], ["temps_mort", f.temps_mort_s], ["tache_sortie", f.reussites_sortie], ...f.engages.map((v, i) => [`engagement ${i + 1}`, v] as [string, unknown])];
-    for (const [nom, v] of requis) if (!present(v)) e.push({ code: "mesure_manquante", mesure: nom, message: `${nom} : mesure à renseigner` });
-    for (const d of defs) if (d.stockage === "json" && !present(m[d.code])) e.push({ code: "mesure_manquante", mesure: d.code, message: `${d.libelle} : mesure à renseigner` });
+    for (const [nom, v] of requis) if (!present(v)) e.push({ code: "mesure_manquante", mesure: nom, message: `${libelleChamp(ref, nom)} : à renseigner` });
+    for (const d of defs) if (d.stockage === "json" && !present(m[d.code])) e.push({ code: "mesure_manquante", mesure: d.code, message: `${d.libelle} : à renseigner` });
   }
   return e;
 }

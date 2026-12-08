@@ -1,6 +1,6 @@
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
-import { creerObservation, lireAffectationsObservables, lireMesRoles, listerObservations } from "#src/data-access/observation.ts";
+import { creerObservation, enregistrerObservation, ErreurObservation, lireAffectationsObservables, lireMesRoles, listerObservations } from "#src/data-access/observation.ts";
 import { reponseErreur } from "#lib/server/erreurs-observation.ts";
 
 /*
@@ -12,6 +12,7 @@ import { reponseErreur } from "#lib/server/erreurs-observation.ts";
 const ROLES_CREATEURS = ["evaluateur", "direction_pedagogique"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.userId) redirect(303, "/");
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   const peutCreer = roles.some((r) => ROLES_CREATEURS.includes(r));
   return {
     observations: observations.map((o) => ({
-      id: o.id, mode: o.mode, statut: o.statut, date_seance: o.date_seance, enseignant: o.enseignant, classe: o.classe, discipline: o.discipline,
+      id: o.id, mode: o.mode, statut: o.statut, date_seance: o.date_seance, horaire: o.horaire, enseignant: o.enseignant, classe: o.classe, discipline: o.discipline,
       hors_delai: o.hors_delai, reouverture_demandee: o.reouverture_demandee, mienne: o.evaluateur_id === locals.userId,
     })),
     peutCreer,
@@ -35,10 +36,11 @@ export const actions: Actions = {
     const id = String(f.get("id") ?? "");
     const mode = String(f.get("mode") ?? "");
     const date = String(f.get("date") ?? "");
+    const horaire = String(f.get("horaire") ?? "");
     const [teacherId, classId, ...reste] = String(f.get("affectation") ?? "").split("|");
     const discipline = reste.join("|");
-    if (!UUID.test(id) || !UUID.test(teacherId ?? "") || !UUID.test(classId ?? "") || !discipline || (mode !== "direct" && mode !== "differe") || !DATE.test(date)) {
-      return fail(400, { cause: "invalide", message: "Choisissez une affectation, un mode et une date.", details: [] as string[] });
+    if (!UUID.test(id) || !UUID.test(teacherId ?? "") || !UUID.test(classId ?? "") || !discipline || (mode !== "direct" && mode !== "differe") || !DATE.test(date) || !HEURE.test(horaire)) {
+      return fail(400, { cause: "invalide", message: "Choisissez une affectation, un mode, la date et l'heure de début de la séance.", details: [] as string[] });
     }
     // l'affectation doit etre l'une de celles que la base rend visibles a CET utilisateur
     const visibles = await lireAffectationsObservables(locals.userId);
@@ -46,7 +48,14 @@ export const actions: Actions = {
       return fail(400, { cause: "invalide", message: "Affectation inconnue ou hors de votre périmètre.", details: [] as string[] });
     }
     try {
-      await creerObservation(locals.userId, { id, classId, teacherId, discipline, mode, dateSeance: date });
+      const cree = await creerObservation(locals.userId, { id, classId, teacherId, discipline, mode, dateSeance: date });
+      // l'heure de DEBUT de la seance est necessaire : le delai de 48 h court depuis le debut de la seance (et non depuis minuit)
+      try {
+        await enregistrerObservation(locals.userId, id, cree.revision, { horaire });
+      } catch (e) {
+        // double envoi : la premiere requete a deja enregistre l'heure (revision avancee) ; tout autre echec remonte
+        if (!(e instanceof ErreurObservation && e.cause === "conflit")) throw e;
+      }
     } catch (e) {
       return reponseErreur(e);
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
   let { data, form } = $props();
   // identifiant client : un double envoi du formulaire ne cree jamais deux fiches (creation idempotente cote base)
   const nouvelId = crypto.randomUUID();
@@ -27,6 +28,8 @@
           </select>
         </label>
         <label>Date de la séance <input type="date" name="date" value={data.aujourdhui} max={data.aujourdhui} required /></label>
+        <label>Heure de début de la séance <input type="time" name="horaire" required />
+          <span class="note">Le délai de 48 h pour valider la fiche court depuis le début de la séance.</span></label>
         <fieldset>
           <legend>Mode de saisie (définitif : il ne pourra plus être changé)</legend>
           <label class="radio"><input type="radio" name="mode" value="direct" checked /> <span><b>En direct</b> — pendant la séance, avec chronomètres et compteurs</span></label>
@@ -47,7 +50,7 @@
       <tbody>
         {#each data.observations as o (o.id)}
           <tr>
-            <td>{o.date_seance}</td>
+            <td>{formaterDate(o.date_seance)}{#if formaterHoraire(o.horaire)}<br /><span class="note">{formaterHoraire(o.horaire)}</span>{/if}</td>
             <td>{o.enseignant ?? "—"}</td>
             <td>{o.discipline} · {o.classe ?? "—"}</td>
             <td>{MODE[o.mode as keyof typeof MODE]}</td>
@@ -68,7 +71,7 @@
 <style>
   main { font-family: system-ui, sans-serif; max-width: 64rem; margin: 0 auto; padding: 0 1rem 4rem; }
   label { display: block; margin: .8rem 0; font-weight: 600; }
-  select, input[type="date"] { display: block; width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: .6rem; min-height: 3rem; }
+  select, input[type="date"], input[type="time"] { display: block; width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: .6rem; min-height: 3rem; }
   fieldset { border: 2px solid #99a; border-radius: .5rem; margin: 1rem 0; }
   .radio { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; }
   .radio input { margin-top: .35rem; }

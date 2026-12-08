@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { enhance } from "$app/forms";
+  import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
   let { data, form } = $props();
   const o = $derived(data.o);
 </script>
@@ -11,7 +12,7 @@
   <p><a href={resolve("/observations")}>← Observations</a></p>
   <h1>{o.enseignant ?? "Enseignant"} · {o.discipline} · {o.classe ?? "—"}</h1>
   <p class="note">
-    Séance du {o.date_seance} · {o.mode === "direct" ? "saisie en direct" : "saisie en différé"} · révision {o.revision} ·
+    Séance du {formaterDate(o.date_seance)}{#if formaterHoraire(o.horaire)} à {formaterHoraire(o.horaire)}{/if} · {o.mode === "direct" ? "saisie en direct" : "saisie en différé"} ·
     <b data-testid="statut">{o.statut === "valide" ? "Validée (lecture seule)" : "Brouillon"}</b>
     {#if o.hors_delai}<span class="badge">hors délai 48 h</span>{/if}
   </p>
