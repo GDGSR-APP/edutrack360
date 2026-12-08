@@ -60,3 +60,9 @@ Tout résultat est PROVISOIRE et ne déclenche rien.
 6. **Deux mesures ajoutées, à confirmer** : `questions_total` (dénominateur de « part des questions de haut niveau », I10, absent du
    lexique) et `interruptions_discipline` (citée par I11, absente du lexique). Taux de reformulation (I3) et taux de participation
    (I10) sont définis par le lexique et saisis.
+
+## Lot 2 (écran de saisie) — tâches consignées
+
+- **Supprimer l'écran v0 `/observation`** (saisie sans persistance, brouillon en localStorage) une fois l'écran de saisie persisté livré :
+  deux chemins vers la même chose, c'est un de trop (décision du directeur de projet, 08/12/2026). Retirer aussi
+  `src/dev/observations-demo.ts` s'il n'a plus d'usage, et le lien éventuel.

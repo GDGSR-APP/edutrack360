@@ -1,4 +1,4 @@
-# Déploiement des migrations 19 à 24 (module A) — consignes d'exploitation
+# Déploiement des migrations 19 à 25 (module A) — consignes d'exploitation
 
 Décisions du directeur de projet, 07/12/2026.
 
@@ -8,7 +8,7 @@ l'utilise : **le bootstrap doit être rejoué, par un superutilisateur, AVANT `n
 Il est idempotent (« existe déjà, ignoré »). Sans lui, la migration 22 échoue (rôle inconnu) et rien n'est modifié.
 
 ## 2. Retour arrière : la restauration de la sauvegarde, jamais les `down`
-Pour les migrations **19 à 24**, le retour arrière est **la restauration de la sauvegarde prise avant le déploiement**
+Pour les migrations **19 à 25**, le retour arrière est **la restauration de la sauvegarde prise avant le déploiement**
 (`infra/restore-database.sh`), pas l'exécution des `down`.
 - `edutrack_schema_owner` n'est membre des rôles propriétaires que sans héritage : il ne peut ni rendre ni supprimer une fonction
   qui ne lui appartient plus. C'est le but de la migration 22, et ce qui rend son `down` impossible à rendre fidèle.
@@ -46,3 +46,10 @@ Détecté en reconstruisant la base de test ; corrigé par la migration 23 (droi
   `submit_observation` fait confiance à son appelant (`app_role`) pour cet instantané ; le test `tests/observation/soumission.test.js`
   verrouille que l'action n'en transmet jamais un champ du formulaire.
 
+## Migration 25 — la base vérifie la cohérence arithmétique du score
+
+`submit_observation` refuse (code **`EV002`**) un résultat dont le score ne vaut pas `25 × Σ(poids × niveau) ÷ Σ(poids observés)` arrondi
+à `decimales` (NO renormalisés, poids de la version que la fiche référence), ou dont la classe n'existe pas dans cette version. Ce n'est
+pas une défense contre un portail compromis : c'est qu'un score incohérent avec ses propres niveaux est un défaut quelle qu'en soit la cause
+(mauvaise version lue, niveaux périmés, bogue du service). La **classe** n'est pas recalculée en SQL (conditions bloquantes et cascade restent
+applicatives). Le test sur les appelants de `soumettreObservation` est conservé en plus. `down` refuse (restauration de la sauvegarde).

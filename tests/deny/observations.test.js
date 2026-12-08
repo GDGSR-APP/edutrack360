@@ -274,6 +274,29 @@ describe("soumission : les coherences sont exigees a la validation", () => {
     expect(await code(soumettre("evalA", [uA], id, revision, { ...resultatDe(), versionReferentiel: "AUTRE" }))).toBe("22023");
     expect(await code(soumettre("evalA", [uA], id, revision - 1, resultatDe()))).toBe("EV001");
   });
+  it("COHERENCE DU SCORE en base : un score qui ne correspond pas aux niveaux de la fiche est refuse (EV002), quelle qu'en soit la cause", async () => {
+    const { id, revision } = await brouillonPret();
+    const juste = resultatDe();
+    expect(await code(soumettre("evalA", [uA], id, revision, { ...juste, score: 100 }))).toBe("EV002"); // score force
+    expect(await code(soumettre("evalA", [uA], id, revision, { ...juste, score: juste.score + 0.1 }))).toBe("EV002"); // ecart d'un dixieme
+    // niveaux perimes : resultat calcule sur d'AUTRES niveaux que ceux de la fiche (tous a 4, la fiche est a 3)
+    const autres = resultatDe(Object.fromEntries(DOC.indicateurs.map((i) => [i.code, 4])));
+    expect(await code(soumettre("evalA", [uA], id, revision, autres))).toBe("EV002");
+    expect(await code(soumettre("evalA", [uA], id, revision, { ...juste, classe: "Z" }))).toBe("EV002"); // classe inconnue de la version
+    expect((await soumettre("evalA", [uA], id, revision, juste)).statut).toBe("valide"); // le score juste passe
+  });
+  it("COHERENCE DU SCORE avec des NO : renormalisation sur les poids observes ; un score non renormalise est refuse", async () => {
+    const nonCritiques = DOC.indicateurs.filter((i) => !i.critique).slice(0, 2).map((i) => i.code);
+    const pos = { ...POS, [nonCritiques[0]]: "NO", [nonCritiques[1]]: "NO", [DOC.indicateurs.find((i) => !i.critique && !nonCritiques.includes(i.code)).code]: 4 };
+    const { id, revision } = await brouillonPret("evalA", { patch: { positionnement: pos } });
+    const juste = resultatDe(pos);
+    expect(juste.nonObserves.length).toBe(2);
+    // les NO comptes pour 0 sur le total des 100 : score non renormalise
+    const naif = Math.round((juste.detail.sommePoidsNiveaux / 4) * 10) / 10;
+    expect(naif).not.toBe(juste.score);
+    expect(await code(soumettre("evalA", [uA], id, revision, { ...juste, score: naif }))).toBe("EV002");
+    expect((await soumettre("evalA", [uA], id, revision, juste)).statut).toBe("valide");
+  });
   it("date de seance et date de saisie sont separees : le delai de 48 h court depuis la SEANCE (hors_delai enregistre, jamais bloquant)", async () => {
     const d = (await su.query(`SELECT ((now() - interval '47 hours') AT TIME ZONE 'Africa/Casablanca')::date::text AS d47, ((now() - interval '47 hours') AT TIME ZONE 'Africa/Casablanca')::time(0)::text AS h47,
                                       ((now() - interval '49 hours') AT TIME ZONE 'Africa/Casablanca')::date::text AS d49, ((now() - interval '49 hours') AT TIME ZONE 'Africa/Casablanca')::time(0)::text AS h49,
