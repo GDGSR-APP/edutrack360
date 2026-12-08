@@ -13,7 +13,7 @@ dotenv.config({ path: ".env.test" });
 import { evaluerFiche } from "../../src/observation/calcul.ts";
 import {
   creerObservation, enregistrerObservation, soumettreObservation, demanderReouverture, deciderReouverture,
-  listerObservations, lireObservation, lireAffectationsObservables, lireReferentielObservation, lireMesRoles, ErreurObservation,
+  listerObservations, lireObservation, lireAffectationsObservables, lireReferentielObservation, lireMesRoles, ErreurObservation, traduireErreurPg,
 } from "../../src/data-access/observation.ts";
 
 const DOC = JSON.parse(readFileSync("docs/referentiel/referentiel-gdgsr-v1.json", "utf8"));
@@ -103,7 +103,7 @@ describe("cycle complet par les fonctions d'acces", () => {
   it("lectures annexes : roles, affectations (ids), referentiel nomme", async () => {
     expect(await lireMesRoles(U.eval)).toEqual(["evaluateur"]);
     expect((await lireAffectationsObservables(U.eval))[0]).toMatchObject({ teacherId: teacher, classId: cls, matricule: "FICT-T-220" });
-    expect((await lireReferentielObservation(U.eval, VERSION)).version.code).toBe(VERSION);
+    expect((await lireReferentielObservation(U.eval, { code: VERSION })).version.code).toBe(VERSION);
   });
 });
 
@@ -117,6 +117,22 @@ describe("erreurs de la base traduites en causes typees", () => {
     const sp = await enregistrerObservation(U.eval, p.id, p.revision, COHERENT);
     const v = await valider(p.id, sp.revision);
     expect(await cause(enregistrerObservation(U.eval, p.id, v.revision, { effectif_present: 1 }))).toBe("etat");
+  });
+  it("revision perimee = code EV001 PROPRE ; 40001 (echec de serialisation PostgreSQL, rejeu silencieux) n'est PAS traduit en conflit", async () => {
+    const c = await nouvelle();
+    await enregistrerObservation(U.eval, c.id, c.revision, { effectif_present: 30 });
+    const e = await enregistrerObservation(U.eval, c.id, c.revision, { effectif_present: 31 }).catch((x) => x);
+    expect(e).toMatchObject({ cause: "conflit", codePg: "EV001" });
+    const serialisation = Object.assign(new Error("could not serialize access"), { code: "40001" });
+    expect(() => traduireErreurPg(serialisation)).toThrow(serialisation); // relancee telle quelle : jamais ErreurObservation
+    try { traduireErreurPg(serialisation); } catch (x) { expect(x).not.toBeInstanceOf(ErreurObservation); }
+  });
+  it("lecture du referentiel par l'IDENTIFIANT de version (la cle) ; code ET identifiant ensemble : refuse", async () => {
+    const c = await nouvelle();
+    const o = await lireObservation(U.eval, c.id);
+    expect((await lireReferentielObservation(U.eval, { versionId: o.referentiel_version_id })).version.code).toBe(VERSION);
+    await expect(lireReferentielObservation(U.eval, { code: VERSION, versionId: o.referentiel_version_id })).rejects.toMatchObject({ code: "22023" });
+    await expect(lireReferentielObservation(U.eval, { versionId: crypto.randomUUID() })).rejects.toMatchObject({ code: "P0002" });
   });
   it("un autre evaluateur ne la voit pas et ne la modifie pas", async () => {
     const c = await nouvelle();

@@ -209,7 +209,7 @@ describe("enregistrement continu : un brouillon n'est jamais rejete pour incoher
     const id = nouvelId();
     const c = await creer("evalA", [uA], id);
     const s1 = await sauver("evalA", [uA], id, c.revision, { objet: "tablette" });
-    expect(await code(sauver("evalA", [uA], id, c.revision, { objet: "ordinateur" }))).toBe("40001");
+    expect(await code(sauver("evalA", [uA], id, c.revision, { objet: "ordinateur" }))).toBe("EV001");
     expect((await q("evalA", [uA], "SELECT objet, revision FROM v_observations WHERE id = $1", [id]))[0]).toEqual({ objet: "tablette", revision: s1.revision });
   });
   it("seul l'auteur ecrit : direction, cellule, autre evaluateur de la meme unite, administrateur : refus", async () => {
@@ -272,7 +272,7 @@ describe("soumission : les coherences sont exigees a la validation", () => {
     const { id, revision } = await brouillonPret();
     expect(await code(soumettre("evalA", [uA], id, revision, { score: 99 }))).toBe("22023");
     expect(await code(soumettre("evalA", [uA], id, revision, { ...resultatDe(), versionReferentiel: "AUTRE" }))).toBe("22023");
-    expect(await code(soumettre("evalA", [uA], id, revision - 1, resultatDe()))).toBe("40001");
+    expect(await code(soumettre("evalA", [uA], id, revision - 1, resultatDe()))).toBe("EV001");
   });
   it("date de seance et date de saisie sont separees : le delai de 48 h court depuis la SEANCE (hors_delai enregistre, jamais bloquant)", async () => {
     const d = (await su.query(`SELECT ((now() - interval '47 hours') AT TIME ZONE 'Africa/Casablanca')::date::text AS d47, ((now() - interval '47 hours') AT TIME ZONE 'Africa/Casablanca')::time(0)::text AS h47,

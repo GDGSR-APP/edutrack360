@@ -1,4 +1,4 @@
-# Déploiement des migrations 19 à 23 (module A) — consignes d'exploitation
+# Déploiement des migrations 19 à 24 (module A) — consignes d'exploitation
 
 Décisions du directeur de projet, 07/12/2026.
 
@@ -8,7 +8,7 @@ l'utilise : **le bootstrap doit être rejoué, par un superutilisateur, AVANT `n
 Il est idempotent (« existe déjà, ignoré »). Sans lui, la migration 22 échoue (rôle inconnu) et rien n'est modifié.
 
 ## 2. Retour arrière : la restauration de la sauvegarde, jamais les `down`
-Pour les migrations **19 à 23**, le retour arrière est **la restauration de la sauvegarde prise avant le déploiement**
+Pour les migrations **19 à 24**, le retour arrière est **la restauration de la sauvegarde prise avant le déploiement**
 (`infra/restore-database.sh`), pas l'exécution des `down`.
 - `edutrack_schema_owner` n'est membre des rôles propriétaires que sans héritage : il ne peut ni rendre ni supprimer une fonction
   qui ne lui appartient plus. C'est le but de la migration 22, et ce qui rend son `down` impossible à rendre fidèle.
@@ -34,3 +34,15 @@ Détecté en reconstruisant la base de test ; corrigé par la migration 23 (droi
   (méta-tests des droits) le détectent, pas la lecture des migrations.
 - La CI (`.github/workflows/ci.yml`) construit une base neuve à chaque exécution (conteneur Postgres vierge, bootstrap des rôles,
   `node-pg-migrate up`) puis joue `tests/deny` et `tests/auth`, méta-tests compris : c'est la configuration qui aurait échoué.
+
+## Migration 24 — référentiel par identifiant, code distinct pour la révision périmée
+
+- `get_observation_referentiel(p_version text, p_version_id uuid)` : la fiche porte l'**identifiant** de version (la clé) ; le code reste un
+  libellé (« version la plus récente » par défaut). Code ET identifiant ensemble : refusé (22023).
+- Une révision périmée émet **`EV001`** (code applicatif), plus `40001` : `40001` est l'échec de sérialisation de PostgreSQL, qui relève
+  d'un rejeu silencieux, et ne doit jamais afficher « recharger ». L'application traduit `EV001` en conflit, rien d'autre.
+- Rejouée sous `SET LOCAL ROLE app_functions_owner` (propriétaire inchangé). `down` refuse : retour arrière = restauration de la sauvegarde.
+- Garantie de soumission : le résultat enregistré est calculé par le serveur (`src/observation/soumission.ts`). La fonction SQL
+  `submit_observation` fait confiance à son appelant (`app_role`) pour cet instantané ; le test `tests/observation/soumission.test.js`
+  verrouille que l'action n'en transmet jamais un champ du formulaire.
+

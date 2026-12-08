@@ -176,7 +176,7 @@ describe("droits (A1) : app_role ne lit que par la fonction, ne publie pas", () 
     expect(r.rows.filter((x) => x.tbl)).toEqual([]);
     const f = await c.query(
       `SELECT has_function_privilege('app_role', 'publish_observation_referentiel(jsonb)', 'EXECUTE') AS pub,
-              has_function_privilege('app_role', 'get_observation_referentiel(text)', 'EXECUTE') AS lec,
+              has_function_privilege('app_role', 'get_observation_referentiel(text, uuid)', 'EXECUTE') AS lec,
               has_function_privilege('public', 'publish_observation_referentiel(jsonb)', 'EXECUTE') AS pub_public`
     );
     expect(f.rows[0]).toEqual({ pub: false, lec: true, pub_public: false });

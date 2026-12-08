@@ -9,9 +9,10 @@ import type { Referentiel } from "../observation/calcul";
  * pedagogique / cellule centrale dans leur perimetre) ; jamais une table. Les erreurs de la base sont traduites en ErreurObservation.
  */
 
-export async function lireReferentielObservation(userId: string, version: string | null = null): Promise<Referentiel> {
+/** Sans critere : la version la plus recente. `versionId` est la CLE (une fiche porte referentiel_version_id) ; `code` n'est qu'un libelle. */
+export async function lireReferentielObservation(userId: string, critere: { code?: string; versionId?: string } = {}): Promise<Referentiel> {
   return withAuthenticatedContext(userId, async (client) => {
-    const { rows } = await client.query<{ d: Referentiel }>("SELECT get_observation_referentiel($1) AS d", [version]);
+    const { rows } = await client.query<{ d: Referentiel }>("SELECT get_observation_referentiel($1::text, $2::uuid) AS d", [critere.code ?? null, critere.versionId ?? null]);
     return rows[0].d;
   });
 }
@@ -92,17 +93,20 @@ export interface ObservationResume extends ObservationLigne {
 
 export type CauseErreur = "conflit" | "etat" | "refuse" | "invalide" | "introuvable" | "autre";
 export class ErreurObservation extends Error {
-  constructor(public cause: CauseErreur, message: string, public codePg?: string) {
+  constructor(public cause: CauseErreur, message: string, public codePg?: string, public details: string[] = []) {
     super(message);
   }
 }
 
-/** 40001 : revision perimee ; 55006 : etat interdit ; 42501 : refus ; 22023 / 22P02 / 23514 : donnee invalide. */
-function traduire(e: unknown): never {
+/**
+ * EV001 : revision perimee (code PROPRE a l'application) ; 55006 : etat interdit ; 42501 : refus ; 22023 / 22P02 / 23514 : donnee
+ * invalide. 40001 n'est PAS traduit : c'est l'echec de serialisation de PostgreSQL, qui releve d'un rejeu, pas d'un « recharger ».
+ */
+export function traduireErreurPg(e: unknown): never {
   const x = e as { code?: string; message?: string };
   const m = x.message ?? "erreur";
   switch (x.code) {
-    case "40001": throw new ErreurObservation("conflit", m, x.code);
+    case "EV001": throw new ErreurObservation("conflit", m, x.code);
     case "55006": throw new ErreurObservation("etat", m, x.code);
     case "42501": throw new ErreurObservation("refuse", m, x.code);
     case "22023": case "22P02": case "23514": throw new ErreurObservation("invalide", m, x.code);
@@ -113,7 +117,7 @@ const appeler = async <T>(userId: string, sql: string, params: unknown[]): Promi
   try {
     return await withAuthenticatedContext(userId, async (client) => (await client.query<{ r: T }>(sql, params)).rows[0].r);
   } catch (e) {
-    return traduire(e);
+    return traduireErreurPg(e);
   }
 };
 

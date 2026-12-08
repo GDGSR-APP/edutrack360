@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
   let { data } = $props();
   const dedans = $derived(data.connecte ? data.unites : []);
   const dehors = $derived(data.connecte ? data.total - data.unites.length : 0);
@@ -30,6 +31,8 @@
         Aucune donnée, aucun nom, aucune classe de ces unités n'est visible pour ce compte.
       {/if}
     </p>
+
+    <p><a href={resolve("/observations")}>Observations</a></p>
 
     <form method="POST" action="?/logout"><button type="submit">Se déconnecter</button></form>
   {/if}
