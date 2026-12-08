@@ -1,8 +1,27 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { estCleBrouillon, aEffacerALaDeconnexion, deballer } from "#src/observation/brouillon-local.ts";
   let { data } = $props();
   const dedans = $derived(data.connecte ? data.unites : []);
   const dehors = $derived(data.connecte ? data.total - data.unites.length : 0);
+
+  /**
+   * Deconnexion : les donnees d'evaluation gardees dans le navigateur (copies de fiches, chronometres) ne doivent pas rester sur
+   * une tablette partagee. S'il reste des modifications que le serveur n'a jamais recues, on le dit AVANT de les effacer.
+   */
+  function avantDeconnexion(e: SubmitEvent) {
+    try {
+      const cles = Object.keys(localStorage);
+      const enAttente = cles.filter((k) => estCleBrouillon(k) && deballer(localStorage.getItem(k)) !== null).length;
+      if (enAttente > 0 && !confirm(`${enAttente} fiche(s) ont des modifications non enregistrées sur le serveur. Se déconnecter les supprimera de cet appareil.
+
+Se déconnecter quand même ?`)) {
+        e.preventDefault();
+        return;
+      }
+      for (const k of cles) if (aEffacerALaDeconnexion(k)) localStorage.removeItem(k);
+    } catch { /* stockage indisponible : rien a effacer */ }
+  }
 </script>
 
 <svelte:head><title>EduTrack360 (dev)</title></svelte:head>
@@ -34,6 +53,6 @@
 
     <p><a href={resolve("/observations")}>Observations</a></p>
 
-    <form method="POST" action="?/logout"><button type="submit">Se déconnecter</button></form>
+    <form method="POST" action="?/logout" onsubmit={avantDeconnexion}><button type="submit">Se déconnecter</button></form>
   {/if}
 </main>

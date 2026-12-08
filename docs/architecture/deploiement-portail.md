@@ -59,3 +59,9 @@ du portail avec ses dépendances (`read-excel-file`, `fflate`, installées par `
 - Pas de CSP posée aujourd'hui (voir `docs/dev/generateur-donnees-fictives.md`) : à traiter avant la production.
 - Cookie `secure` dérivé de `PORTAIL_ORIGIN` (désactivé en `http://localhost`).
 - Aucun contournement d'authentification n'existe, en dev comme en production. Forger une session de développement est encadré par `docs/dev/regle-sessions-forgees.md` (dev, données fictives, annoncé avant ; jamais sur des données réelles).
+
+## Fragilité connue : le build du portail ne marche que dans le conteneur (08/12/2026)
+
+`vite build` lancé hors Docker échoue sur `SvelteKit error: env_invalid` : la validation de l'environnement (`portail/src/env.ts`) s'exécute pendant la construction et exige les variables du déploiement (secrets de session, origine, etc.). Constaté identique avec et sans les changements en cours, donc sans lien avec le module d'observation.
+
+Pourquoi c'est une fragilité : une construction qui ne réussit que dans le conteneur ne peut pas être vérifiée en intégration continue ni sur un poste de développement sans reproduire tout le conteneur, et une erreur de construction n'apparaît qu'au déploiement. Piste, à arbitrer : ne valider l'environnement qu'au démarrage du serveur (pas pendant `vite build`), avec un test qui construit le portail sans variables. Non urgent.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack, onMount, tick } from "svelte";
   import { enhance, deserialize } from "$app/forms";
+  import { beforeNavigate, goto } from "$app/navigation";
   import type { Referentiel, IndicateurRef, Valeur } from "#src/observation/calcul.ts";
   import { verifier } from "#src/observation/calcul.ts";
   import { verifierMesures } from "#src/observation/mesures.ts";
@@ -9,7 +10,8 @@
     type EtatFiche, type Controle, type LigneFiche,
   } from "#src/observation/fiche.ts";
   import { demarrer, transition, peutEnvoyer, libelleAutosave, type Autosave, type Evenement } from "#src/observation/autosave.ts";
-  import { expliquerRefus } from "#src/observation/libelles.ts";
+  import { expliquerRefus, formaterHeureMaroc } from "#src/observation/libelles.ts";
+  import { cleBrouillon, emballer, deballer, etatDepuisBrouillon, apporteQuelqueChose, serveurPlusRecent, type BrouillonLocal } from "#src/observation/brouillon-local.ts";
   import {
     chronosVides, basculerSeance, basculerPartie, toutArreter, fixer, ecoule, secondes, enMarche, rappelDu, prochainReleveVide, chronosDepuisJson,
     type Chronos, type NomChrono,
@@ -114,7 +116,19 @@
   }
 
   onMount(() => {
-    if (!direct) return;
+    window.addEventListener("pagehide", envoiDeDerniereChance);
+    try {
+      if (!editable) {
+        // fiche validee ou d'un autre : plus rien a garder localement
+        localStorage.removeItem(cleCopie);
+        localStorage.removeItem(cleLocale);
+      } else {
+        const b = deballer(localStorage.getItem(cleCopie));
+        if (b && apporteQuelqueChose(o, b)) copieProposee = b;
+        else localStorage.removeItem(cleCopie);
+      }
+    } catch { /* idem */ }
+    if (!direct) return () => window.removeEventListener("pagehide", envoiDeDerniereChance);
     try {
       const lu = chronosDepuisJson(localStorage.getItem(cleLocale));
       if (lu) { chronos = lu; reporter(lu); }
@@ -127,7 +141,7 @@
     };
     window.addEventListener("storage", surStockage);
     const t = setInterval(() => (maintenant = Date.now()), 1000);
-    return () => { clearInterval(t); window.removeEventListener("storage", surStockage); };
+    return () => { clearInterval(t); window.removeEventListener("storage", surStockage); window.removeEventListener("pagehide", envoiDeDerniereChance); };
   });
 
   // ------------------------------------------------------------------ positionnement
@@ -168,6 +182,8 @@
         const e = r.data.enregistre as { revision: number; maj_le: string };
         revisionPourValidation = e.revision;
         appliquer({ type: "succes", revision: e.revision, majLe: e.maj_le });
+        // le serveur a confirme EXACTEMENT ce contenu : la copie locale n'a plus lieu d'etre (sinon une saisie plus recente la garde)
+        if (JSON.stringify(construirePatch(etat)) === instantane) effacerCopie();
       } else if (r.type === "failure") {
         const d = (r.data ?? {}) as { cause?: string; message?: string };
         appliquer({ type: "echec", cause: d.cause === "conflit" ? "conflit" : d.cause === "etat" ? "etat" : "autre", message: d.message });
@@ -181,12 +197,60 @@
     else if (peutEnvoyer(auto)) planifier(0);
   }
 
+  // ------------------------------------------------------------------ filet local, sortie de page
+  const cleCopie = $derived(cleBrouillon(userId, o.id));
+  let copieProposee = $state<BrouillonLocal | null>(null);
+  function ecrireCopie(patchJson: string) {
+    try { localStorage.setItem(cleCopie, emballer(auto.revision, JSON.parse(patchJson), new Date().toISOString())); } catch { /* stockage plein ou interdit : le serveur reste la reference */ }
+  }
+  function effacerCopie() {
+    try { localStorage.removeItem(cleCopie); } catch { /* idem */ }
+  }
+  function reprendreCopie() {
+    if (!copieProposee) return;
+    etat = etatDepuisBrouillon(o, copieProposee);
+    brut = {};
+    invalides = {};
+    copieProposee = null; // la modification qui en resulte la recopie et l'enregistre normalement
+  }
+  function abandonnerCopie() {
+    copieProposee = null;
+    effacerCopie();
+  }
+  const dateCopie = (b: BrouillonLocal) => formaterHeureMaroc(b.at);
+
+  let quitterQuandMeme = false;
+  beforeNavigate((nav) => {
+    if (!editable || quitterQuandMeme || (!auto.sale && !auto.enCours)) return;
+    nav.cancel(); // fermeture ou adresse externe : le navigateur demande confirmation ; navigation interne : on enregistre d'abord
+    if (nav.willUnload || !nav.to) return;
+    const cible = nav.to.url;
+    void vider().then((ok) => {
+      if (ok || confirm("Les dernières modifications n'ont pas pu être enregistrées sur le serveur. Une copie reste sur cet appareil et vous sera proposée à la prochaine ouverture de la fiche.\n\nQuitter quand même ?")) {
+        quitterQuandMeme = true;
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- on rejoue la navigation annulee : l'adresse vient de SvelteKit, pas de l'utilisateur
+        void goto(cible);
+      }
+    });
+  });
+
+  // dernier recours a la fermeture de la page : envoi qui survit au dddechargement (la copie locale couvre le reste)
+  function envoiDeDerniereChance() {
+    if (!editable || !auto.sale || !peutEnvoyer(auto)) return;
+    const fd = new FormData();
+    fd.set("id", o.id);
+    fd.set("revision", String(auto.revision));
+    fd.set("patch", JSON.stringify(construirePatch(etat)));
+    void fetch("?/enregistrer", { method: "POST", body: fd, headers: { "x-sveltekit-action": "true" }, keepalive: true }).catch(() => {});
+  }
+
   // toute modification de la fiche (quel que soit le controle) rend la fiche « non enregistree »
   $effect(() => {
     const p = JSON.stringify(construirePatch(etat));
     untrack(() => {
       if (p === dernierPatch) return;
       dernierPatch = p;
+      if (editable) ecrireCopie(p);
       appliquer({ type: "modification" });
       if (peutEnvoyer(auto)) planifier();
     });
@@ -308,6 +372,16 @@
 <section class="editeur" data-testid="editeur">
   <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement">{statutAutosave}</div>
 
+  {#if copieProposee}
+    <div class="erreur" role="alert" data-testid="copie-locale">
+      <p><b>Des modifications de cet appareil n'ont pas été enregistrées</b> (copie de {dateCopie(copieProposee)}).</p>
+      {#if serveurPlusRecent(o, copieProposee)}
+        <p>La fiche a été modifiée ailleurs depuis cette copie : la reprendre <b>remplacera</b> ces changements.</p>
+      {/if}
+      <button type="button" class="grand" onclick={reprendreCopie}>Reprendre ces modifications</button>
+      <button type="button" class="lien" onclick={abandonnerCopie}>Les abandonner</button>
+    </div>
+  {/if}
   {#if auto.etat === "conflit"}
     <div class="erreur" role="alert">
       <p>Cette fiche a été modifiée ailleurs (un autre onglet ou appareil). Vos dernières modifications <b>ne sont pas enregistrées</b>.</p>
