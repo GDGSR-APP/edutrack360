@@ -55,7 +55,7 @@
 
   <!-- la fiche en entier, en lecture seule si elle est validee ou n'est pas la sienne ; remontee a chaque changement d'etat reel -->
   {#key `${o.id}:${o.revision}:${o.statut}`}
-    <EditeurFiche {o} referentiel={data.referentiel} editable={data.mienne && o.statut === "brouillon"} />
+    <EditeurFiche {o} referentiel={data.referentiel} userId={data.userId} editable={data.mienne && o.statut === "brouillon"} />
   {/key}
 </main>
 

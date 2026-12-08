@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, onMount, tick } from "svelte";
   import { enhance, deserialize } from "$app/forms";
   import type { Referentiel, IndicateurRef, Valeur } from "#src/observation/calcul.ts";
   import { verifier } from "#src/observation/calcul.ts";
@@ -10,6 +10,10 @@
   } from "#src/observation/fiche.ts";
   import { demarrer, transition, peutEnvoyer, libelleAutosave, type Autosave, type Evenement } from "#src/observation/autosave.ts";
   import { expliquerRefus } from "#src/observation/libelles.ts";
+  import {
+    chronosVides, basculerSeance, basculerPartie, toutArreter, fixer, ecoule, secondes, enMarche, rappelDu, prochainReleveVide, chronosDepuisJson,
+    type Chronos, type NomChrono,
+  } from "#src/observation/chrono.ts";
 
   /*
    * Ecran de saisie d'une fiche (mode differe ; les chronometres du mode direct arrivent a l'etape suivante).
@@ -17,8 +21,8 @@
    * l'evaluateur le quitte ; un champ vide n'envoie jamais 0. Les controles viennent du referentiel de la version de la fiche.
    * Enregistrement continu cote serveur (?/enregistrer) : une requete a la fois, « Enregistre a hh h mm » apres confirmation.
    */
-  type Props = { o: LigneFiche & { id: string; revision: number; mode: string; statut: string }; referentiel: Referentiel; editable: boolean };
-  let { o, referentiel: ref, editable }: Props = $props();
+  type Props = { o: LigneFiche & { id: string; revision: number; mode: string; statut: string }; referentiel: Referentiel; editable: boolean; userId: string };
+  let { o, referentiel: ref, editable, userId }: Props = $props();
 
   const lignePlan = $derived(plan(ref));
   const indicateurs = $derived(ref.indicateurs.slice().sort((a: IndicateurRef, b: IndicateurRef) => a.position - b.position));
@@ -64,6 +68,60 @@
   );
   const refusPrevu = $derived(expliquerRefus(ref, erreursSoumission, erreursPositionnement.map((e) => ({ code: e.code, message: e.message })), vide));
   const pretAValider = $derived(erreursSoumission.length === 0 && erreursPositionnement.length === 0);
+
+  // ------------------------------------------------------------------ mode direct : chronometres et rappels d'engagement
+  const direct = $derived(o.mode === "direct" && editable);
+  const cleLocale = $derived(`edutrack.chrono.${userId}.${o.id}`);
+  let chronos = $state<Chronos>(chronosVides());
+  let maintenant = $state(Date.now());
+  let rappelsIgnores = $state<Record<number, boolean>>({});
+
+  /** Reporte dans la fiche les durees des chronometres deja touches ; ceux qui courent ne s'ecrivent qu'a l'arret. */
+  function reporter(ch: Chronos) {
+    const t = Date.now();
+    const noms: [NomChrono, "duree_seance_s" | "temps_actif_s" | "temps_mort_s"][] = [["seance", "duree_seance_s"], ["actif", "temps_actif_s"], ["mort", "temps_mort_s"]];
+    for (const [nom, champ] of noms) {
+      if (!enMarche(ch[nom]) && ch[nom].touche) etat[champ] = secondes(ch[nom], t);
+    }
+  }
+  function appliquerChronos(ch: Chronos) {
+    chronos = ch;
+    try { localStorage.setItem(cleLocale, JSON.stringify(ch)); } catch { /* stockage indisponible : la fiche reste enregistree cote serveur */ }
+    reporter(ch);
+  }
+  const gesteSeance = () => appliquerChronos(basculerSeance(chronos, Date.now()));
+  const gestePartie = (nom: "actif" | "mort") => appliquerChronos(basculerPartie(chronos, nom, Date.now()));
+  /** En mode direct une correction manuelle d'une duree passe aussi par le chronometre (sinon le rechargement le ramenerait en arriere). */
+  const corriger = (nom: NomChrono) => (n: number | null) => {
+    if (direct && !enMarche(chronos[nom])) {
+      chronos = fixer(chronos, nom, n);
+      try { localStorage.setItem(cleLocale, JSON.stringify(chronos)); } catch { /* idem */ }
+    }
+  };
+  const affichage = (nom: NomChrono) => {
+    const v = ecoule(chronos[nom], maintenant);
+    const sec = Math.floor(v / 1000);
+    return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  };
+  const rappel = $derived.by(() => {
+    if (!direct) return null;
+    const i = rappelDu(chronos, etat.duree_prevue_s, etat.engages, maintenant);
+    return i !== null && !rappelsIgnores[i] ? i : null;
+  });
+  function allerAuReleve(i: number | null) {
+    if (i === null) return;
+    document.querySelectorAll<HTMLInputElement>('[data-testid="mesure-engagement"] input')[i]?.focus();
+  }
+
+  onMount(() => {
+    if (!direct) return;
+    try {
+      const lu = chronosDepuisJson(localStorage.getItem(cleLocale));
+      if (lu) { chronos = lu; reporter(lu); }
+    } catch { /* idem */ }
+    const t = setInterval(() => (maintenant = Date.now()), 1000);
+    return () => clearInterval(t);
+  });
 
   // ------------------------------------------------------------------ positionnement
   const nbNo = $derived(Object.values(etat.positionnement).filter((v) => v === "NO").length);
@@ -142,6 +200,7 @@
   let blocage = $state("");
   const surValidation = async ({ formData, cancel }: { formData: FormData; cancel: () => void }) => {
     blocage = "";
+    if (direct) { appliquerChronos(toutArreter(chronos, Date.now())); await tick(); }
     if (!(await vider())) {
       blocage = "La fiche n'a pas pu être enregistrée : elle n'est pas validée. Vérifiez la connexion, puis réessayez.";
       cancel();
@@ -181,9 +240,10 @@
     {#if d.a_confirmer}<p class="note arb">À confirmer : {d.a_confirmer}</p>{/if}
 
     {#if c.emplacement === "temps_actif_s"}
-      {@render dureeChamp(d.code, etat.temps_actif_s, (n) => (etat.temps_actif_s = n), "Durée")}
+      {@render dureeChamp(d.code, etat.temps_actif_s, (n) => { etat.temps_actif_s = n; corriger("actif")(n); }, "Durée")}
     {:else if c.emplacement === "temps_mort_s"}
-      {@render dureeChamp(d.code, etat.temps_mort_s, (n) => (etat.temps_mort_s = n), "Durée")}
+      {@render dureeChamp(d.code, etat.temps_mort_s, (n) => { etat.temps_mort_s = n; corriger("mort")(n); }, "Durée")}
+      {#if direct}<button type="button" class="lien" onclick={() => { etat.temps_mort_s = 0; corriger("mort")(0); }}>Aucun temps mort (0)</button>{/if}
     {:else if c.emplacement === "engages"}
       <div class="releves">
         {#each [0, 1, 2] as i (i)}
@@ -256,11 +316,37 @@
     </div>
   {/if}
 
+  {#if direct}
+    <section class="chronos" data-testid="chronos" aria-label="Chronomètres de la séance">
+      <div class="ligne">
+        <b>Séance</b> <output data-testid="chrono-seance">{affichage("seance")}</output>
+        <button type="button" class="grand" disabled={bloque} onclick={gesteSeance}>{enMarche(chronos.seance) ? "Mettre en pause" : chronos.seance.touche ? "Reprendre" : "Démarrer la séance"}</button>
+      </div>
+      <div class="ligne">
+        <b>Temps actif</b> <output data-testid="chrono-actif">{affichage("actif")}</output>
+        <button type="button" class="grand" class:sel={enMarche(chronos.actif)} disabled={bloque || !enMarche(chronos.seance)} onclick={() => gestePartie("actif")}>{enMarche(chronos.actif) ? "Arrêter" : "Démarrer"}</button>
+      </div>
+      <div class="ligne">
+        <b>Temps mort</b> <output data-testid="chrono-mort">{affichage("mort")}</output>
+        <button type="button" class="grand" class:sel={enMarche(chronos.mort)} disabled={bloque || !enMarche(chronos.seance)} onclick={() => gestePartie("mort")}>{enMarche(chronos.mort) ? "Arrêter" : "Démarrer"}</button>
+      </div>
+      <p class="note">Temps actif et temps mort ne courent jamais ensemble ; la pause de la séance arrête les deux. Les durées sont reportées dans la fiche à l'arrêt.</p>
+      {#if rappel !== null}
+        <div class="erreur" role="alert" data-testid="rappel">
+          Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
+          <button type="button" class="grand" onclick={() => allerAuReleve(rappel)}>Saisir maintenant</button>
+          <button type="button" class="lien" onclick={() => (rappelsIgnores[rappel] = true)}>Plus tard</button>
+        </div>
+      {/if}
+      <button type="button" class="lien" data-testid="declencher-releve" onclick={() => allerAuReleve(prochainReleveVide(etat.engages))}>Déclencher un relevé d'engagement</button>
+    </section>
+  {/if}
+
   <fieldset disabled={!editable || bloque} class="corps">
     <h2>La séance</h2>
     {@render entierChamp("effectif", etat.effectif_present, (n) => (etat.effectif_present = n), "Effectif présent")}
     {@render dureeChamp("dureePrevue", etat.duree_prevue_s, (n) => (etat.duree_prevue_s = n), "Durée prévue")}
-    {@render dureeChamp("dureeSeance", etat.duree_seance_s, (n) => (etat.duree_seance_s = n), "Durée totale de la séance")}
+    {@render dureeChamp("dureeSeance", etat.duree_seance_s, (n) => { etat.duree_seance_s = n; corriger("seance")(n); }, "Durée totale de la séance")}
     <label class="champ">
       <span>Objet de la séance</span>
       <textarea rows="2" value={etat.objet ?? ""} oninput={(e) => (etat.objet = e.currentTarget.value)}></textarea>
@@ -369,5 +455,9 @@
   .ok { border: 2px solid #272; background: #eafbea; padding: .5rem 1rem; border-radius: .5rem; }
   .grand { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.05rem; }
   .lien { background: none; border: 0; color: #036; text-decoration: underline; cursor: pointer; }
+  .chronos { position: sticky; top: 3rem; background: #fff; border: 2px solid #99a; border-radius: .5rem; padding: .5rem 1rem; margin: .8rem 0; z-index: 1; }
+  .ligne { display: flex; align-items: center; gap: 1rem; margin: .3rem 0; }
+  .ligne b { min-width: 7rem; }
+  .ligne output { font-size: 1.6rem; font-variant-numeric: tabular-nums; min-width: 5rem; }
   .validation { margin-top: 2rem; border-top: 3px solid #99a; }
 </style>
