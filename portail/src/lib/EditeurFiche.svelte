@@ -119,8 +119,15 @@
       const lu = chronosDepuisJson(localStorage.getItem(cleLocale));
       if (lu) { chronos = lu; reporter(lu); }
     } catch { /* idem */ }
+    // un autre onglet de la meme fiche a agi sur les chronometres : on adopte son etat (sinon le dernier qui ecrit ecraserait l'autre)
+    const surStockage = (e: StorageEvent) => {
+      if (e.key !== cleLocale) return;
+      const autre = chronosDepuisJson(e.newValue);
+      if (autre) chronos = autre; // pas de report dans la fiche : l'onglet qui a fait le geste l'enregistre ; un onglet qui regarde n'ecrit pas
+    };
+    window.addEventListener("storage", surStockage);
     const t = setInterval(() => (maintenant = Date.now()), 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); window.removeEventListener("storage", surStockage); };
   });
 
   // ------------------------------------------------------------------ positionnement
@@ -320,17 +327,17 @@
     <section class="chronos" data-testid="chronos" aria-label="Chronomètres de la séance">
       <div class="ligne">
         <b>Séance</b> <output data-testid="chrono-seance">{affichage("seance")}</output>
-        <button type="button" class="grand" disabled={bloque} onclick={gesteSeance}>{enMarche(chronos.seance) ? "Mettre en pause" : chronos.seance.touche ? "Reprendre" : "Démarrer la séance"}</button>
+        <button type="button" class="grand" onclick={gesteSeance}>{enMarche(chronos.seance) ? "Mettre en pause" : chronos.seance.touche ? "Reprendre" : "Démarrer la séance"}</button>
       </div>
       <div class="ligne">
         <b>Temps actif</b> <output data-testid="chrono-actif">{affichage("actif")}</output>
-        <button type="button" class="grand" class:sel={enMarche(chronos.actif)} disabled={bloque || !enMarche(chronos.seance)} onclick={() => gestePartie("actif")}>{enMarche(chronos.actif) ? "Arrêter" : "Démarrer"}</button>
+        <button type="button" class="grand" class:sel={enMarche(chronos.actif)} disabled={!enMarche(chronos.seance)} onclick={() => gestePartie("actif")}>{enMarche(chronos.actif) ? "Arrêter" : "Démarrer"}</button>
       </div>
       <div class="ligne">
         <b>Temps mort</b> <output data-testid="chrono-mort">{affichage("mort")}</output>
-        <button type="button" class="grand" class:sel={enMarche(chronos.mort)} disabled={bloque || !enMarche(chronos.seance)} onclick={() => gestePartie("mort")}>{enMarche(chronos.mort) ? "Arrêter" : "Démarrer"}</button>
+        <button type="button" class="grand" class:sel={enMarche(chronos.mort)} disabled={!enMarche(chronos.seance)} onclick={() => gestePartie("mort")}>{enMarche(chronos.mort) ? "Arrêter" : "Démarrer"}</button>
       </div>
-      <p class="note">Temps actif et temps mort ne courent jamais ensemble ; la pause de la séance arrête les deux. Les durées sont reportées dans la fiche à l'arrêt.</p>
+      <p class="note">Temps actif et temps mort ne courent jamais ensemble ; la pause de la séance arrête les deux. Les durées sont reportées dans la fiche à l'arrêt. Les chronomètres restent utilisables même si la fiche est en conflit : la mesure est locale, rien n'est perdu au rechargement.</p>
       {#if rappel !== null}
         <div class="erreur" role="alert" data-testid="rappel">
           Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
