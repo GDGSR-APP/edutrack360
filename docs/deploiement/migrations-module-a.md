@@ -1,4 +1,4 @@
-# Déploiement des migrations 19 à 25 (module A) — consignes d'exploitation
+# Déploiement des migrations 19 à 26 (module A) — consignes d'exploitation
 
 Décisions du directeur de projet, 07/12/2026.
 
@@ -53,3 +53,18 @@ Détecté en reconstruisant la base de test ; corrigé par la migration 23 (droi
 pas une défense contre un portail compromis : c'est qu'un score incohérent avec ses propres niveaux est un défaut quelle qu'en soit la cause
 (mauvaise version lue, niveaux périmés, bogue du service). La **classe** n'est pas recalculée en SQL (conditions bloquantes et cascade restent
 applicatives). Le test sur les appelants de `soumettreObservation` est conservé en plus. `down` refuse (restauration de la sauvegarde).
+
+## Migration 26 — l'heure de début de la séance est obligatoire
+
+`observations.horaire` devient `NOT NULL` et `create_observation` prend l'heure (7 paramètres ; l'ancienne signature est supprimée). Raison : le délai de 48 h est une mesure de conformité ; sans heure il se calculait depuis minuit, sur une autre base que les fiches datées d'une heure réelle, sans rien signaler.
+
+**La migration refuse de s'appliquer s'il reste une fiche sans heure** (`migration 26 refusée : N fiche(s) sans heure de début…`) : elle n'invente jamais d'heure. Avant de migrer une base existante :
+
+```sql
+SELECT id, statut, date_seance FROM observations WHERE horaire IS NULL;
+```
+
+- fiche en **brouillon** : renseigner l'heure par le chemin normal (`save_observation(id, revision, '{"horaire":"HH:MM"}')`, sous l'identité de son auteur) ; la révision avance et la trace est conservée ;
+- fiche **déjà validée** sans heure : elle est en lecture seule, l'heure ne peut plus être posée. À ce jour il n'en existe aucune ; s'il s'en présente une, c'est une décision du directeur de projet, pas un correctif de migration.
+
+Test : `tests/deny/observation-heure-obligatoire.test.js` (contrainte au catalogue, refus de la migration avec une fiche sans heure, aucune heure écrite à sa place).

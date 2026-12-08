@@ -80,7 +80,7 @@ afterAll(async () => {
 
 async function brouillon(patch = COHERENT) {
   const id = crypto.randomUUID();
-  const c = await creerObservation(eval_, { id, classId: cls, teacherId: teacher, discipline: "Francais", mode: "direct", dateSeance: hier });
+  const c = await creerObservation(eval_, { id, classId: cls, teacherId: teacher, discipline: "Francais", mode: "direct", dateSeance: hier, horaire: "09:00" });
   const s = await enregistrerObservation(eval_, id, c.revision, patch);
   return { id, revision: s.revision };
 }

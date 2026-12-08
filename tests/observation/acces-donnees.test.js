@@ -85,7 +85,7 @@ afterAll(async () => {
 
 const nouvelle = (user = "eval", mode = "direct") => {
   const id = crypto.randomUUID();
-  return creerObservation(U[user], { id, classId: cls, teacherId: teacher, discipline: "Francais", mode, dateSeance: hier }).then((c) => ({ id, ...c }));
+  return creerObservation(U[user], { id, classId: cls, teacherId: teacher, discipline: "Francais", mode, dateSeance: hier, horaire: "09:00" }).then((c) => ({ id, ...c }));
 };
 const valider = async (id, rev) => soumettreObservation(U.eval, id, rev, evaluerFiche(REF_TEST, POS, {}));
 
@@ -93,7 +93,7 @@ describe("cycle complet par les fonctions d'acces", () => {
   it("creer (idempotent) -> enregistrer -> soumettre -> lire ; le serveur fixe l'etat valide", async () => {
     const c = await nouvelle();
     expect(c).toMatchObject({ statut: "brouillon", mode: "direct" });
-    const rejeu = await creerObservation(U.eval, { id: c.id, classId: cls, teacherId: teacher, discipline: "Francais", mode: "direct", dateSeance: hier });
+    const rejeu = await creerObservation(U.eval, { id: c.id, classId: cls, teacherId: teacher, discipline: "Francais", mode: "direct", dateSeance: hier, horaire: "09:00" });
     expect(rejeu.id).toBe(c.id);
     const s = await enregistrerObservation(U.eval, c.id, c.revision, COHERENT);
     expect(s.revision).toBeGreaterThan(c.revision);

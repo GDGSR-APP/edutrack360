@@ -57,7 +57,7 @@ const code = async (p) => {
 const chacun = (cas) => cas.forEach(([nom, f]) => it(nom, f));
 
 const creer = (user, units, id, o = {}) =>
-  fn(user, units, "SELECT create_observation($1, $2, $3, $4, $5, $6) AS r", [id, o.classe ?? clsA, o.enseignant ?? teacher, o.discipline ?? "Francais", o.mode ?? "direct", o.date ?? hier]);
+  fn(user, units, "SELECT create_observation($1, $2, $3, $4, $5, $6, $7) AS r", [id, o.classe ?? clsA, o.enseignant ?? teacher, o.discipline ?? "Francais", o.mode ?? "direct", o.date ?? hier, "horaire" in o ? o.horaire : "09:00"]);
 const sauver = (user, units, id, rev, patch) => fn(user, units, "SELECT save_observation($1, $2, $3::jsonb) AS r", [id, rev, JSON.stringify(patch)]);
 const soumettre = (user, units, id, rev, resultat) => fn(user, units, "SELECT submit_observation($1, $2, $3::jsonb) AS r", [id, rev, JSON.stringify(resultat)]);
 const vues = async (user, units) => (await q(user, units, "SELECT id FROM v_observations")).map((r) => r.id);
@@ -186,7 +186,13 @@ describe("creation", () => {
     ["refus : classe de l'unite A, perimetre B", async () => expect(await code(creer("evalB", [uB], nouvelId(), { classe: clsA }))).toBe("42501")],
     ["refus : affectation inconnue (discipline)", async () => expect(await code(creer("evalA", [uA], nouvelId(), { discipline: "Arabe" }))).toBe("22023")],
     ["refus : mode inconnu", async () => expect(await code(creer("evalA", [uA], nouvelId(), { mode: "papier" }))).toBe("22023")],
-    ["refus : sans identite", async () => expect(await code(q(null, null, "SELECT create_observation($1,$2,$3,'Francais','direct',current_date)", [nouvelId(), clsA, teacher]))).toBe("42501")],
+    ["refus : sans heure de debut (la fiche n'existe jamais sans heure)", async () => expect(await code(creer("evalA", [uA], nouvelId(), { horaire: null }))).toBe("22023")],
+    ["refus : l'ancienne signature sans heure n'existe plus", async () => expect(await code(q("evalA", [uA], "SELECT create_observation($1,$2,$3,'Francais','direct',current_date)", [nouvelId(), clsA, teacher]))).toBe("42883")],
+    ["refus : effacer l'heure d'une fiche existante (NOT NULL)", async () => {
+      const { id, revision } = await brouillonPret("evalA");
+      expect(await code(sauver("evalA", [uA], id, revision, { horaire: null }))).toBe("23502");
+    }],
+    ["refus : sans identite", async () => expect(await code(q(null, null, "SELECT create_observation($1,$2,$3,'Francais','direct',current_date,'09:00')", [nouvelId(), clsA, teacher]))).toBe("42501")],
   ]);
 });
 

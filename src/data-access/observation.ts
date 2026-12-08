@@ -99,7 +99,7 @@ export class ErreurObservation extends Error {
 }
 
 /**
- * EV001 : revision perimee (code PROPRE a l'application) ; 55006 : etat interdit ; 42501 : refus ; 22023 / 22P02 / 23514 : donnee
+ * EV001 : revision perimee (code PROPRE a l'application) ; 55006 : etat interdit ; 42501 : refus ; 22023 / 22P02 / 23514 / 23502 (champ obligatoire vide) : donnee
  * invalide. 40001 n'est PAS traduit : c'est l'echec de serialisation de PostgreSQL, qui releve d'un rejeu, pas d'un « recharger ».
  */
 export function traduireErreurPg(e: unknown): never {
@@ -109,7 +109,7 @@ export function traduireErreurPg(e: unknown): never {
     case "EV001": throw new ErreurObservation("conflit", m, x.code);
     case "55006": throw new ErreurObservation("etat", m, x.code);
     case "42501": throw new ErreurObservation("refuse", m, x.code);
-    case "22023": case "22P02": case "23514": throw new ErreurObservation("invalide", m, x.code);
+    case "22023": case "22P02": case "23514": case "23502": throw new ErreurObservation("invalide", m, x.code);
     default: throw e;
   }
 }
@@ -121,8 +121,8 @@ const appeler = async <T>(userId: string, sql: string, params: unknown[]): Promi
   }
 };
 
-export const creerObservation = (userId: string, o: { id: string; classId: string; teacherId: string; discipline: string; mode: ModeSaisie; dateSeance: string }) =>
-  appeler<{ id: string; revision: number; statut: Statut; mode: ModeSaisie }>(userId, "SELECT create_observation($1, $2, $3, $4, $5, $6) AS r", [o.id, o.classId, o.teacherId, o.discipline, o.mode, o.dateSeance]);
+export const creerObservation = (userId: string, o: { id: string; classId: string; teacherId: string; discipline: string; mode: ModeSaisie; dateSeance: string; horaire: string }) =>
+  appeler<{ id: string; revision: number; statut: Statut; mode: ModeSaisie }>(userId, "SELECT create_observation($1, $2, $3, $4, $5, $6, $7) AS r", [o.id, o.classId, o.teacherId, o.discipline, o.mode, o.dateSeance, o.horaire]);
 
 /** `patch` : uniquement des cles de la liste blanche de la base (une cle inconnue est REFUSEE, jamais ignoree). */
 export const enregistrerObservation = (userId: string, id: string, revisionDeBase: number, patch: Record<string, unknown>) =>

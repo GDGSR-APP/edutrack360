@@ -1,6 +1,6 @@
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
-import { creerObservation, enregistrerObservation, ErreurObservation, lireAffectationsObservables, lireMesRoles, listerObservations } from "#src/data-access/observation.ts";
+import { creerObservation, lireAffectationsObservables, lireMesRoles, listerObservations } from "#src/data-access/observation.ts";
 import { reponseErreur } from "#lib/server/erreurs-observation.ts";
 
 /*
@@ -48,14 +48,7 @@ export const actions: Actions = {
       return fail(400, { cause: "invalide", message: "Affectation inconnue ou hors de votre périmètre.", details: [] as string[] });
     }
     try {
-      const cree = await creerObservation(locals.userId, { id, classId, teacherId, discipline, mode, dateSeance: date });
-      // l'heure de DEBUT de la seance est necessaire : le delai de 48 h court depuis le debut de la seance (et non depuis minuit)
-      try {
-        await enregistrerObservation(locals.userId, id, cree.revision, { horaire });
-      } catch (e) {
-        // double envoi : la premiere requete a deja enregistre l'heure (revision avancee) ; tout autre echec remonte
-        if (!(e instanceof ErreurObservation && e.cause === "conflit")) throw e;
-      }
+      await creerObservation(locals.userId, { id, classId, teacherId, discipline, mode, dateSeance: date, horaire });
     } catch (e) {
       return reponseErreur(e);
     }
