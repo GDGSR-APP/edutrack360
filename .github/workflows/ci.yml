@@ -123,6 +123,9 @@ jobs:
           TEST_RLS_PROBE_DATABASE_URL: postgresql://test_rls_probe:test_rls_probe_local_only@localhost:55432/edutrack_test
           PSEUDONYM_SUPERUSER_URL: postgresql://pseudonym_super_test:pseudonym_super_test_local_only@localhost:55433/edutrack_pseudonym_test
           PSEUDONYM_MAPPING_STORE_URL: postgresql://pseudonym_store_role:pseudonym_store_local_only@localhost:55433/edutrack_pseudonym_test
+          # Gabarit de source ETL (conteneur demarre plus haut, role cree par infra/etl-job-test/bootstrap.sh) : memes valeurs que .env.test
+          ETL_SOURCE_SUPERUSER_URL: postgresql://supabase_admin:standin_local_only_admin@localhost:55434/postgres
+          ETL_SOURCE_READER_DATABASE_URL: postgresql://etl_source_reader_role:standin_local_only@localhost:55434/postgres
         run: npx vitest run tests/deny tests/auth
 
   portail-csrf-production:
