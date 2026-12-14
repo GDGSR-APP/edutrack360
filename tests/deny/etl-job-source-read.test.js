@@ -19,13 +19,25 @@ import { readSourceGrades, readSourceAverages } from "../../src/etl/source.ts";
 
 let etlSourceReaderRole;
 
+/**
+ * Garde-fou : une variable absente ou vide ne doit JAMAIS laisser `pg` retomber sur ses valeurs par defaut (localhost:5432, utilisateur
+ * du systeme) : sur un poste ou un Postgres ecoute sur 5432, ce test se connecterait a la mauvaise base.
+ */
+const exigerVariables = (...noms) => {
+  const manquantes = noms.filter((n) => !process.env[n]?.trim());
+  if (manquantes.length) {
+    throw new Error(`Variable(s) de connexion a la source absente(s) ou vide(s) : ${manquantes.join(", ")}. Aucune connexion n'est tentee (pas de repli sur localhost:5432). Voir .env.test et infra/etl-job-test/bootstrap.sh.`);
+  }
+};
+
 beforeAll(async () => {
+  exigerVariables("ETL_SOURCE_READER_DATABASE_URL");
   etlSourceReaderRole = new Client({ connectionString: process.env.ETL_SOURCE_READER_DATABASE_URL });
   await etlSourceReaderRole.connect();
 });
 
 afterAll(async () => {
-  await etlSourceReaderRole.end();
+  await etlSourceReaderRole?.end(); // `?.` : si le garde-fou a leve, on ne masque pas son message par un TypeError
 });
 
 describe("Lecture reelle depuis le gabarit de source (point 9 de 003-grants.sql)", () => {

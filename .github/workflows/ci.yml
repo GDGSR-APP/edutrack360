@@ -91,6 +91,29 @@ jobs:
         env:
           DATABASE_URL: postgresql://edutrack_schema_owner:schema_owner_local_only@localhost:55432/edutrack_test
         run: npx node-pg-migrate up
+      # Gabarit de SOURCE de l'ETL (Phase 7) : meme image, meme mot de passe et meme port que le service postgres-source-test de
+      # infra/docker-compose.test.yml. Lance par `docker run` (et non par `services:`) pour porter le NOM que infra/etl-job-test/bootstrap.sh
+      # vise en dur (docker exec / docker cp sur infra-postgres-source-test-1) : ce script n'est pas modifie. Jamais la production.
+      - name: Source ETL - demarrer le conteneur de gabarit (postgres:15-alpine)
+        run: |
+          docker run -d --name infra-postgres-source-test-1 -p 55434:5432 \
+            -e POSTGRES_PASSWORD=source_super_test_local_only postgres:15-alpine
+          # Sonde en TCP (127.0.0.1) DANS le conteneur : pendant son initialisation l'image n'ecoute que sur socket, une sonde sur socket
+          # annoncerait « pret » avant le vrai demarrage.
+          for i in $(seq 1 60); do
+            if docker exec infra-postgres-source-test-1 pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
+              echo "source ETL prete apres ${i} s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "ECHEC : le conteneur de source ETL n'est pas pret apres 60 s" >&2
+          docker logs infra-postgres-source-test-1 2>&1 | tail -30 >&2
+          exit 1
+      # Script du depot, execute TEL QUEL (docker exec / docker cp sur le conteneur ci-dessus). S'il echoue ici, ne pas le reecrire a la hate :
+      # l'alternative est un psql par TCP depuis le runner (localhost:55434), a decider a part.
+      - name: Source ETL - bootstrap du gabarit (infra/etl-job-test/bootstrap.sh)
+        run: bash infra/etl-job-test/bootstrap.sh
       - name: tests/deny + tests/auth
         env:
           TEST_SUPERUSER_URL: postgresql://edutrack_super_test:edutrack_super_test_local_only@localhost:55432/edutrack_test
@@ -100,6 +123,9 @@ jobs:
           TEST_RLS_PROBE_DATABASE_URL: postgresql://test_rls_probe:test_rls_probe_local_only@localhost:55432/edutrack_test
           PSEUDONYM_SUPERUSER_URL: postgresql://pseudonym_super_test:pseudonym_super_test_local_only@localhost:55433/edutrack_pseudonym_test
           PSEUDONYM_MAPPING_STORE_URL: postgresql://pseudonym_store_role:pseudonym_store_local_only@localhost:55433/edutrack_pseudonym_test
+          # Gabarit de source ETL (conteneur demarre plus haut, role cree par infra/etl-job-test/bootstrap.sh) : memes valeurs que .env.test
+          ETL_SOURCE_SUPERUSER_URL: postgresql://supabase_admin:standin_local_only_admin@localhost:55434/postgres
+          ETL_SOURCE_READER_DATABASE_URL: postgresql://etl_source_reader_role:standin_local_only@localhost:55434/postgres
         run: npx vitest run tests/deny tests/auth
 
   portail-csrf-production:

@@ -26,7 +26,19 @@ let sourceSuperuser;
 const SECOND_UNIT = "ETAB-FAKE-2";
 const SECOND_CODE_MASSAR = "MASSAR-FAKE-0002";
 
+/**
+ * Garde-fou : une variable absente ou vide ne doit JAMAIS laisser `pg` retomber sur ses valeurs par defaut (localhost:5432, utilisateur
+ * du systeme). Ce test ECRIT dans la source (lignes 9001 a 9003) : sur un poste ou un Postgres ecoute sur 5432, il ecrirait dans la mauvaise base.
+ */
+const exigerVariables = (...noms) => {
+  const manquantes = noms.filter((n) => !process.env[n]?.trim());
+  if (manquantes.length) {
+    throw new Error(`Variable(s) de connexion a la source absente(s) ou vide(s) : ${manquantes.join(", ")}. Aucune connexion n'est tentee (pas de repli sur localhost:5432). Voir .env.test et infra/etl-job-test/bootstrap.sh.`);
+  }
+};
+
 beforeAll(async () => {
+  exigerVariables("ETL_SOURCE_READER_DATABASE_URL", "ETL_SOURCE_SUPERUSER_URL");
   etlSourceReaderRole = new Client({ connectionString: process.env.ETL_SOURCE_READER_DATABASE_URL });
   await etlSourceReaderRole.connect();
   sourceSuperuser = new Client({ connectionString: process.env.ETL_SOURCE_SUPERUSER_URL });
@@ -55,6 +67,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!sourceSuperuser) {
+    // le garde-fou (ou la connexion) a echoue avant la creation du client : rien a nettoyer, et on ne masque pas la vraie cause par un TypeError
+    await etlSourceReaderRole?.end().catch(() => {});
+    return;
+  }
   await sourceSuperuser.query(`DELETE FROM public.dim_classes WHERE id = 9003`);
   await sourceSuperuser.query(`DELETE FROM public.moyennes_semestrielles_officielles WHERE id_moyenne_sem = 9002`);
   await sourceSuperuser.query(`DELETE FROM public.notes_matieres WHERE id_note = 9001`);
