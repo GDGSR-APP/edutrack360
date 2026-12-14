@@ -1,7 +1,6 @@
 # ADR 0005 - Perimetre par niveau : absences et discipline de 1AP a 2BAC, performance de 4AP a 2BAC
 
-**Statut** : Propose (decision du directeur de projet, 11-12/12/2026). Le point 4 de la decision (aucun indicateur
-individuel derive pour 1AP-3AP) attend sa confirmation ecrite.
+**Statut** : Accepte (decision du directeur de projet, 11-12/12/2026 ; point 4 confirme le 14/12/2026).
 
 ## Contexte
 
