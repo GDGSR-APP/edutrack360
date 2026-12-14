@@ -110,6 +110,10 @@ jobs:
           echo "ECHEC : le conteneur de source ETL n'est pas pret apres 60 s" >&2
           docker logs infra-postgres-source-test-1 2>&1 | tail -30 >&2
           exit 1
+      # Script du depot, execute TEL QUEL (docker exec / docker cp sur le conteneur ci-dessus). S'il echoue ici, ne pas le reecrire a la hate :
+      # l'alternative est un psql par TCP depuis le runner (localhost:55434), a decider a part.
+      - name: Source ETL - bootstrap du gabarit (infra/etl-job-test/bootstrap.sh)
+        run: bash infra/etl-job-test/bootstrap.sh
       - name: tests/deny + tests/auth
         env:
           TEST_SUPERUSER_URL: postgresql://edutrack_super_test:edutrack_super_test_local_only@localhost:55432/edutrack_test
