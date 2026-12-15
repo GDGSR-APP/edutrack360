@@ -1,0 +1,148 @@
+/* EduTrack360 — jetons visuels tirés du système de design Stitch « Pilotage Pédagogique — Réseau 13 ».
+   Thème clair uniquement (le thème sombre exporté n'est pas demandé en v1).
+   Polices : à servir par le portail (paquets @fontsource, licence OFL), jamais depuis un CDN. */
+:root {
+  --et-warning: #7B5823;
+  --et-on-warning: #FFFFFF;
+  --et-warning-container: #FFEEDC;
+  --et-on-warning-container: #291800;
+  --et-success: #1B5E20;
+  --et-on-success: #FFFFFF;
+  --et-success-container: #E8F5E9;
+  --et-on-success-container: #0D3B12;
+  --et-primary: #022448;
+  --et-on-primary: #FFFFFF;
+  --et-primary-container: #1E3A5F;
+  --et-on-primary-container: #FFFFFF;
+  --et-secondary: #555F70;
+  --et-on-secondary: #FFFFFF;
+  --et-secondary-container: #D6E0F4;
+  --et-on-secondary-container: #121C2A;
+  --et-error: #BA1A1A;
+  --et-on-error: #FFFFFF;
+  --et-error-container: #FFDAD6;
+  --et-on-error-container: #410002;
+  --et-background: #FAF9FC;
+  --et-on-background: #1A1C1E;
+  --et-surface: #FAF9FC;
+  --et-surface-dim: #DAD9DD;
+  --et-surface-bright: #FFFFFF;
+  --et-surface-container-lowest: #FFFFFF;
+  --et-surface-container-low: #F4F3F7;
+  --et-surface-container: #EEEDF1;
+  --et-surface-container-high: #E9E7EB;
+  --et-surface-container-highest: #E3E2E6;
+  --et-on-surface: #1A1C1E;
+  --et-surface-variant: #E0E2EB;
+  --et-on-surface-variant: #2D3037;
+  --et-outline: #5B5E66;
+  --et-outline-variant: #C4C6CF;
+  --et-inverse-surface: #2F3033;
+  --et-inverse-on-surface: #F1F0F4;
+  --et-inverse-primary: #ADC8F5;
+  --et-shadow: #000000;
+  --et-scrim: #000000;
+
+  --et-space-xs: 4px;
+  --et-space-sm: 8px;
+  --et-space-md: 12px;
+  --et-space-lg: 16px;
+  --et-space-xl: 24px;
+  --et-space-2xl: 32px;
+  --et-space-section: 32px;
+  --et-space-page-margin: 24px;
+
+  --et-radius-field: 4px;   /* champs, boutons, badges d'état, tableaux */
+  --et-radius-card: 6px;    /* cartes et bandeaux */
+  --et-radius-pill: 9999px; /* commutateurs, pastilles de compteur */
+  --et-touch-min: 44px;     /* cible tactile minimale */
+  --et-touch-field: 48px;   /* saisie en classe : 48 à 64 px */
+  --et-touch-field-max: 64px;
+  --et-row-height: 40px;    /* lignes de tableau dense */
+  --et-topbar-height: 56px;
+  --et-content-max: 1360px;
+  --et-font-title: "Schibsted Grotesk", system-ui, sans-serif;
+  --et-font-body: "PT Sans", system-ui, sans-serif;
+  --et-font-mono: "Source Code Pro", ui-monospace, monospace;
+}
+
+/* Styles typographiques : une classe par jeton. */
+.et-display-md {
+  font-family: var(--et-font-title);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.5px;
+}
+.et-display-md-mobile {
+  font-family: var(--et-font-title);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+  letter-spacing: -0.25px;
+}
+.et-headline-lg {
+  font-family: var(--et-font-title);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.25px;
+}
+.et-headline-md {
+  font-family: var(--et-font-title);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0px;
+}
+.et-title-md {
+  font-family: var(--et-font-title);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0px;
+}
+.et-body-lg {
+  font-family: var(--et-font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0px;
+}
+.et-body-md {
+  font-family: var(--et-font-body);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: 0px;
+}
+.et-label-lg {
+  font-family: var(--et-font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+.et-label-md {
+  font-family: var(--et-font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+.et-mono-lg {
+  font-family: var(--et-font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: 0px;
+  font-variant-numeric: tabular-nums;
+}
+.et-mono-md {
+  font-family: var(--et-font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-variant-numeric: tabular-nums;
+}
