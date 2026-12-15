@@ -22,5 +22,10 @@
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*",
     "#src/*": "../src/*"
+  },
+  "dependencies": {
+    "@fontsource/pt-sans": "^5.3.1",
+    "@fontsource/schibsted-grotesk": "^5.3.1",
+    "@fontsource/source-code-pro": "^5.3.2"
   }
 }
