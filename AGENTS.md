@@ -21,7 +21,12 @@ Accessibilite : une cinquieme exigence, traitee comme une regle (zones tactiles,
 ## Front-end (ADR 0006)
 
 SvelteKit / Svelte 5. Pas de Tailwind, pas de Carbon, aucune ressource externe (CDN, police distante).
-Style par variables `--et-*` ; polices auto-hebergees. Les exports Stitch sont une reference visuelle, pas du code.
+Style par variables `--et-*`, dont les valeurs suivent la palette du logo GDGSR (ADR 0007) ; l'orange du logo est decoratif seulement, jamais un texte, un controle ou un etat ; polices auto-hebergees. Les exports Stitch sont une reference visuelle, pas du code.
+
+- Base commune : `portail/src/lib/styles/base.css`, charge une fois par le layout apres `tokens.css` ; pas de style global ailleurs (ADR 0008).
+- Deux themes (clair, sombre, « Systeme » par defaut) : cookie `et-theme` pose cote serveur par POST `/theme`, sans JavaScript ni script en ligne, via un menu d'icone (`MenuTheme.svelte`, `popover` natif) ; pas d'icone de langue tant qu'aucune traduction n'existe ; une route entre dans `PAGES_THEMEES` une fois migree (ADR 0008).
+- Accueil par registre de modules (`portail/src/lib/modules.ts`) : visibilite par role filtree dans `load`, table `VISIBILITE` PROVISOIRE (matrice des roles non signee), jamais de masquage par CSS (ADR 0008).
+- Page de connexion : slogan « Mieux suivre pour mieux accompagner. » ; badge d'environnement via `NODE_ENV`, jamais en production (ADR 0008).
 
 ## Perimetre par niveau (ADR 0005)
 
@@ -43,3 +48,5 @@ Ne pas elargir un role existant pour un nouvel usage. Toute migration est accomp
 - Une decision d'architecture nouvelle = un nouvel ADR, pas une modification silencieuse d'un ADR accepte.
 - En cas de doute entre deux lectures d'une exigence, poser la question plutot que choisir.
 - Dire explicitement ce qui n'a pas ete execute ou verifie.
+- Acces GitHub : lancer `gh auth status` avant tout push ; si le compte actif n'est pas GDGSR-APP, s'arreter et le dire (le changement de compte est fait par l'humain).
+- En cas de 403 au push : s'arreter et demander. Ne jamais lire, extraire ni utiliser le jeton d'un autre compte, meme une seule fois.

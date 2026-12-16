@@ -142,4 +142,8 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm ci --prefix portail
+      # Genere portail/.svelte-kit/tsconfig.json (dont portail/tsconfig.json herite) : les tests qui importent des .ts du portail
+      # (theme.ts, modules.ts) en ont besoin, sinon « Failed to load tsconfig '$app/tsconfig' ».
+      - run: npx svelte-kit sync
+        working-directory: portail
       - run: npx vitest run tests/portail

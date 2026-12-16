@@ -1,0 +1,270 @@
+/* EduTrack360 — jetons v2, ADR 0007, Accepté : mêmes noms que la v1, valeurs dérivées du logo GDGSR (bleu #18479E, orange #F9971F).
+   Les noms --et-* sont inchangés : le remplacement du fichier ne demande aucune modification des composants.
+   L'orange du logo (2,2:1 sur blanc) ne sert JAMAIS à du texte ni à un contrôle : accent décoratif seulement.
+   Base : jetons Stitch v1.
+   Thème clair uniquement (le thème sombre exporté n'est pas demandé en v1).
+   Polices : à servir par le portail (paquets @fontsource, licence OFL), jamais depuis un CDN. */
+:root {
+  color-scheme: light;
+  --et-warning: #7A5200;
+  --et-on-warning: #FFFFFF;
+  --et-warning-container: #FFF1CC;
+  --et-on-warning-container: #3A2600;
+  --et-success: #1B6B3A;
+  --et-on-success: #FFFFFF;
+  --et-success-container: #E3F4EA;
+  --et-on-success-container: #0B3A1E;
+  --et-primary: #18479E;
+  --et-on-primary: #FFFFFF;
+  --et-primary-container: #0F2F6B;
+  --et-on-primary-container: #FFFFFF;
+  --et-secondary: #4B5A75;
+  --et-on-secondary: #FFFFFF;
+  --et-secondary-container: #E3E9F5;
+  --et-on-secondary-container: #14213D;
+  --et-error: #B3261E;
+  --et-on-error: #FFFFFF;
+  --et-error-container: #FDE3E0;
+  --et-on-error-container: #410E0B;
+  --et-background: #F4F7FC;
+  --et-on-background: #14213D;
+  --et-surface: #F4F7FC;
+  --et-surface-dim: #D9DFEA;
+  --et-surface-bright: #FFFFFF;
+  --et-surface-container-lowest: #FFFFFF;
+  --et-surface-container-low: #EEF2FA;
+  --et-surface-container: #E8EDF7;
+  --et-surface-container-high: #E2E8F3;
+  --et-surface-container-highest: #DCE3F0;
+  --et-on-surface: #14213D;
+  --et-surface-variant: #E3E9F5;
+  --et-on-surface-variant: #3B4A66;
+  --et-outline: #5A6A87;
+  --et-outline-variant: #CBD5E6;
+  --et-inverse-surface: #1F2A44;
+  --et-inverse-on-surface: #F1F4FA;
+  --et-inverse-primary: #AFC6F5;
+  --et-shadow: #000000;
+  --et-scrim: #000000;
+  --et-accent: #F9971F;       /* orange du logo : décoratif uniquement */
+  --et-accent-text: #9A4F00;  /* orange lisible sur fond clair (5,6:1) */
+  --et-gradient-primary: linear-gradient(135deg, var(--et-primary), var(--et-primary-container)); /* bouton principal */
+  --et-shadow-card: 0 1px 2px rgb(15 35 90 / 0.06), 0 10px 28px rgb(15 35 90 / 0.08);
+
+  /* Marque : panneau de connexion et en-tete. Le logo (bleu) reste lisible sur sa plaque blanche, y compris en theme sombre. */
+  --et-marque-debut: #18479E;
+  --et-marque-fin: #0F2F6B;
+  --et-on-marque: #FFFFFF;
+  --et-logo-plaque: #FFFFFF;
+  --et-deco-1: rgb(255 255 255 / 0.06); /* decor du panneau de connexion */
+  --et-deco-2: rgb(249 151 31 / 0.16);  /* decor du panneau de connexion (orange du logo : decoratif) */
+  --et-strip-height: 3px;               /* filet de l'en-tete */
+
+  --et-space-xs: 4px;
+  --et-space-sm: 8px;
+  --et-space-md: 12px;
+  --et-space-lg: 16px;
+  --et-space-xl: 24px;
+  --et-space-2xl: 32px;
+  --et-space-section: 40px;
+  --et-space-page-margin: 32px;
+
+  --et-radius-field: 10px;   /* champs, boutons, badges d'état, tableaux */
+  --et-radius-card: 16px;    /* cartes et bandeaux */
+  --et-radius-pill: 9999px; /* commutateurs, pastilles de compteur */
+  --et-touch-min: 44px;     /* cible tactile minimale */
+  --et-touch-field: 48px;   /* saisie en classe : 48 à 64 px */
+  --et-touch-field-max: 64px;
+  --et-row-height: 40px;    /* lignes de tableau dense */
+  --et-topbar-height: 56px;
+  --et-content-max: 1360px;
+  --et-font-title: "Schibsted Grotesk", system-ui, sans-serif;
+  --et-font-body: "PT Sans", system-ui, sans-serif;
+  --et-font-mono: "Source Code Pro", ui-monospace, monospace;
+}
+
+/* Theme sombre, choix explicite (cookie et-theme = dark, pose sur <html data-theme="dark"> par hooks.server.ts).
+   ATTENTION : les deux blocs sombres ci-dessous portent EXACTEMENT les memes valeurs (un test le verifie). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --et-marque-debut: #10265A;
+  --et-marque-fin: #0B1730;
+  --et-on-marque: #FFFFFF;
+  --et-logo-plaque: #FFFFFF;
+  --et-primary: #9DBBF7;
+  --et-on-primary: #0A1B45;
+  --et-primary-container: #7BA3F2;
+  --et-on-primary-container: #0A1B45;
+  --et-secondary: #A9B6CF;
+  --et-on-secondary: #0F1729;
+  --et-secondary-container: #26334F;
+  --et-on-secondary-container: #DCE5F7;
+  --et-error: #FFB4AB;
+  --et-on-error: #4A0B07;
+  --et-error-container: #5C1A15;
+  --et-on-error-container: #FFDAD6;
+  --et-success: #7BD79B;
+  --et-on-success: #06301A;
+  --et-success-container: #123B25;
+  --et-on-success-container: #CFF3DB;
+  --et-warning: #F2C25B;
+  --et-on-warning: #2B1C00;
+  --et-warning-container: #3D2B00;
+  --et-on-warning-container: #FFE3A3;
+  --et-background: #0F1729;
+  --et-on-background: #E6ECFA;
+  --et-surface: #0F1729;
+  --et-surface-dim: #0B1222;
+  --et-surface-bright: #1A2540;
+  --et-surface-container-lowest: #0B1222;
+  --et-surface-container-low: #141D33;
+  --et-surface-container: #18223B;
+  --et-surface-container-high: #1E2945;
+  --et-surface-container-highest: #253251;
+  --et-on-surface: #E6ECFA;
+  --et-surface-variant: #26334F;
+  --et-on-surface-variant: #B4C0D9;
+  --et-outline: #8A9BBD;
+  --et-outline-variant: #34425F;
+  --et-inverse-surface: #E6ECFA;
+  --et-inverse-on-surface: #14213D;
+  --et-inverse-primary: #18479E;
+  --et-accent: #F9971F;
+  --et-accent-text: #FFB45E;
+  --et-gradient-primary: linear-gradient(135deg, #9DBBF7, #7BA3F2);
+  --et-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.35);
+}
+
+/* Theme sombre, choix « Systeme » : suit le systeme quand aucun choix explicite n'est pose. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --et-marque-debut: #10265A;
+    --et-marque-fin: #0B1730;
+    --et-on-marque: #FFFFFF;
+    --et-logo-plaque: #FFFFFF;
+    --et-primary: #9DBBF7;
+    --et-on-primary: #0A1B45;
+    --et-primary-container: #7BA3F2;
+    --et-on-primary-container: #0A1B45;
+    --et-secondary: #A9B6CF;
+    --et-on-secondary: #0F1729;
+    --et-secondary-container: #26334F;
+    --et-on-secondary-container: #DCE5F7;
+    --et-error: #FFB4AB;
+    --et-on-error: #4A0B07;
+    --et-error-container: #5C1A15;
+    --et-on-error-container: #FFDAD6;
+    --et-success: #7BD79B;
+    --et-on-success: #06301A;
+    --et-success-container: #123B25;
+    --et-on-success-container: #CFF3DB;
+    --et-warning: #F2C25B;
+    --et-on-warning: #2B1C00;
+    --et-warning-container: #3D2B00;
+    --et-on-warning-container: #FFE3A3;
+    --et-background: #0F1729;
+    --et-on-background: #E6ECFA;
+    --et-surface: #0F1729;
+    --et-surface-dim: #0B1222;
+    --et-surface-bright: #1A2540;
+    --et-surface-container-lowest: #0B1222;
+    --et-surface-container-low: #141D33;
+    --et-surface-container: #18223B;
+    --et-surface-container-high: #1E2945;
+    --et-surface-container-highest: #253251;
+    --et-on-surface: #E6ECFA;
+    --et-surface-variant: #26334F;
+    --et-on-surface-variant: #B4C0D9;
+    --et-outline: #8A9BBD;
+    --et-outline-variant: #34425F;
+    --et-inverse-surface: #E6ECFA;
+    --et-inverse-on-surface: #14213D;
+    --et-inverse-primary: #18479E;
+    --et-accent: #F9971F;
+    --et-accent-text: #FFB45E;
+    --et-gradient-primary: linear-gradient(135deg, #9DBBF7, #7BA3F2);
+    --et-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.35);
+  }
+}
+
+/* Styles typographiques : une classe par jeton. */
+.et-display-md {
+  font-family: var(--et-font-title);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.5px;
+}
+.et-display-md-mobile {
+  font-family: var(--et-font-title);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+  letter-spacing: -0.25px;
+}
+.et-headline-lg {
+  font-family: var(--et-font-title);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.25px;
+}
+.et-headline-md {
+  font-family: var(--et-font-title);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0px;
+}
+.et-title-md {
+  font-family: var(--et-font-title);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0px;
+}
+.et-body-lg {
+  font-family: var(--et-font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0px;
+}
+.et-body-md {
+  font-family: var(--et-font-body);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: 0px;
+}
+.et-label-lg {
+  font-family: var(--et-font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+.et-label-md {
+  font-family: var(--et-font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+.et-mono-lg {
+  font-family: var(--et-font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: 0px;
+  font-variant-numeric: tabular-nums;
+}
+.et-mono-md {
+  font-family: var(--et-font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-variant-numeric: tabular-nums;
+}

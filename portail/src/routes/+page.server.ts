@@ -4,16 +4,17 @@ import { buildLoginRedirect } from "#src/auth/google-oidc.ts";
 import { createLoginFlowCookieValue, loginFlowCookieOptions, sessionCookieOptions } from "#src/auth/session.ts";
 import { withAuthenticatedContext } from "#src/data-access/db.ts";
 import { config } from "#lib/server/env.ts";
+import { modulesVisibles } from "#lib/modules.ts";
 import { oidcConfig } from "#lib/server/oidc.ts";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const refuse = url.searchParams.get("connexion") === "refusee";
   if (!locals.userId) return { connecte: false as const, refuse };
 
-  // Courriel ET perimetre lus depuis la base, avec le contexte de l'utilisateur
-  // (RLS) : rien n'est lu du cookie hormis l'identifiant applicatif.
-  const { profil, unites } = await withAuthenticatedContext(locals.userId, async (client) => {
-    const p = await client.query<{ email: string }>("SELECT email FROM v_my_profile");
+  // Roles ET perimetre lus depuis la base, avec le contexte de l'utilisateur
+  // (RLS) : rien n'est lu du cookie hormis l'identifiant applicatif. Le courriel vient du layout.
+  const { roles, unites } = await withAuthenticatedContext(locals.userId, async (client) => {
+    const r = await client.query<{ role: string }>("SELECT role FROM v_my_roles");
     // Les unites hors perimetre ne quittent PAS le serveur : on ne renvoie que
     // celles du perimetre et le nombre total (v_units est un referentiel global).
     const u = await client.query<{ code: string; name: string; dans_perimetre: boolean }>(
@@ -21,14 +22,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
          FROM v_units u LEFT JOIN v_my_unit_grants g ON g.unit_id = u.id
         ORDER BY u.code`
     );
-    return { profil: p.rows[0] ?? null, unites: u.rows };
+    return { roles: r.rows.map((x) => x.role), unites: u.rows };
   });
   const total = unites.length;
   return {
     connecte: true as const,
-    email: profil?.email ?? null,
     total,
     unites: unites.filter((u) => u.dans_perimetre),
+    // Filtrage des modules ICI, cote serveur : un profil sans droit ne recoit pas le module (ni dans le HTML, ni dans les donnees de la page).
+    modules: modulesVisibles(roles),
   };
 };
 
