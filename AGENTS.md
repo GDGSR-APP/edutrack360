@@ -21,7 +21,7 @@ Accessibilite : une cinquieme exigence, traitee comme une regle (zones tactiles,
 ## Front-end (ADR 0006)
 
 SvelteKit / Svelte 5. Pas de Tailwind, pas de Carbon, aucune ressource externe (CDN, police distante).
-Style par variables `--et-*` ; polices auto-hebergees. Les exports Stitch sont une reference visuelle, pas du code.
+Style par variables `--et-*`, dont les valeurs suivent la palette du logo GDGSR (ADR 0007) ; l'orange du logo est decoratif seulement, jamais un texte, un controle ou un etat ; polices auto-hebergees. Les exports Stitch sont une reference visuelle, pas du code.
 
 ## Perimetre par niveau (ADR 0005)
 
