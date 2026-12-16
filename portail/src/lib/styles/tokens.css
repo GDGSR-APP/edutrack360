@@ -1,47 +1,54 @@
-/* EduTrack360 — jetons visuels tirés du système de design Stitch « Pilotage Pédagogique — Réseau 13 ».
+/* EduTrack360 — jetons v2 (PROPOSITION) : mêmes noms que la v1, valeurs dérivées du logo GDGSR (bleu #18479E, orange #F9971F).
+   Les noms --et-* sont inchangés : le remplacement du fichier ne demande aucune modification des composants.
+   L'orange du logo (2,2:1 sur blanc) ne sert JAMAIS à du texte ni à un contrôle : accent décoratif seulement.
+   Base : jetons Stitch v1.
    Thème clair uniquement (le thème sombre exporté n'est pas demandé en v1).
    Polices : à servir par le portail (paquets @fontsource, licence OFL), jamais depuis un CDN. */
 :root {
-  --et-warning: #7B5823;
+  --et-warning: #7A5200;
   --et-on-warning: #FFFFFF;
-  --et-warning-container: #FFEEDC;
-  --et-on-warning-container: #291800;
-  --et-success: #1B5E20;
+  --et-warning-container: #FFF1CC;
+  --et-on-warning-container: #3A2600;
+  --et-success: #1B6B3A;
   --et-on-success: #FFFFFF;
-  --et-success-container: #E8F5E9;
-  --et-on-success-container: #0D3B12;
-  --et-primary: #022448;
+  --et-success-container: #E3F4EA;
+  --et-on-success-container: #0B3A1E;
+  --et-primary: #18479E;
   --et-on-primary: #FFFFFF;
-  --et-primary-container: #1E3A5F;
+  --et-primary-container: #0F2F6B;
   --et-on-primary-container: #FFFFFF;
-  --et-secondary: #555F70;
+  --et-secondary: #4B5A75;
   --et-on-secondary: #FFFFFF;
-  --et-secondary-container: #D6E0F4;
-  --et-on-secondary-container: #121C2A;
-  --et-error: #BA1A1A;
+  --et-secondary-container: #E3E9F5;
+  --et-on-secondary-container: #14213D;
+  --et-error: #B3261E;
   --et-on-error: #FFFFFF;
-  --et-error-container: #FFDAD6;
-  --et-on-error-container: #410002;
-  --et-background: #FAF9FC;
-  --et-on-background: #1A1C1E;
-  --et-surface: #FAF9FC;
-  --et-surface-dim: #DAD9DD;
+  --et-error-container: #FDE3E0;
+  --et-on-error-container: #410E0B;
+  --et-background: #F4F7FC;
+  --et-on-background: #14213D;
+  --et-surface: #F4F7FC;
+  --et-surface-dim: #D9DFEA;
   --et-surface-bright: #FFFFFF;
   --et-surface-container-lowest: #FFFFFF;
-  --et-surface-container-low: #F4F3F7;
-  --et-surface-container: #EEEDF1;
-  --et-surface-container-high: #E9E7EB;
-  --et-surface-container-highest: #E3E2E6;
-  --et-on-surface: #1A1C1E;
-  --et-surface-variant: #E0E2EB;
-  --et-on-surface-variant: #2D3037;
-  --et-outline: #5B5E66;
-  --et-outline-variant: #C4C6CF;
-  --et-inverse-surface: #2F3033;
-  --et-inverse-on-surface: #F1F0F4;
-  --et-inverse-primary: #ADC8F5;
+  --et-surface-container-low: #EEF2FA;
+  --et-surface-container: #E8EDF7;
+  --et-surface-container-high: #E2E8F3;
+  --et-surface-container-highest: #DCE3F0;
+  --et-on-surface: #14213D;
+  --et-surface-variant: #E3E9F5;
+  --et-on-surface-variant: #3B4A66;
+  --et-outline: #5A6A87;
+  --et-outline-variant: #CBD5E6;
+  --et-inverse-surface: #1F2A44;
+  --et-inverse-on-surface: #F1F4FA;
+  --et-inverse-primary: #AFC6F5;
   --et-shadow: #000000;
   --et-scrim: #000000;
+  --et-accent: #F9971F;       /* orange du logo : décoratif uniquement */
+  --et-accent-text: #9A4F00;  /* orange lisible sur fond clair (5,6:1) */
+  --et-gradient-primary: linear-gradient(135deg, var(--et-primary), var(--et-primary-container)); /* bouton principal */
+  --et-shadow-card: 0 1px 2px rgb(15 35 90 / 0.06), 0 10px 28px rgb(15 35 90 / 0.08);
 
   --et-space-xs: 4px;
   --et-space-sm: 8px;
@@ -49,11 +56,11 @@
   --et-space-lg: 16px;
   --et-space-xl: 24px;
   --et-space-2xl: 32px;
-  --et-space-section: 32px;
-  --et-space-page-margin: 24px;
+  --et-space-section: 40px;
+  --et-space-page-margin: 32px;
 
-  --et-radius-field: 4px;   /* champs, boutons, badges d'état, tableaux */
-  --et-radius-card: 6px;    /* cartes et bandeaux */
+  --et-radius-field: 10px;   /* champs, boutons, badges d'état, tableaux */
+  --et-radius-card: 16px;    /* cartes et bandeaux */
   --et-radius-pill: 9999px; /* commutateurs, pastilles de compteur */
   --et-touch-min: 44px;     /* cible tactile minimale */
   --et-touch-field: 48px;   /* saisie en classe : 48 à 64 px */
