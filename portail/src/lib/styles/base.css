@@ -66,3 +66,17 @@ button:disabled {
   outline: thick solid var(--et-primary);
   outline-offset: var(--et-space-xs);
 }
+
+/* Transitions courtes sur les controles (survol, focus). */
+a, button {
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+/* Mouvement reduit : aucune transition ni animation, nulle part (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
