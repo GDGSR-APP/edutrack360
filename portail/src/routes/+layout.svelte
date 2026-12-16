@@ -9,6 +9,7 @@
    *   Schibsted Grotesk 600 / 700 : titres        PT Sans 400 / 700 : texte et libellés        Source Code Pro 600 / 700 : chiffres
    */
   import "#lib/styles/tokens.css";
+  import "#lib/styles/base.css";
   import "@fontsource/schibsted-grotesk/latin-600.css";
   import "@fontsource/schibsted-grotesk/latin-700.css";
   import "@fontsource/pt-sans/latin-400.css";

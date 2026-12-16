@@ -1,0 +1,48 @@
+/* EduTrack360 — base commune (ADR 0008). Chargee UNE SEULE FOIS, par +layout.svelte, APRES tokens.css.
+   Ne definit aucune couleur ni dimension : tout vient des jetons --et-* (tokens.css). Les pages posent leurs propres styles par-dessus.
+   Le schema de couleurs (color-scheme) est porte par les themes, dans tokens.css. */
+
+body {
+  margin: 0;
+  background: var(--et-background);
+  color: var(--et-on-background);
+  font-family: var(--et-font-body);
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--et-font-title);
+}
+
+a {
+  color: var(--et-primary);
+  text-decoration: underline;
+}
+a:hover {
+  color: var(--et-primary-container);
+}
+
+/* Boutons natifs : secondaire par defaut (contour plein et net, jamais outline-variant), cible tactile de 44 px.
+   Le bouton principal est pose par les pages (var(--et-gradient-primary)). */
+button {
+  box-sizing: border-box;
+  min-block-size: var(--et-touch-min);
+  min-inline-size: var(--et-touch-min);
+  padding-inline: var(--et-space-lg);
+  font: inherit;
+  font-weight: 700;
+  color: var(--et-primary);
+  background: var(--et-surface-bright);
+  border: medium solid var(--et-primary);
+  border-radius: var(--et-radius-field);
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Focus clavier : visible sur TOUT controle, contour epais decale. */
+:focus-visible {
+  outline: thick solid var(--et-primary);
+  outline-offset: var(--et-space-xs);
+}

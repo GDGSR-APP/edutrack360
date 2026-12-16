@@ -101,8 +101,6 @@
 
 <style>
   /* Aucune couleur ni dimension en dur : tout vient des jetons --et-* (portail/src/lib/styles/tokens.css). */
-  /* L'en-tete (hors de <main>) est pleine largeur : plus de marge par defaut du navigateur, et le fond de page est pose sur body. */
-  :global(body) { margin: 0; background: var(--et-background); }
   main {
     box-sizing: border-box;
     color: var(--et-on-background);
