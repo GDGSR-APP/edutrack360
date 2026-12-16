@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
+  import EnTete from "#lib/EnTete.svelte";
   let { data, form } = $props();
   // identifiant client : un double envoi du formulaire ne cree jamais deux fiches (creation idempotente cote base)
   const nouvelId = crypto.randomUUID();
@@ -31,6 +32,8 @@
 {/snippet}
 
 <svelte:head><title>Observations — EduTrack360</title></svelte:head>
+
+<EnTete />
 
 <main class="et-body-lg">
   <p><a class="lien" href={resolve("/")}>← Accueil</a></p>
@@ -98,10 +101,10 @@
 
 <style>
   /* Aucune couleur ni dimension en dur : tout vient des jetons --et-* (portail/src/lib/styles/tokens.css). */
+  /* L'en-tete (hors de <main>) est pleine largeur : plus de marge par defaut du navigateur, et le fond de page est pose sur body. */
+  :global(body) { margin: 0; background: var(--et-background); }
   main {
     box-sizing: border-box;
-    min-block-size: 100dvh;
-    background: var(--et-background);
     color: var(--et-on-background);
     /* contenu centre, plafonne a --et-content-max, marge de page au minimum */
     padding: var(--et-space-xl) max(var(--et-space-page-margin), calc((100% - var(--et-content-max)) / 2)) var(--et-space-section);
