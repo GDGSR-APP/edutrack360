@@ -6,6 +6,16 @@
   const nouvelId = crypto.randomUUID();
   const MODE = { direct: "En direct", differe: "En différé" } as const;
   const STATUT = { brouillon: "Brouillon", valide: "Validée" } as const;
+
+  /*
+   * Suite du libelle du lien « Ouvrir », LUE par les lecteurs d'ecran seulement : sans elle, la liste de liens de la page est une suite de
+   * « Ouvrir » identiques. Le nom accessible complet commence par le texte visible (« Ouvrir »), comme l'exige WCAG 2.5.3.
+   * Il identifie la fiche par sa date, son heure, l'enseignant, la discipline et la classe.
+   */
+  const nomOuvrir = (o: { date_seance: string | null; horaire: string | null; enseignant: string | null; discipline: string; classe: string | null }) => {
+    const heure = formaterHoraire(o.horaire);
+    return ` la fiche du ${formaterDate(o.date_seance)}${heure ? ` à ${heure}` : ""}, ${o.enseignant ?? "enseignant non renseigné"}, ${o.discipline} · ${o.classe ?? "classe non renseignée"}`;
+  };
 </script>
 
 <!-- Icones : SVG en ligne, decoratives (aria-hidden) ; le sens est toujours porte par le TEXTE a cote, jamais par l'icone ou la couleur seule. -->
@@ -78,7 +88,7 @@
               {#if o.reouverture_demandee}<span class="badge alerte et-label-md">{@render icone("rouvrir")}réouverture demandée</span>{/if}
               {#if !o.mienne}<span class="note">(autre évaluateur)</span>{/if}
             </td>
-            <td><a class="lien action" href={resolve("/observations/[id]", { id: o.id })}>Ouvrir</a></td>
+            <td><a class="lien action" href={resolve("/observations/[id]", { id: o.id })}>Ouvrir<span class="sr-only">{nomOuvrir(o)}</span></a></td>
           </tr>
         {/each}
       </tbody>
@@ -110,6 +120,20 @@
   /* Cible tactile : 44 px minimum, liens compris (le lien « Accueil » et « Ouvrir »). */
   .lien { display: inline-flex; align-items: center; min-block-size: var(--et-touch-min); min-inline-size: var(--et-touch-min); }
   .action { justify-content: center; padding-inline: var(--et-space-sm); }
+
+  /* Texte reserve aux lecteurs d'ecran : present dans l'arbre d'accessibilite, invisible et sans place a l'ecran. Ni couleur ni
+     dimension ecrite en dur (la plus petite taille vient d'un jeton ; le rognage est assure par clip-path). */
+  .sr-only {
+    position: absolute;
+    inline-size: var(--et-space-xs);
+    block-size: var(--et-space-xs);
+    margin: calc(var(--et-space-xs) * -1);
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 
   .carte {
     background: var(--et-surface-container-lowest);
