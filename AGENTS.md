@@ -43,3 +43,5 @@ Ne pas elargir un role existant pour un nouvel usage. Toute migration est accomp
 - Une decision d'architecture nouvelle = un nouvel ADR, pas une modification silencieuse d'un ADR accepte.
 - En cas de doute entre deux lectures d'une exigence, poser la question plutot que choisir.
 - Dire explicitement ce qui n'a pas ete execute ou verifie.
+- Acces GitHub : lancer `gh auth status` avant tout push ; si le compte actif n'est pas GDGSR-APP, s'arreter et le dire (le changement de compte est fait par l'humain).
+- En cas de 403 au push : s'arreter et demander. Ne jamais lire, extraire ni utiliser le jeton d'un autre compte, meme une seule fois.
