@@ -5,6 +5,7 @@
    Thème clair uniquement (le thème sombre exporté n'est pas demandé en v1).
    Polices : à servir par le portail (paquets @fontsource, licence OFL), jamais depuis un CDN. */
 :root {
+  color-scheme: light;
   --et-warning: #7A5200;
   --et-on-warning: #FFFFFF;
   --et-warning-container: #FFF1CC;
@@ -50,6 +51,15 @@
   --et-gradient-primary: linear-gradient(135deg, var(--et-primary), var(--et-primary-container)); /* bouton principal */
   --et-shadow-card: 0 1px 2px rgb(15 35 90 / 0.06), 0 10px 28px rgb(15 35 90 / 0.08);
 
+  /* Marque : panneau de connexion et en-tete. Le logo (bleu) reste lisible sur sa plaque blanche, y compris en theme sombre. */
+  --et-marque-debut: #18479E;
+  --et-marque-fin: #0F2F6B;
+  --et-on-marque: #FFFFFF;
+  --et-logo-plaque: #FFFFFF;
+  --et-deco-1: rgb(255 255 255 / 0.06); /* decor du panneau de connexion */
+  --et-deco-2: rgb(249 151 31 / 0.16);  /* decor du panneau de connexion (orange du logo : decoratif) */
+  --et-strip-height: 3px;               /* filet de l'en-tete */
+
   --et-space-xs: 4px;
   --et-space-sm: 8px;
   --et-space-md: 12px;
@@ -71,6 +81,111 @@
   --et-font-title: "Schibsted Grotesk", system-ui, sans-serif;
   --et-font-body: "PT Sans", system-ui, sans-serif;
   --et-font-mono: "Source Code Pro", ui-monospace, monospace;
+}
+
+/* Theme sombre, choix explicite (cookie et-theme = dark, pose sur <html data-theme="dark"> par hooks.server.ts).
+   ATTENTION : les deux blocs sombres ci-dessous portent EXACTEMENT les memes valeurs (un test le verifie). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --et-marque-debut: #10265A;
+  --et-marque-fin: #0B1730;
+  --et-on-marque: #FFFFFF;
+  --et-logo-plaque: #FFFFFF;
+  --et-primary: #9DBBF7;
+  --et-on-primary: #0A1B45;
+  --et-primary-container: #7BA3F2;
+  --et-on-primary-container: #0A1B45;
+  --et-secondary: #A9B6CF;
+  --et-on-secondary: #0F1729;
+  --et-secondary-container: #26334F;
+  --et-on-secondary-container: #DCE5F7;
+  --et-error: #FFB4AB;
+  --et-on-error: #4A0B07;
+  --et-error-container: #5C1A15;
+  --et-on-error-container: #FFDAD6;
+  --et-success: #7BD79B;
+  --et-on-success: #06301A;
+  --et-success-container: #123B25;
+  --et-on-success-container: #CFF3DB;
+  --et-warning: #F2C25B;
+  --et-on-warning: #2B1C00;
+  --et-warning-container: #3D2B00;
+  --et-on-warning-container: #FFE3A3;
+  --et-background: #0F1729;
+  --et-on-background: #E6ECFA;
+  --et-surface: #0F1729;
+  --et-surface-dim: #0B1222;
+  --et-surface-bright: #1A2540;
+  --et-surface-container-lowest: #0B1222;
+  --et-surface-container-low: #141D33;
+  --et-surface-container: #18223B;
+  --et-surface-container-high: #1E2945;
+  --et-surface-container-highest: #253251;
+  --et-on-surface: #E6ECFA;
+  --et-surface-variant: #26334F;
+  --et-on-surface-variant: #B4C0D9;
+  --et-outline: #8A9BBD;
+  --et-outline-variant: #34425F;
+  --et-inverse-surface: #E6ECFA;
+  --et-inverse-on-surface: #14213D;
+  --et-inverse-primary: #18479E;
+  --et-accent: #F9971F;
+  --et-accent-text: #FFB45E;
+  --et-gradient-primary: linear-gradient(135deg, #9DBBF7, #7BA3F2);
+  --et-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.35);
+}
+
+/* Theme sombre, choix « Systeme » : suit le systeme quand aucun choix explicite n'est pose. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --et-marque-debut: #10265A;
+    --et-marque-fin: #0B1730;
+    --et-on-marque: #FFFFFF;
+    --et-logo-plaque: #FFFFFF;
+    --et-primary: #9DBBF7;
+    --et-on-primary: #0A1B45;
+    --et-primary-container: #7BA3F2;
+    --et-on-primary-container: #0A1B45;
+    --et-secondary: #A9B6CF;
+    --et-on-secondary: #0F1729;
+    --et-secondary-container: #26334F;
+    --et-on-secondary-container: #DCE5F7;
+    --et-error: #FFB4AB;
+    --et-on-error: #4A0B07;
+    --et-error-container: #5C1A15;
+    --et-on-error-container: #FFDAD6;
+    --et-success: #7BD79B;
+    --et-on-success: #06301A;
+    --et-success-container: #123B25;
+    --et-on-success-container: #CFF3DB;
+    --et-warning: #F2C25B;
+    --et-on-warning: #2B1C00;
+    --et-warning-container: #3D2B00;
+    --et-on-warning-container: #FFE3A3;
+    --et-background: #0F1729;
+    --et-on-background: #E6ECFA;
+    --et-surface: #0F1729;
+    --et-surface-dim: #0B1222;
+    --et-surface-bright: #1A2540;
+    --et-surface-container-lowest: #0B1222;
+    --et-surface-container-low: #141D33;
+    --et-surface-container: #18223B;
+    --et-surface-container-high: #1E2945;
+    --et-surface-container-highest: #253251;
+    --et-on-surface: #E6ECFA;
+    --et-surface-variant: #26334F;
+    --et-on-surface-variant: #B4C0D9;
+    --et-outline: #8A9BBD;
+    --et-outline-variant: #34425F;
+    --et-inverse-surface: #E6ECFA;
+    --et-inverse-on-surface: #14213D;
+    --et-inverse-primary: #18479E;
+    --et-accent: #F9971F;
+    --et-accent-text: #FFB45E;
+    --et-gradient-primary: linear-gradient(135deg, #9DBBF7, #7BA3F2);
+    --et-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* Styles typographiques : une classe par jeton. */
