@@ -41,6 +41,26 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Lien d'evitement « Aller au contenu » : premier arret de Tab, hors ecran tant qu'il n'a pas le focus (il reste dans l'arbre d'accessibilite). */
+.evitement {
+  position: absolute;
+  inset-block-start: var(--et-space-sm);
+  inset-inline-start: var(--et-space-lg);
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--et-touch-min);
+  padding-inline: var(--et-space-lg);
+  font-weight: 700;
+  color: var(--et-on-primary);
+  background: var(--et-primary);
+  border-radius: var(--et-radius-field);
+  transform: translateY(-300%);
+}
+.evitement:focus {
+  transform: none;
+}
+
 /* Focus clavier : visible sur TOUT controle, contour epais decale. */
 :focus-visible {
   outline: thick solid var(--et-primary);

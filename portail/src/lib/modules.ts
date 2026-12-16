@@ -13,7 +13,7 @@ export interface Module {
   description: string;
   etat: EtatModule;
   /** Adresse du module ; null tant qu'il est « en preparation » (la carte n'est alors PAS un lien). */
-  href: string | null;
+  href: "/observations" | null;
 }
 
 export const MODULES: readonly Module[] = [
