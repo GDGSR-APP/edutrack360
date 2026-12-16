@@ -110,7 +110,7 @@
     padding: var(--et-space-xl) max(var(--et-space-page-margin), calc((100% - var(--et-content-max)) / 2)) var(--et-space-section);
   }
   h1, h2 { margin: var(--et-space-xl) 0 var(--et-space-md); color: var(--et-primary); }
-  h1 { margin-block-start: var(--et-space-sm); }
+  h1 { margin-block-start: var(--et-space-sm); color: var(--et-primary); }
 
   /* Focus clavier : visible sur TOUT controle (liens, boutons, champs, boutons radio). */
   :is(a, button, select, input):focus-visible {
@@ -140,7 +140,8 @@
 
   .carte {
     background: var(--et-surface-container-lowest);
-    border: thin solid var(--et-outline-variant); /* decoratif : la carte n'est pas un controle */
+    border: thin solid transparent; /* la carte n'est pas un controle : l'ombre la detache ; la bordure reste visible en contraste eleve */
+    box-shadow: var(--et-shadow-card);
     border-radius: var(--et-radius-card);
     padding: var(--et-space-xl);
     margin-block-end: var(--et-space-xl);
@@ -182,7 +183,7 @@
     min-inline-size: var(--et-touch-min);
     padding: 0 var(--et-space-xl);
     color: var(--et-on-primary);
-    background: var(--et-primary);
+    background: var(--et-gradient-primary);
     border: medium solid var(--et-primary);
     border-radius: var(--et-radius-field);
     cursor: pointer;
