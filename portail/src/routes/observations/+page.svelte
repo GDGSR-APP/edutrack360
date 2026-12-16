@@ -33,9 +33,9 @@
 
 <svelte:head><title>Observations — EduTrack360</title></svelte:head>
 
-<EnTete />
+<EnTete email={data.email} connecte={Boolean(data.sessionUserId)} environnement={data.environnement} theme={data.theme} retour={data.retour} />
 
-<main class="et-body-lg">
+<main id="contenu" class="et-body-lg">
   <p><a class="lien" href={resolve("/")}>← Accueil</a></p>
   <h1 class="et-headline-lg">Observations</h1>
 
