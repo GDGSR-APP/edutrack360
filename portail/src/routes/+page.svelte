@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import EnTete from "#lib/EnTete.svelte";
-  import SelecteurTheme from "#lib/SelecteurTheme.svelte";
+  import MenuTheme from "#lib/MenuTheme.svelte";
   import logo from "#lib/assets/logo-gdgsr.png";
   let { data } = $props();
   const dedans = $derived(data.connecte ? data.unites : []);
@@ -21,6 +21,8 @@
 {#if !data.connecte}
   <a class="evitement" href="#contenu">Aller au contenu</a>
   <div class="connexion">
+    <!-- Menu de theme : en haut a droite de la page, au-dessus de la moitie droite, hors de la carte. -->
+    <div class="coin-theme"><MenuTheme courant={data.theme} retour={data.retour} /></div>
     <!-- Panneau de marque : degrade du logo, decor par jetons. Le logo bleu reste lisible sur sa plaque blanche. -->
     <header class="panneau">
       <div class="marque">
@@ -37,9 +39,10 @@
       <div class="carte">
         {#if data.environnement}<p class="env et-label-md" data-testid="environnement">{data.environnement}</p>{/if}
         <h2 class="et-headline-md">Connexion</h2>
+        <p class="aide et-body-md">Utilisez votre compte Google Workspace professionnel.</p>
         {#if data.refuse}<p class="message erreur" role="alert">{@render icone("alerte")}<span>Connexion refusée.</span></p>{/if}
         <form method="POST" action="?/login"><button type="submit" class="bouton et-label-lg">Se connecter avec Google Workspace</button></form>
-        <div class="theme"><SelecteurTheme courant={data.theme} retour={data.retour} /></div>
+        <p class="note et-body-md"><span>Accès réservé au personnel autorisé.</span>{#if data.donneesFictives}<span class="fictives">Données fictives en développement.</span>{/if}</p>
       </div>
     </main>
   </div>
@@ -111,13 +114,14 @@
   .bouton:hover { background: var(--et-primary-container); border-color: var(--et-primary-container); }
 
   /* ---------------------------------------------------------------- connexion : deux parties, une colonne sur ecran etroit */
-  .connexion { display: grid; grid-template-columns: minmax(0, 1fr); min-block-size: 100dvh; }
+  .connexion { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-block-size: 100dvh; }
   .panneau {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: var(--et-space-2xl);
-    padding: var(--et-space-2xl) var(--et-space-page-margin);
+    /* Ecran etroit : le bouton de theme (coin haut droit) surplombe le panneau ; on lui reserve sa place pour ne rien recouvrir. */
+    padding: calc(var(--et-space-md) + var(--et-touch-min) + var(--et-space-md)) var(--et-space-page-margin) var(--et-space-2xl);
     color: var(--et-on-marque);
     background:
       radial-gradient(circle at 12% 8%, var(--et-deco-2), transparent 45%),
@@ -136,7 +140,11 @@
   .zone-carte .carte { inline-size: 100%; max-inline-size: calc(var(--et-content-max) / 3); }
   .zone-carte h2 { margin: 0 0 var(--et-space-lg); color: var(--et-primary); }
   .env { display: inline-block; margin: 0 0 var(--et-space-md); padding: var(--et-space-xs) var(--et-space-sm); color: var(--et-on-warning-container); background: var(--et-warning-container); border: thin solid var(--et-warning); border-radius: var(--et-radius-field); }
-  .theme { margin-block-start: var(--et-space-xl); }
+  .aide { margin: 0 0 var(--et-space-lg); color: var(--et-on-surface-variant); }
+  .note { margin: var(--et-space-lg) 0 0; color: var(--et-on-surface-variant); }
+  .fictives { display: block; }
+  /* Coin haut droit de la page : au-dessus de la moitie droite sur grand ecran, au-dessus du panneau sur ecran etroit (le bouton a son propre fond). */
+  .coin-theme { position: absolute; inset-block-start: var(--et-space-md); inset-inline-end: var(--et-space-page-margin); z-index: 1; }
   @media (min-width: 60em) {
     .connexion { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
     .panneau { padding: var(--et-space-2xl); }

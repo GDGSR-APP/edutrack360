@@ -8,3 +8,8 @@ export function environnementAffiche(nodeEnv: string | undefined): string | null
   if (nodeEnv === "test") return "Test";
   return null;
 }
+
+/** « Donnees fictives en developpement. » (page de connexion) : seulement quand NODE_ENV vaut explicitement `development`. */
+export function donneesFictivesAnnoncees(nodeEnv: string | undefined): boolean {
+  return nodeEnv === "development";
+}

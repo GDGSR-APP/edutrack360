@@ -26,7 +26,7 @@ function fichiers(dossier, extensions) {
 }
 
 /** Selecteurs qui designent un controle interactif (balise, ou classe de controle du portail). */
-const CONTROLE = /(^|[\s,>+~(])(button|input|select|textarea|a|summary)\b|\.(champ|bouton|lien|lien-carte|action|evitement|radio)\b|\[type=/;
+const CONTROLE = /(^|[\s,>+~(])(button|input|select|textarea|a|summary)\b|\.(champ|bouton|lien|lien-carte|action|evitement|radio|option|declencheur)\b|\[type=/;
 
 /** Regles CSS « selecteur { corps } » dont un selecteur designe un controle ET dont le corps emploie --et-outline-variant. */
 function reglesFautives(css) {
@@ -99,5 +99,27 @@ describe("styles du portail", () => {
     // et aucun fichier ne contourne la regle : aucune transition/animation CSS ailleurs sans que base.css ne la couvre (la regle est globale : `*`)
     const avecMouvement = cibles.filter((c) => /(^|[;\s{])(transition|animation)(-[a-z]+)?\s*:/m.test(readFileSync(c, "utf8")) && !c.endsWith("base.css"));
     expect(avecMouvement.map((c) => relative(process.cwd(), c)), "ces fichiers declarent un mouvement : verifier qu'il est couvert par la regle globale de base.css").toEqual([]);
+  });
+});
+
+describe("menu de theme : controles d'accessibilite statiques (MenuTheme.svelte)", () => {
+  const menu = lire("lib", "MenuTheme.svelte");
+  it("le detecteur reconnait .option et .declencheur comme controles (temoin)", () => {
+    expect(reglesFautives(".option:hover { background: var(--et-outline-variant); }")).toHaveLength(1);
+    expect(reglesFautives(".declencheur { border: thin solid var(--et-outline-variant); }")).toHaveLength(1);
+  });
+  it("aucun JavaScript : pas de <script> de comportement, pas de gestionnaire onclick/onkeydown, ouverture par popover natif", () => {
+    expect(menu).not.toMatch(/\son(click|keydown|keyup|toggle|focus|blur)\s*=|addEventListener|showPopover|hidePopover/);
+    expect(menu).toMatch(/popovertarget="menu-theme"/);
+    expect(menu).toMatch(/id="menu-theme"[^>]*\spopover/);
+  });
+  it("declencheur 44 px au moins (jeton), options 44 px au moins (base.css), icones aria-hidden", () => {
+    expect(menu).toMatch(/\.declencheur\s*\{[^}]*inline-size:\s*var\(--et-touch-min\);[^}]*block-size:\s*var\(--et-touch-min\);/);
+    expect(menu).not.toMatch(/\.option\s*\{[^}]*(?:block-size|height):/); // la hauteur vient du bouton de base (min 44 px)
+    expect(menu.match(/<svg\b[^>]*>/g).every((s) => /aria-hidden="true"/.test(s))).toBe(true);
+  });
+  it("popover : marge nulle et decalages fixes par proprietes logiques, largeur bornee a la fenetre (pas de debordement a 360 px)", () => {
+    expect(menu).toMatch(/\.menu\s*\{[^}]*margin:\s*0;[^}]*inset:\s*auto;[^}]*inset-block-start:[^}]*inset-inline-end:\s*var\(--et-space-page-margin\);/);
+    expect(menu).toMatch(/max-inline-size:\s*calc\(100vw - 2 \* var\(--et-space-page-margin\)\)/);
   });
 });

@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { MODULES, VISIBILITE, modulesVisibles } from "../../portail/src/lib/modules.ts";
-import { environnementAffiche } from "../../portail/src/lib/environnement.ts";
+import { donneesFictivesAnnoncees, environnementAffiche } from "../../portail/src/lib/environnement.ts";
 
 const lire = (...chemin) => readFileSync(join(process.cwd(), "portail", "src", ...chemin), "utf8");
 const ids = (roles) => modulesVisibles(roles).map((m) => m.id);
@@ -189,17 +189,55 @@ describe("pages rendues", () => {
     });
   });
 
-  describe("selecteur de theme", () => {
-    it("trois boutons de soumission ; un seul est marque aria-pressed=true, selon le choix en vigueur", async () => {
-      for (const [courant, libelle] of [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]]) {
+  describe("menu de theme (bouton-icone + popover natif)", () => {
+    const MODES = [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]];
+    for (const [courant, libelle] of MODES) {
+      it(`mode ${courant} : nom accessible « Thème d'affichage : ${libelle} », trois options, seule la courante porte aria-current`, async () => {
         const html = await accueil(["evaluateur"], { theme: courant });
-        const boutons = [...html.matchAll(/<button\b([^>]*name="theme"[^>]*)>(.*?)<\/button>/gs)].map((m) => ({ attrs: m[1], texte: texte(m[2]) }));
-        expect(boutons.map((b) => b.texte), courant).toEqual(["Système", "Clair", "Sombre"]);
-        const presses = boutons.filter((b) => /aria-pressed="true"/.test(b.attrs));
-        expect(presses.map((b) => b.texte), courant).toEqual([libelle]);
+        // declencheur : bouton natif relie au popover, sans JavaScript
+        expect(html).toMatch(new RegExp(`<button[^>]*popovertarget="menu-theme"[^>]*aria-label="Thème d(?:'|&#39;)affichage : ${libelle}"`));
+        expect(html).toMatch(/<div[^>]*id="menu-theme"[^>]*\spopover/);
+        const options = [...html.matchAll(/<button\b([^>]*name="theme"[^>]*)>(.*?)<\/button>/gs)].map((m) => ({ attrs: m[1], texte: texte(m[2]) }));
+        expect(options.map((o) => o.texte), courant).toEqual(["Système", "Clair", "Sombre"]);
+        expect(options.map((o) => /aria-current="true"/.test(o.attrs))).toEqual(MODES.map(([v]) => v === courant));
+        expect(options.every((o) => /type="submit"/.test(o.attrs))).toBe(true);
         expect(html).toMatch(/<form[^>]*method="POST"[^>]*action="\/theme"/);
         expect(html).toMatch(/name="retour" value="\/"/);
-      }
+      });
+    }
+    it("l'ancien selecteur a trois boutons n'existe plus (aucun aria-pressed, aucun fichier SelecteurTheme)", async () => {
+      expect(await accueil(["evaluateur"])).not.toMatch(/aria-pressed/);
+      expect(existsSync(join(PORTAIL, "src", "lib", "SelecteurTheme.svelte"))).toBe(false);
+    });
+    for (const [nom, rendu] of [["connexion", () => connexion()], ["accueil", () => accueil(["evaluateur"])]]) {
+      it(`${nom} : EXACTEMENT un controle de theme et AUCUN controle de langue`, async () => {
+        const html = await rendu();
+        expect(html.match(/data-testid="controle-theme"/g)).toHaveLength(1);
+        expect(html.match(/popovertarget=/g)).toHaveLength(1);
+        expect(html.match(/<form[^>]*action="\/theme"/g)).toHaveLength(1);
+        // controle de langue : mot « langue »/« language »/« lang »/« locale »/drapeau dans un controle, nom accessible, valeur ou lien ; hors attribut lang="fr" du document
+        const interactifs = [...html.matchAll(/<(button|a|select|option|input)\b[^>]*>(?:.*?<\/\1>)?/gs)].map((m) => m[0]).join("\n");
+        expect(interactifs).not.toMatch(/langue|language|\blang\b|locale|i18n|globe|🌐|🇫🇷|🇬🇧|English|Français|العربية/i);
+        expect(html).not.toMatch(/hreflang|name="(?:lang|locale|langue)"/i);
+      });
+    }
+    it("temoin : le detecteur de controle de langue refuse un vrai controle de langue", () => {
+      const interdit = /langue|language|\blang\b|locale|i18n|globe|🌐|🇫🇷|🇬🇧|English|Français|العربية/i;
+      for (const faux of ['<button aria-label="Langue">', '<button><svg class="globe"></svg></button>', '<a href="/en" hreflang="en">English</a>', '<select name="locale">']) expect(faux).toMatch(interdit);
+    });
+  });
+
+  describe("connexion : textes d'aide", () => {
+    it("phrase sous le titre et note sous le bouton ; « Donnees fictives en developpement. » seulement si la variable l'indique", async () => {
+      const t = texte(await connexion());
+      expect(t).toContain("Utilisez votre compte Google Workspace professionnel.");
+      expect(t).toContain("Accès réservé au personnel autorisé.");
+      expect(t).not.toContain("Données fictives en développement.");
+      expect(texte(await connexion({ donneesFictives: true }))).toMatch(/Accès réservé au personnel autorisé\.\s+Données fictives en développement\./);
+    });
+    it("la variable d'environnement existante (NODE_ENV) n'indique « fictives » que pour development", () => {
+      expect(donneesFictivesAnnoncees("development")).toBe(true);
+      for (const v of ["production", "test", undefined, "", "staging"]) expect(donneesFictivesAnnoncees(v), String(v)).toBe(false);
     });
   });
 

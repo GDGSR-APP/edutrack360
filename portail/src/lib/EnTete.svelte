@@ -2,7 +2,7 @@
   import { estCleBrouillon, aEffacerALaDeconnexion, deballer } from "#src/observation/brouillon-local.ts";
   // Logo servi par le portail lui-meme (fichier du depot, copie dans le build par Vite) : aucune ressource externe (ADR 0006 et 0007).
   import logo from "#lib/assets/logo-gdgsr.png";
-  import SelecteurTheme from "#lib/SelecteurTheme.svelte";
+  import MenuTheme from "#lib/MenuTheme.svelte";
 
   // Donnees du layout (voir routes/+layout.server.ts) : le badge d'environnement n'est jamais ecrit en dur, il vaut null en production.
   let { email, connecte, environnement, theme, retour }: { email: string | null; connecte: boolean; environnement: string | null; theme: "system" | "light" | "dark"; retour: string } = $props();
@@ -37,8 +37,8 @@ Se déconnecter quand même ?`)) {
     {#if environnement}<span class="env et-label-md" data-testid="environnement">{environnement}</span>{/if}
   </div>
   <div class="outils">
+    <MenuTheme courant={theme} {retour} />
     {#if email}<span class="email et-body-md" data-testid="courriel">{email}</span>{/if}
-    <SelecteurTheme courant={theme} {retour} />
     {#if connecte}
       <form method="POST" action="/?/logout" onsubmit={avantDeconnexion}><button type="submit" class="et-label-md">Se déconnecter</button></form>
     {/if}

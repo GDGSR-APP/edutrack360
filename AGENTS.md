@@ -24,7 +24,7 @@ SvelteKit / Svelte 5. Pas de Tailwind, pas de Carbon, aucune ressource externe (
 Style par variables `--et-*`, dont les valeurs suivent la palette du logo GDGSR (ADR 0007) ; l'orange du logo est decoratif seulement, jamais un texte, un controle ou un etat ; polices auto-hebergees. Les exports Stitch sont une reference visuelle, pas du code.
 
 - Base commune : `portail/src/lib/styles/base.css`, charge une fois par le layout apres `tokens.css` ; pas de style global ailleurs (ADR 0008).
-- Deux themes (clair, sombre, « Systeme » par defaut) : cookie `et-theme` pose cote serveur par POST `/theme`, sans JavaScript ni script en ligne ; une route entre dans `PAGES_THEMEES` une fois migree (ADR 0008).
+- Deux themes (clair, sombre, « Systeme » par defaut) : cookie `et-theme` pose cote serveur par POST `/theme`, sans JavaScript ni script en ligne, via un menu d'icone (`MenuTheme.svelte`, `popover` natif) ; pas d'icone de langue tant qu'aucune traduction n'existe ; une route entre dans `PAGES_THEMEES` une fois migree (ADR 0008).
 - Accueil par registre de modules (`portail/src/lib/modules.ts`) : visibilite par role filtree dans `load`, table `VISIBILITE` PROVISOIRE (matrice des roles non signee), jamais de masquage par CSS (ADR 0008).
 - Page de connexion : slogan « Mieux suivre pour mieux accompagner. » ; badge d'environnement via `NODE_ENV`, jamais en production (ADR 0008).
 

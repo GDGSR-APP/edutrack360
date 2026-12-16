@@ -21,7 +21,9 @@ et l'accueil dataient de la phase de demarrage (style en ligne, couleurs en dur)
    (`light` ou `dark` ; absent = Systeme), pose par un formulaire POST vers `/theme` (liste blanche, retour limite a un chemin interne,
    `HttpOnly`, `SameSite=Lax`, `Path=/`, un an), lu par `hooks.server.ts` qui pose `data-theme` sur `<html>` des le premier rendu.
    Seules les routes migrees (`PAGES_THEMEES`) suivent le choix ; les autres restent en clair tant que leurs couleurs ecrites en dur ne sont pas
-   remplacees par des jetons.
+   remplacees par des jetons. Le choix se presente comme un **menu d'icone** (`MenuTheme.svelte`, attribut HTML natif `popover`, sans JavaScript) :
+   en haut a droite de la connexion, et dans l'en-tete a gauche du courriel. L'icone montre le mode courant ; le menu porte le formulaire POST.
+   **Pas d'icone de langue tant qu'aucune traduction n'existe** : un controle sans effet est interdit ; la langue fera l'objet d'un ADR separe.
 4. **Accueil pilote par un registre de modules.** `portail/src/lib/modules.ts` decrit 4 modules (Evaluations des enseignants ; Absences et
    discipline ; Notes et performance ; Audit institutionnel) et porte la table `VISIBILITE`, **PROVISOIRE : matrice des roles non signee**.
    La visibilite est decidee dans `load` cote serveur : un profil sans droit ne recoit pas le module (ni dans le HTML, ni dans les donnees de la

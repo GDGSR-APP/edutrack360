@@ -171,3 +171,71 @@ describe("temoin : l'orange decoratif", () => {
     for (const [avant] of [...TEXTE, ...NON_TEXTE]) expect(avant, "l'orange decoratif ne doit servir a aucune paire controlee").not.toBe("accent");
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Menu de theme (MenuTheme.svelte) : les couleurs de chaque ETAT sont LUES dans le composant (aucune paire recopiee ici), puis mesurees dans
+// les deux themes. Etats : repos, survol, element courant ; declencheur (icone et bordure) ; cadre du menu.
+// ---------------------------------------------------------------------------------------------------------------------------------------
+const MENU = readFileSync(join(process.cwd(), "portail", "src", "lib", "MenuTheme.svelte"), "utf8").replace(/\r\n/g, "\n");
+const STYLE_MENU = /<style[^>]*>([\s\S]*?)<\/style>/.exec(MENU)[1].replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** Jetons (--et-xxx) employes par une propriete d'une regle dont le selecteur est exactement `selecteur`. */
+function jetonDe(selecteur, propriete) {
+  for (const m of STYLE_MENU.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    if (m[1].trim() !== selecteur) continue;
+    const d = new RegExp(`(?:^|[;\\s])${propriete}\\s*:\\s*([^;]+);`).exec(m[2]);
+    const j = d && /var\(--et-([a-z0-9-]+)\)/.exec(d[1]);
+    if (j) return j[1];
+  }
+  throw new Error(`MenuTheme.svelte : ${propriete} de « ${selecteur} » absent ou sans jeton --et-*`);
+}
+/** Couleur de bordure d'une regle : `border-color`, sinon le jeton de la propriete raccourcie `border`. */
+const bordureDe = (selecteur) => {
+  try { return jetonDe(selecteur, "border-color"); } catch { return jetonDe(selecteur, "border"); }
+};
+
+const ETATS_MENU = {
+  "option au repos": [jetonDe(".option", "color"), jetonDe(".option", "background")],
+  "option survolee": [jetonDe(".option:hover", "color"), jetonDe(".option:hover", "background")],
+  "option courante": [jetonDe(".option.courant", "color"), jetonDe(".option.courant", "background")],
+  "option courante survolee": [jetonDe(".option.courant:hover", "color"), jetonDe(".option.courant:hover", "background")],
+  "cadre du menu": [jetonDe(".menu", "color"), jetonDe(".menu", "background")],
+};
+
+describe("menu de theme : etats lus dans le composant", () => {
+  it("les etats sont bien lus (temoin contre une lecture vide)", () => {
+    expect(ETATS_MENU["option survolee"]).toEqual(["on-secondary-container", "secondary-container"]);
+    expect(ETATS_MENU["option courante"]).toEqual(["on-primary", "primary"]);
+    expect(bordureDe(".declencheur")).toBe("outline");
+  });
+  for (const theme of ["clair", "sombre"]) {
+    describe(`theme ${theme}`, () => {
+      it("texte de chaque etat (repos, survol, courant, courant survole, cadre) : 4,5:1 au moins", () => {
+        const paires = Object.values(ETATS_MENU);
+        expect(sousLeSeuil(theme, paires, 4.5)).toEqual([]);
+      });
+      it("declencheur : icone et bordure >= 3:1 contre son propre fond et contre tout ce qui peut le porter (page, carte, panneau de marque)", () => {
+        const icone = jetonDe(".declencheur", "color");
+        const fond = jetonDe(".declencheur", "background");
+        const bord = bordureDe(".declencheur");
+        // Sur la page ou une carte, c'est la bordure qui delimite le bouton. Sur le panneau de marque (ecran etroit), c'est son FOND plein
+        // (la bordure y disparait, ce qui est sans importance tant que le fond tranche : WCAG 1.4.11 demande un contour identifiable, pas deux).
+        const paires = [[icone, fond], [bord, fond], [bord, "background"], [bord, "surface-bright"]];
+        expect(sousLeSeuil(theme, paires, 3)).toEqual([]);
+        // Sur le panneau : le fond OU la bordure doit trancher (clair : le fond blanc ; sombre : la bordure claire, le fond se confond avec le panneau).
+        for (const p of ["marque-debut", "marque-fin"]) {
+          const delimite = sousLeSeuil(theme, [[fond, p]], 3).length === 0 || sousLeSeuil(theme, [[bord, p]], 3).length === 0;
+          expect(delimite, `[${theme}] ni le fond ni la bordure du declencheur ne tranche sur ${p}`).toBe(true);
+        }
+      });
+      it("cadre du menu : bordure >= 3:1 contre son fond et contre la page", () => {
+        const bord = bordureDe(".menu");
+        expect(sousLeSeuil(theme, [[bord, jetonDe(".menu", "background")], [bord, "background"]], 3)).toEqual([]);
+      });
+      it("l'element courant se distingue du repos par le fond (en plus de la coche et d'aria-current)", () => {
+        expect(ETATS_MENU["option courante"][1]).not.toBe(ETATS_MENU["option au repos"][1]);
+        expect(contraste(hexe(theme, ETATS_MENU["option courante"][1]), hexe(theme, ETATS_MENU["option au repos"][1]))).toBeGreaterThan(1.5);
+      });
+    });
+  }
+});

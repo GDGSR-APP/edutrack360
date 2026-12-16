@@ -1,6 +1,6 @@
 import type { LayoutServerLoad } from "./$types";
 import { withAuthenticatedContext } from "#src/data-access/db.ts";
-import { environnementAffiche } from "#lib/environnement.ts";
+import { donneesFictivesAnnoncees, environnementAffiche } from "#lib/environnement.ts";
 import { NOM_COOKIE_THEME, lireChoixTheme } from "#lib/theme.ts";
 
 /*
@@ -9,7 +9,7 @@ import { NOM_COOKIE_THEME, lireChoixTheme } from "#lib/theme.ts";
  *    qui ne sont pas les siennes.
  *  - email : lu en base avec le contexte de l'utilisateur (RLS), SEULEMENT s'il y a une session ; rien n'est lu du cookie hormis l'identifiant.
  *  - theme : le choix de l'utilisateur (cookie valide contre une liste blanche), « system » par defaut.
- *  - environnement : le badge de l'en-tete, null en production (voir environnement.ts).
+ *  - environnement : le badge de l'en-tete, null en production (voir environnement.ts) ; donneesFictives : la note de la page de connexion.
  */
 export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
   let email: string | null = null;
@@ -24,6 +24,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
     email,
     theme: lireChoixTheme(cookies.get(NOM_COOKIE_THEME)) ?? ("system" as const),
     environnement: environnementAffiche(process.env.NODE_ENV),
+    donneesFictives: donneesFictivesAnnoncees(process.env.NODE_ENV),
     // Page courante, pour que le selecteur de theme y revienne (chemin interne ; revalide cote serveur par urlRetourSure dans POST /theme).
     retour: url.pathname + url.search,
   };
