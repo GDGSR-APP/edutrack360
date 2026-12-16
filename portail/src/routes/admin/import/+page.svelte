@@ -1,10 +1,12 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  let { form } = $props();
+  import { titrePage } from "#lib/environnement.ts";
+  // `data` : donnees du layout (environnement). Le titre n'ecrit plus « (dev) » en dur (ADR 0008, point 6).
+  let { data, form } = $props();
   const sortie = $derived(form?.sortie ?? null);
 </script>
 
-<svelte:head><title>Import des affectations — EduTrack360 (dev)</title></svelte:head>
+<svelte:head><title>{titrePage("Import des affectations", data.environnement)}</title></svelte:head>
 
 <main style="font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem">
   <p><a href={resolve("/")}>← Accueil</a></p>
