@@ -215,6 +215,7 @@ describe("portail construit pour la production : cookie de theme", () => {
     expect(html).toContain("Retour à l'accueil");
     expect(html.match(/<main\b[^>]*id="contenu"/g)).toHaveLength(1);
     expect(html.match(/class="[^"]*\bevitement\b/g)).toHaveLength(1);
-    expect(html).not.toMatch(/Not Found|Internal Error/);
+    // hors <script> : le script d'hydratation de SvelteKit porte son propre message neutre (« Not Found »), qui n'est pas affiche ; le TEXTE de la page, lui, n'en contient aucun
+    expect(html.replace(/<script\b[\s\S]*?<\/script>/g, "")).not.toMatch(/Not Found|Internal Error/);
   });
 });
