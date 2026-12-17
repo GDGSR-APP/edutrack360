@@ -26,6 +26,7 @@ Style par variables `--et-*`, dont les valeurs suivent la palette du logo GDGSR 
 - Base commune : `portail/src/lib/styles/base.css`, charge une fois par le layout apres `tokens.css` ; pas de style global ailleurs (ADR 0008).
 - Deux themes (clair, sombre, « Systeme » par defaut) : cookie `et-theme` pose cote serveur par POST `/theme`, sans JavaScript ni script en ligne, via un menu d'icone (`MenuTheme.svelte`, `popover` natif) ; pas d'icone de langue tant qu'aucune traduction n'existe ; une route entre dans `PAGES_THEMEES` une fois migree (ADR 0008).
 - Accueil par registre de modules (`portail/src/lib/modules.ts`) : visibilite par role filtree dans `load`, table `VISIBILITE` PROVISOIRE (matrice des roles non signee), jamais de masquage par CSS (ADR 0008).
+- Structure commune (ADR 0009) : le layout racine pose l'en-tete (des qu'une session existe, non collant), UN lien d'evitement et UN `<main id="contenu">` ; une page ne pose jamais `<main>` ni `EnTete`, elle fournit son `<h1>` et son contenu ; les gardes de session et de role restent dans chaque `load` et chaque action (une action ne passe pas par le `load` du layout) ; erreurs par `+error.svelte` (le 404 ne distingue pas refuse et introuvable).
 - Page de connexion : slogan « Mieux suivre pour mieux accompagner. » ; badge d'environnement via `NODE_ENV`, jamais en production (ADR 0008).
 
 - Tout resultat calcule affiche porte le composant `Provisoire` (`portail/src/lib/Provisoire.svelte`) a cote de la valeur ; `RESULTAT_PROVISOIRE` reste vrai tant qu'aucune validation humaine n'existe.
