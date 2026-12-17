@@ -10,10 +10,13 @@
  *  3. le script OFFICIEL `npm run lint` echoue des qu'un fichier .ts ou .svelte de
  *     portail/src importe pg (fichiers temporaires, supprimes ensuite).
  */
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { writeFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
+
+// Chaque test lance un vrai ESLint (3 a 7 s, davantage a froid ou sur un runner charge) : les 5 s par defaut de Vitest le font echouer pour rien.
+vi.setConfig({ testTimeout: 30_000 });
 
 const RACINE = process.cwd();
 const ESLINT = join(RACINE, "node_modules", "eslint", "bin", "eslint.js");
