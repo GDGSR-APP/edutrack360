@@ -207,4 +207,14 @@ describe("portail construit pour la production : cookie de theme", () => {
     expect(status).toBe(404);
     expect(balisehtml(html)).toContain('data-theme="light"');
   });
+
+  it("une vraie 404 (construction de production) est servie par +error.svelte : texte commun, lien d'accueil, un seul <main id=contenu>, aucun detail technique", async () => {
+    const { status, html } = await htmlAvecCookie("/cette-page-n-existe-pas", "");
+    expect(status).toBe(404);
+    expect(html).toContain("Cette page est introuvable, ou vous n'y avez pas accès.");
+    expect(html).toContain("Retour à l'accueil");
+    expect(html.match(/<main\b[^>]*id="contenu"/g)).toHaveLength(1);
+    expect(html.match(/class="[^"]*\bevitement\b/g)).toHaveLength(1);
+    expect(html).not.toMatch(/Not Found|Internal Error/);
+  });
 });
