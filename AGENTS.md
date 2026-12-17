@@ -53,3 +53,4 @@ Ne pas elargir un role existant pour un nouvel usage. Toute migration est accomp
 - Dire explicitement ce qui n'a pas ete execute ou verifie.
 - Acces GitHub : lancer `gh auth status` avant tout push ; si le compte actif n'est pas GDGSR-APP, s'arreter et le dire (le changement de compte est fait par l'humain).
 - En cas de 403 au push : s'arreter et demander. Ne jamais lire, extraire ni utiliser le jeton d'un autre compte, meme une seule fois.
+- Tout rapport d'agent dit explicitement : branche poussee (oui/non), dernier commit, CI (lancee, resultat).

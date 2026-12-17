@@ -224,3 +224,29 @@ describe("(d) analyse statique : un seul <main>, un seul endroit qui pose EnTete
     }
   });
 });
+
+// src/error.html : page de secours quand le load du layout racine lui-meme echoue (+error.svelte ne peut pas servir : il est DANS le layout).
+describe("src/error.html : page de secours sans style, sans script, sans ressource, sans message d'erreur", () => {
+  const FICHIER = join(PORTAIL, "src", "error.html");
+  const INTERDITES = ["<style", "style=", "<script", "http", "%sveltekit.error.message%"];
+  const interdites = (contenu) => INTERDITES.filter((c) => contenu.toLowerCase().includes(c.toLowerCase()));
+
+  it("le fichier existe et ne contient aucune des chaines interdites", () => {
+    expect(existsSync(FICHIER)).toBe(true);
+    expect(interdites(readFileSync(FICHIER, "utf8"))).toEqual([]);
+  });
+  it("contenu : fr, titre « Erreur », un h1, la phrase, le lien vers /, le statut seulement", () => {
+    const html = readFileSync(FICHIER, "utf8");
+    expect(html).toMatch(/<html lang="fr">/);
+    expect(html).toMatch(/<title>Erreur<\/title>/);
+    expect(compte(html, /<h1>Une erreur est survenue<\/h1>/g)).toBe(1);
+    expect(html).toContain("Réessayez ; si le problème continue, contactez la DSI.");
+    expect(html).toMatch(/<a href="\/">Retour à l'accueil<\/a>/);
+    expect(html).toContain("%sveltekit.status%");
+    expect(compte(html, /%sveltekit\./g), "seul le statut est un champ de substitution").toBe(1);
+  });
+  it("temoin : le detecteur refuse chacune des chaines interdites injectees", () => {
+    const base = readFileSync(FICHIER, "utf8");
+    for (const c of INTERDITES) expect(interdites(base.replace("</main>", `${c}</main>`)), c).toEqual([c]);
+  });
+});

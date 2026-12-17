@@ -30,7 +30,9 @@ erreur 403 ou 404 affichait la page par defaut de SvelteKit, sans en-tete, sans 
 ## Consequences
 
 - `/observations/[id]` et `/admin/import` recoivent l'en-tete, la deconnexion et le menu de theme sans autre changement de leur contenu.
-- Pas de `src/error.html` : si le `load` du layout racine lui-meme echoue, SvelteKit sert sa page de secours, pas `+error.svelte`
-  (le layout contient normalement `+error.svelte`). Cette page de secours est a decider separement (nouvelle decision, pas dans cet ADR).
+- `portail/src/error.html` est la page de secours quand le `load` du layout racine lui-meme echoue (`+error.svelte` vit DANS le layout et ne peut
+  alors pas servir) : en francais, elle n'affiche que le statut (jamais le message d'erreur), et elle est volontairement SANS style, SANS script et
+  SANS ressource externe, car ce cas peut survenir avant tout chargement de feuille de style et doit rester lisible et compatible avec une future CSP stricte.
+  Un test refuse `<style`, `style=`, `<script`, `http` et `%sveltekit.error.message%` dans ce fichier.
 - Le garde de session du layout n'est qu'un confort d'affichage de l'en-tete, jamais un controle d'acces.
 - Les pages deja migrees gardent leur theme ; une page entre dans `PAGES_THEMEES` quand elle est migree (ADR 0008).
