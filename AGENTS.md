@@ -28,6 +28,8 @@ Style par variables `--et-*`, dont les valeurs suivent la palette du logo GDGSR 
 - Accueil par registre de modules (`portail/src/lib/modules.ts`) : visibilite par role filtree dans `load`, table `VISIBILITE` PROVISOIRE (matrice des roles non signee), jamais de masquage par CSS (ADR 0008).
 - Page de connexion : slogan « Mieux suivre pour mieux accompagner. » ; badge d'environnement via `NODE_ENV`, jamais en production (ADR 0008).
 
+- Tout resultat calcule affiche porte le composant `Provisoire` (`portail/src/lib/Provisoire.svelte`) a cote de la valeur ; `RESULTAT_PROVISOIRE` reste vrai tant qu'aucune validation humaine n'existe.
+
 ## Perimetre par niveau (ADR 0005)
 
 Absences et discipline : 1AP a 2BAC. Notes, performance, signal, "eleves a surveiller" : 4AP a 2BAC.

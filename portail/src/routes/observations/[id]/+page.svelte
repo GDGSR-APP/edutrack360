@@ -3,6 +3,7 @@
   import { enhance } from "$app/forms";
   import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
   import EditeurFiche from "#lib/EditeurFiche.svelte";
+  import Provisoire from "#lib/Provisoire.svelte";
   let { data, form } = $props();
   const o = $derived(data.o);
   // construit en script : une espace en tete de bloc {#if} serait supprimee par le compilateur (« 2026à 15 h 40 »)
@@ -32,7 +33,7 @@
   {#if o.statut === "valide"}
     <section data-testid="resultat">
       <h2>Résultat</h2>
-      <p class="score">{o.resultat?.score} / 100 — classe {o.resultat?.classe}</p>
+      <p class="score">{o.resultat?.score} / 100 — classe {o.resultat?.classe} <Provisoire /></p>
       <p class="note">Calculé par le serveur à la validation.</p>
     </section>
     {#if data.mienne && !o.reouverture_demandee}

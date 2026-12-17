@@ -13,3 +13,8 @@ export function environnementAffiche(nodeEnv: string | undefined): string | null
 export function donneesFictivesAnnoncees(nodeEnv: string | undefined): boolean {
   return nodeEnv === "development";
 }
+
+/** Titre d'onglet : « <titre> — EduTrack360 », suivi de l'environnement entre parentheses quand il y en a un (jamais en production). Jamais ecrit en dur dans une page. */
+export function titrePage(titre: string, environnement: string | null): string {
+  return `${titre} — EduTrack360${environnement ? ` (${environnement})` : ""}`;
+}
