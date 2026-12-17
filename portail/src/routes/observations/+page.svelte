@@ -1,7 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { formaterDate, formaterHoraire } from "#src/observation/libelles.ts";
-  import EnTete from "#lib/EnTete.svelte";
   let { data, form } = $props();
   // identifiant client : un double envoi du formulaire ne cree jamais deux fiches (creation idempotente cote base)
   const nouvelId = crypto.randomUUID();
@@ -33,9 +32,7 @@
 
 <svelte:head><title>Observations — EduTrack360</title></svelte:head>
 
-<EnTete email={data.email} connecte={Boolean(data.sessionUserId)} environnement={data.environnement} theme={data.theme} retour={data.retour} />
-
-<main id="contenu" class="et-body-lg">
+<div class="page et-body-lg">
   <p><a class="lien" href={resolve("/")}>← Accueil</a></p>
   <h1 class="et-headline-lg">Observations</h1>
 
@@ -97,11 +94,11 @@
       </tbody>
     </table>
   {/if}
-</main>
+</div>
 
 <style>
   /* Aucune couleur ni dimension en dur : tout vient des jetons --et-* (portail/src/lib/styles/tokens.css). */
-  main {
+  .page {
     box-sizing: border-box;
     color: var(--et-on-background);
     /* contenu centre, plafonne a --et-content-max, marge de page au minimum */

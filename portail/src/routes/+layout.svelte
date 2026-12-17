@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { clesAPurger } from "#src/observation/brouillon-local.ts";
+  import EnTete from "#lib/EnTete.svelte";
 
   /*
    * Jetons visuels (ADR 0006) et polices AUTO-HEBERGEES, chargés ici UNE SEULE FOIS pour toutes les pages. Aucune ressource externe :
@@ -35,4 +36,16 @@
   });
 </script>
 
-{@render children()}
+<!--
+  Structure commune (ADR 0009) : UN lien d'evitement, l'en-tete SEULEMENT quand une session existe (la connexion garde son panneau de marque
+  et son menu de theme), et UN seul <main id="contenu"> autour de toutes les pages. Les pages ne fournissent que leur <h1> et leur contenu.
+  L'en-tete n'est pas collant : les blocs collants de EditeurFiche supposent le haut de la page.
+  Les gardes de session et de role restent dans chaque load et chaque action : une action ne passe pas par le load du layout.
+-->
+<a class="evitement" href="#contenu">Aller au contenu</a>
+{#if data.sessionUserId}
+  <EnTete email={data.email} connecte={true} environnement={data.environnement} theme={data.theme} retour={data.retour} />
+{/if}
+<main id="contenu">
+  {@render children()}
+</main>

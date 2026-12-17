@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { avecLayout } from "./aides-layout.js";
 import { MODULES, VISIBILITE, modulesVisibles } from "../../portail/src/lib/modules.ts";
 import { donneesFictivesAnnoncees, environnementAffiche } from "../../portail/src/lib/environnement.ts";
 
@@ -103,8 +104,11 @@ async function rendre(data) {
   const { render } = await vite.ssrLoadModule("svelte/server");
   return render(Page, { props: { data } }).body;
 }
-const accueil = (roles, extra = {}) => rendre({ ...COMPTE, connecte: true, total: 13, unites: UNITES, modules: modulesVisibles(roles), ...extra });
-const connexion = (extra = {}) => rendre({ ...COMPTE, sessionUserId: null, email: null, connecte: false, refuse: false, ...extra });
+// Les pages sont rendues DANS le vrai layout racine (ADR 0009) : l'en-tete, le lien d'evitement et le <main id="contenu"> viennent de lui.
+const composer = async (data) =>
+  avecLayout(vite, await rendre(data), { sessionUserId: data.sessionUserId, email: data.email, theme: data.theme, environnement: data.environnement, retour: data.retour });
+const accueil = (roles, extra = {}) => composer({ ...COMPTE, connecte: true, total: 13, unites: UNITES, modules: modulesVisibles(roles), ...extra });
+const connexion = (extra = {}) => composer({ ...COMPTE, sessionUserId: null, email: null, connecte: false, refuse: false, ...extra });
 
 const texte = (html) => html.replace(/<!--.*?-->/gs, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const liens = (html) => [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map((m) => ({ href: /href="([^"]*)"/.exec(m[1])?.[1] ?? "", texte: texte(m[2]) }));

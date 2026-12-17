@@ -8,7 +8,7 @@
 
 <svelte:head><title>{titrePage("Import des affectations", data.environnement)}</title></svelte:head>
 
-<main style="font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem">
+<div style="font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem">
   <p><a href={resolve("/")}>← Accueil</a></p>
   <h1>Import des affectations enseignant – classe – matière</h1>
 
@@ -114,4 +114,4 @@
       </form>
     {/if}
   {/if}
-</main>
+</div>
