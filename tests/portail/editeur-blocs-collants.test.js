@@ -48,11 +48,19 @@ describe("EditeurFiche : analyse statique du bloc <style>", () => {
     expect(media).toHaveLength(1);
     expect(media[0].condition).toMatch(/min-width:\s*48rem/);
     expect(media[0].condition).toMatch(/min-height:\s*42rem/);
-    expect(media[0].corps).toMatch(/\.collant\s*\{[^}]*position\s*:\s*sticky/);
+    expect(media[0].corps).toMatch(/\.collant:not\(\.avis\)\s*\{[^}]*position\s*:\s*sticky/);
     expect(media[0].corps).toMatch(/max-height\s*:\s*25vh/);
     expect(media[0].corps).toMatch(/overflow-y\s*:\s*auto/);
     // hors de cette condition, l'enveloppe est transparente : la barre d'etat colle a la section entiere, les chronometres defilent
     expect(hors).toMatch(/\.collant\s*\{[^}]*display\s*:\s*contents/);
+  });
+  it("AVIS : rien ne defile a l'interieur ni ne colle quand l'enveloppe porte .avis (sticky, overflow et max-height sont tous sous :not(.avis))", () => {
+    const toutes = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].replace(/@media[^{]*$/, "").trim(), corps: m[2] }));
+    const collantes = toutes.filter((r) => /\.collant/.test(r.sel) && /overflow|max-height|position\s*:\s*sticky/.test(r.corps));
+    expect(collantes.length).toBeGreaterThan(0);
+    for (const r of collantes) expect(r.sel, r.corps).toMatch(/:not\(\.avis\)/);
+    // la barre d'etat, elle, reste collante (top: 0) meme avec un avis : sa regle de base n'est pas sous :not(.avis)
+    expect(hors).toMatch(/\.etat\s*\{[^}]*position\s*:\s*sticky/);
   });
   it("aucune couleur codee en dur nouvelle ni unite en px dans les regles de l'enveloppe", () => {
     const regles = css.match(/\.collant\s*\{[^}]*\}/g) ?? [];
@@ -82,10 +90,10 @@ describe("EditeurFiche : rendu serveur, mode direct", () => {
     referentiel_version_id: "v-test", effectif_present: null, duree_prevue_s: null, objet: null, duree_seance_s: null, temps_actif_s: null, temps_mort_s: null,
     engages_1: null, engages_2: null, engages_3: null, reussites_sortie: null, mesures: {}, positionnement: {}, faits: {}, notes: [],
   });
-  async function rendre(mode, editable = true) {
+  async function rendre(mode, editable = true, referentiel = REF()) {
     const { default: Editeur } = await vite.ssrLoadModule("/src/lib/EditeurFiche.svelte");
     const { render } = await vite.ssrLoadModule("svelte/server");
-    return render(Editeur, { props: { o: FICHE(mode), referentiel: REF(), editable, userId: "00000000-0000-4000-8000-000000000001" } }).body;
+    return render(Editeur, { props: { o: FICHE(mode), referentiel, editable, userId: "00000000-0000-4000-8000-000000000001" } }).body;
   }
   const position = (html, motif) => html.search(motif);
   const CORPS = /<fieldset[^>]*class="[^"]*\bcorps\b/;
@@ -111,6 +119,29 @@ describe("EditeurFiche : rendu serveur, mode direct", () => {
     for (const id of ["chrono-seance", "chrono-actif", "chrono-mort", "declencher-releve"]) expect(html).toContain(`data-testid="${id}"`);
     expect(html).toContain("Démarrer la séance");
     expect(html).toContain("Temps actif et temps mort ne courent jamais ensemble");
+  });
+  it("AVIS present (mesure inconnue, seul avis rendu cote serveur) : l'avis est rendu en entier, l'enveloppe porte .avis, l'ordre de lecture est conserve", async () => {
+    const ref = REF();
+    ref.mesures = [...(ref.mesures ?? []), { code: "mesure-fictive-zz", type: "type-inconnu-zz", position: 9999, stockage: "mesures" }];
+    const html = await rendre("direct", true, ref);
+    const collant = /<div class="collant[^"]*"/.exec(html);
+    expect(collant[0]).toMatch(/\bavis\b/);
+    const etat = position(html, /data-testid="etat-enregistrement"/);
+    const avis = position(html, /Mesures que cet écran ne sait pas afficher/);
+    const chronos = position(html, /data-testid="chronos"/);
+    const corps = position(html, CORPS);
+    expect(avis).toBeGreaterThan(etat);
+    expect(chronos).toBeGreaterThan(avis);
+    expect(corps).toBeGreaterThan(chronos);
+    expect(html).toContain("mesure-fictive-zz : type de mesure inconnu : type-inconnu-zz");
+    expect(html).toMatch(/role="alert"><b\b[^>]*>Mesures que cet écran/);
+    // aucune zone a defilement interne posee en ligne autour de l'avis, et les chronometres sont toujours la
+    expect(html).not.toMatch(/overflow|max-height/);
+    expect(html).toContain('data-testid="chrono-seance"');
+  });
+  it("SANS avis : l'enveloppe ne porte pas .avis", async () => {
+    const html = await rendre("direct");
+    expect(/<div class="collant[^"]*"/.exec(html)[0]).not.toMatch(/\bavis\b/);
   });
   it("hors mode direct : pas de chronometres, la barre d'etat reste", async () => {
     const html = await rendre("differe");

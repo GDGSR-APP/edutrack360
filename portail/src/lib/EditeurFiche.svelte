@@ -370,8 +370,12 @@
 {/snippet}
 
 <section class="editeur" data-testid="editeur">
-  <!-- Enveloppe collante UNIQUE (ordre du balisage inchange) : etat, avis eventuels, chronometres. Aucun decalage code en dur entre les blocs. -->
-  <div class="collant">
+  <!--
+    Enveloppe UNIQUE (ordre du balisage inchange) : etat, avis eventuels, chronometres. Aucun decalage code en dur entre les blocs.
+    Des qu'un AVIS est affiche (copie locale proposee, conflit, lecture seule, mesures inconnues, rappel de releve), elle porte la classe « avis » :
+    plus rien n'est collant sauf la barre d'etat, et l'avis defile normalement, toujours en entier (jamais dans une zone a defilement interne).
+  -->
+  <div class="collant" class:avis={Boolean(copieProposee) || auto.etat === "conflit" || (auto.etat === "lecture_seule" && editable) || lignePlan.inconnues.length > 0 || rappel !== null}>
   <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement">{statutAutosave}</div>
 
   {#if copieProposee}
@@ -506,8 +510,9 @@
   /*
    * Blocs collants. PETIT ECRAN (largeur < 48rem) OU FAIBLE HAUTEUR (hauteur < 42rem), zoom a 200 % compris : seule la barre d'etat est collante
    * (top: 0) ; `display: contents` rend l'enveloppe transparente pour que la barre colle a la section entiere, et les chronometres defilent.
-   * GRAND ECRAN : l'enveloppe entiere est collante, les deux blocs sont dans le meme flux, donc jamais d'espace ni de chevauchement quelle que soit
-   * la hauteur de la barre d'etat ; elle ne depasse jamais 25 % de la hauteur de la fenetre, le reste defile DANS l'enveloppe (rien n'est masque).
+   * GRAND ECRAN SANS AVIS : l'enveloppe entiere est collante, les deux blocs sont dans le meme flux, donc jamais d'espace ni de chevauchement quelle
+   * que soit la hauteur de la barre d'etat ; elle ne depasse jamais 25 % de la hauteur de la fenetre, le reste defile DANS l'enveloppe.
+   * AVEC UN AVIS (classe .avis) : comme sur petit ecran, seule la barre d'etat colle ; un avis n'est donc jamais dans une zone a defilement interne.
    */
   .collant { display: contents; }
   .etat { position: sticky; top: 0; background: #eef; border: 1px solid #99a; padding: .4rem .8rem; border-radius: .4rem; z-index: 2; font-weight: 600; }
@@ -552,11 +557,11 @@
   .ligne output { font-size: 1.6rem; font-variant-numeric: tabular-nums; min-width: 5rem; }
   .validation { margin-top: 2rem; border-top: 3px solid #99a; }
   @media (min-width: 48rem) and (min-height: 42rem) {
-    .collant { display: block; position: sticky; top: 0; z-index: 2; max-height: 25vh; overflow-y: auto; background: Canvas; }
-    .etat { position: static; }
-    /* les trois chronometres sur une ligne pour tenir dans 25 % de la hauteur ; la note et les avis passent dessous, pleine largeur */
-    .chronos { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-    .chronos .ligne { flex: 1 1 18rem; }
-    .chronos > :not(.ligne) { flex: 1 1 100%; }
+    .collant:not(.avis) { display: block; position: sticky; top: 0; z-index: 2; max-height: 25vh; overflow-y: auto; background: Canvas; }
+    .collant:not(.avis) .etat { position: static; }
+    /* les trois chronometres sur une ligne pour tenir dans 25 % de la hauteur ; la note passe dessous, pleine largeur */
+    .collant:not(.avis) .chronos { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+    .collant:not(.avis) .chronos .ligne { flex: 1 1 18rem; }
+    .collant:not(.avis) .chronos > :not(.ligne) { flex: 1 1 100%; }
   }
 </style>
