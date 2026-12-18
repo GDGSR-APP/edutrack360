@@ -12,7 +12,7 @@
 
 <svelte:head><title>Fiche d'observation — EduTrack360</title></svelte:head>
 
-<main>
+<div class="page">
   <p><a href={resolve("/observations")}>← Observations</a></p>
   <h1>{o.enseignant ?? "Enseignant"} · {o.discipline} · {o.classe ?? "—"}</h1>
   <p class="note">
@@ -58,10 +58,10 @@
   {#key `${o.id}:${o.revision}:${o.statut}`}
     <EditeurFiche {o} referentiel={data.referentiel} userId={data.userId} editable={data.mienne && o.statut === "brouillon"} />
   {/key}
-</main>
+</div>
 
 <style>
-  main { font-family: system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 0 1rem 4rem; }
+  .page { font-family: system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 0 1rem 4rem; }
   .note { color: #555; }
   .badge { background: #fff3cd; border: 1px solid #c90; border-radius: .3rem; padding: 0 .35rem; font-size: .85rem; }
   .erreur { border: 3px solid #a00; background: #fdeaea; padding: .6rem 1rem; border-radius: .5rem; }

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import EnTete from "#lib/EnTete.svelte";
   import MenuTheme from "#lib/MenuTheme.svelte";
   import logo from "#lib/assets/logo-gdgsr.png";
   let { data } = $props();
@@ -19,7 +18,6 @@
 <svelte:head><title>{data.connecte ? "Accueil" : "Connexion"} — EduTrack360</title></svelte:head>
 
 {#if !data.connecte}
-  <a class="evitement" href="#contenu">Aller au contenu</a>
   <div class="connexion">
     <!-- Menu de theme : en haut a droite de la page, au-dessus de la moitie droite, hors de la carte. -->
     <div class="coin-theme"><MenuTheme courant={data.theme} retour={data.retour} /></div>
@@ -35,7 +33,7 @@
       </div>
     </header>
 
-    <main id="contenu" class="zone-carte">
+    <div class="zone-carte">
       <div class="carte">
         {#if data.environnement}<p class="env et-label-md" data-testid="environnement">{data.environnement}</p>{/if}
         <h2 class="et-headline-md">Connexion</h2>
@@ -44,12 +42,10 @@
         <form method="POST" action="?/login"><button type="submit" class="bouton et-label-lg">Se connecter avec Google Workspace</button></form>
         <p class="note et-body-md"><span>Accès réservé au personnel autorisé.</span>{#if data.donneesFictives}<span class="fictives">Données fictives en développement.</span>{/if}</p>
       </div>
-    </main>
+    </div>
   </div>
 {:else}
-  <EnTete email={data.email} connecte={true} environnement={data.environnement} theme={data.theme} retour={data.retour} />
-
-  <main id="contenu" class="accueil">
+  <div class="accueil">
     <h1 class="et-headline-lg">Accueil</h1>
 
     <section class="carte perimetre" aria-labelledby="titre-perimetre">
@@ -86,7 +82,7 @@
         {/each}
       </ul>
     </section>
-  </main>
+  </div>
 {/if}
 
 <style>

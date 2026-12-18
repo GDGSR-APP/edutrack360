@@ -26,9 +26,7 @@ Se déconnecter quand même ?`)) {
   }
 </script>
 
-<!-- Lien d'evitement : premier arret de Tab, visible seulement au focus (voir base.css). Les <main> des pages portent id="contenu". -->
-<a class="evitement" href="#contenu">Aller au contenu</a>
-
+<!-- Le lien d'evitement et le <main id="contenu"> sont poses UNE fois par le layout racine (ADR 0009). Cet en-tete n'est PAS collant. -->
 <!-- Le nom de l'application n'est PAS un titre : le titre de la page est son <h1>. -->
 <header class="entete">
   <div class="marque">
