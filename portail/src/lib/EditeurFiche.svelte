@@ -370,6 +370,8 @@
 {/snippet}
 
 <section class="editeur" data-testid="editeur">
+  <!-- Enveloppe collante UNIQUE (ordre du balisage inchange) : etat, avis eventuels, chronometres. Aucun decalage code en dur entre les blocs. -->
+  <div class="collant">
   <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement">{statutAutosave}</div>
 
   {#if copieProposee}
@@ -422,6 +424,7 @@
       <button type="button" class="lien" data-testid="declencher-releve" onclick={() => allerAuReleve(prochainReleveVide(etat.engages))}>Déclencher un relevé d'engagement</button>
     </section>
   {/if}
+  </div>
 
   <fieldset disabled={!editable || bloque} class="corps">
     <h2>La séance</h2>
@@ -500,6 +503,13 @@
 
 <style>
   .editeur { margin-top: 1rem; }
+  /*
+   * Blocs collants. PETIT ECRAN (largeur < 48rem) OU FAIBLE HAUTEUR (hauteur < 42rem), zoom a 200 % compris : seule la barre d'etat est collante
+   * (top: 0) ; `display: contents` rend l'enveloppe transparente pour que la barre colle a la section entiere, et les chronometres defilent.
+   * GRAND ECRAN : l'enveloppe entiere est collante, les deux blocs sont dans le meme flux, donc jamais d'espace ni de chevauchement quelle que soit
+   * la hauteur de la barre d'etat ; elle ne depasse jamais 25 % de la hauteur de la fenetre, le reste defile DANS l'enveloppe (rien n'est masque).
+   */
+  .collant { display: contents; }
   .etat { position: sticky; top: 0; background: #eef; border: 1px solid #99a; padding: .4rem .8rem; border-radius: .4rem; z-index: 2; font-weight: 600; }
   .etat.alerte { background: #fdeaea; border-color: #a00; }
   .corps { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -536,9 +546,17 @@
   .ok { border: 2px solid #272; background: #eafbea; padding: .5rem 1rem; border-radius: .5rem; }
   .grand { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.05rem; }
   .lien { background: none; border: 0; color: #036; text-decoration: underline; cursor: pointer; }
-  .chronos { position: sticky; top: 3rem; background: #fff; border: 2px solid #99a; border-radius: .5rem; padding: .5rem 1rem; margin: .8rem 0; z-index: 1; }
+  .chronos { background: #fff; border: 2px solid #99a; border-radius: .5rem; padding: .5rem 1rem; margin: .8rem 0; }
   .ligne { display: flex; align-items: center; gap: 1rem; margin: .3rem 0; }
   .ligne b { min-width: 7rem; }
   .ligne output { font-size: 1.6rem; font-variant-numeric: tabular-nums; min-width: 5rem; }
   .validation { margin-top: 2rem; border-top: 3px solid #99a; }
+  @media (min-width: 48rem) and (min-height: 42rem) {
+    .collant { display: block; position: sticky; top: 0; z-index: 2; max-height: 25vh; overflow-y: auto; background: Canvas; }
+    .etat { position: static; }
+    /* les trois chronometres sur une ligne pour tenir dans 25 % de la hauteur ; la note et les avis passent dessous, pleine largeur */
+    .chronos { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+    .chronos .ligne { flex: 1 1 18rem; }
+    .chronos > :not(.ligne) { flex: 1 1 100%; }
+  }
 </style>
