@@ -1,6 +1,6 @@
 # ADR 0009 - En-tete et structure commune dans le layout racine, page d'erreur commune
 
-**Statut** : Propose (a passer a Accepte par le directeur de projet). Complete l'ADR 0008 (base de style, themes, accueil par modules) ;
+**Statut** : Accepte (decision du directeur de projet, 18/12/2026). Complete l'ADR 0008 (base de style, themes, accueil par modules) ;
 ses decisions restent en vigueur.
 
 ## Contexte
