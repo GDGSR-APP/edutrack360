@@ -41,6 +41,8 @@ et l'accueil dataient de la phase de demarrage (style en ligne, couleurs en dur)
 - Les pages `/observations/[id]` et `/admin/import` gardent leurs couleurs en dur et le theme clair ; leur migration vers les jetons est a faire,
   puis leur ajout a `PAGES_THEMEES`.
 - La future CSP (`default-src 'self'`, ADR 0006) reste a ecrire ; cette decision n'ajoute aucun script en ligne.
+- Le theme est reapplique a chaque navigation cote client : le layout racine repose `data-theme` sur `<html>` par `themeEffectif` (`theme.ts`), a partir
+  du choix fourni par le load serveur racine (le cookie est HttpOnly). Le serveur reste seul a poser l'attribut au premier rendu ; aucun script en ligne.
 
 ## Non decide
 

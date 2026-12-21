@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { clesAPurger } from "#src/observation/brouillon-local.ts";
+  import { page } from "$app/state";
   import EnTete from "#lib/EnTete.svelte";
+  import { themeEffectif } from "#lib/theme.ts";
 
   /*
    * Jetons visuels (ADR 0006) et polices AUTO-HEBERGEES, chargés ici UNE SEULE FOIS pour toutes les pages. Aucune ressource externe :
@@ -19,6 +21,20 @@
   import "@fontsource/source-code-pro/latin-700.css";
 
   let { data, children } = $props();
+
+  /*
+   * Theme a chaque navigation COTE CLIENT. Le serveur pose `data-theme` sur <html> au chargement complet seulement (hooks.server.ts) : une
+   * navigation SvelteKit ne rejoue pas ce rendu, l'attribut resterait celui de la page de depart (fiche en sombre, liste en clair...).
+   * La regle est celle du serveur, par la MEME fonction (theme.ts) ; le choix (cookie HttpOnly, illisible ici) arrive par data.theme
+   * (+layout.server.ts). Code du bundle : aucun script en ligne. Au chargement complet l'effet repose la valeur que le serveur a deja posee.
+   * $effect.pre : l'attribut change avant la mise a jour du DOM de la nouvelle page, sans image intermediaire au mauvais theme.
+   */
+  $effect.pre(() => {
+    const theme = themeEffectif(data.theme === "system" ? null : data.theme, page.route.id);
+    const racine = document.documentElement;
+    if (theme) racine.setAttribute("data-theme", theme);
+    else racine.removeAttribute("data-theme");
+  });
 
   /*
    * Des qu'un compte est connecte, le navigateur efface tout ce que l'application avait garde pour un AUTRE compte (copies de
