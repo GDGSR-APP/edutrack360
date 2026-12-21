@@ -32,7 +32,7 @@
 
 <svelte:head><title>Observations — EduTrack360</title></svelte:head>
 
-<div class="page et-body-lg">
+<div class="conteneur-page page et-body-lg">
   <p><a class="lien" href={resolve("/")}>← Accueil</a></p>
   <h1 class="et-headline-lg">Observations</h1>
 
@@ -98,12 +98,8 @@
 
 <style>
   /* Aucune couleur ni dimension en dur : tout vient des jetons --et-* (portail/src/lib/styles/tokens.css). */
-  .page {
-    box-sizing: border-box;
-    color: var(--et-on-background);
-    /* contenu centre, plafonne a --et-content-max, marge de page au minimum */
-    padding: var(--et-space-xl) max(var(--et-space-page-margin), calc((100% - var(--et-content-max)) / 2)) var(--et-space-section);
-  }
+  /* Largeur et marges laterales : classe commune .conteneur-page (base.css) ; ici seulement l'espacement vertical. */
+  .page { color: var(--et-on-background); padding-block: var(--et-space-xl) var(--et-space-section); }
   h1, h2 { margin: var(--et-space-xl) 0 var(--et-space-md); color: var(--et-primary); }
   h1 { margin-block-start: var(--et-space-sm); color: var(--et-primary); }
 
@@ -141,9 +137,11 @@
     padding: var(--et-space-xl);
     margin-block-end: var(--et-space-xl);
   }
-  .creation { max-inline-size: calc(var(--et-content-max) / 2); }
   .creation h2 { margin-block-start: 0; }
-  form { display: grid; gap: var(--et-space-lg); }
+  /* Formulaire sur toute la largeur du conteneur : champs en colonnes (autant que la largeur le permet, au moins --et-content-max / 5 chacune),
+     UNE colonne sur petit ecran. Le mode de saisie et le bouton occupent toute la ligne. Aucun point de rupture : la grille s'adapte seule. */
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--et-content-max) / 5)), 1fr)); gap: var(--et-space-lg); }
+  form fieldset, form .bouton { grid-column: 1 / -1; }
   label { display: block; color: var(--et-on-surface); }
 
   /* Champs : bordure --et-outline (jamais outline-variant, qui delimite mal), hauteur de saisie 48 px. */
