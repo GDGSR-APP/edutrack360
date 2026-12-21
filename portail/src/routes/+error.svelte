@@ -20,14 +20,14 @@
 <svelte:head><title>{contenu.titre} — EduTrack360</title></svelte:head>
 
 <!-- L'en-tete (quand une session existe), le lien d'evitement et le conteneur principal viennent du layout racine. -->
-<div class="erreur-page">
+<div class="conteneur-page erreur-page">
   <h1 class="et-headline-lg">{contenu.titre}</h1>
   <p class="et-body-lg" data-testid="message-erreur">{contenu.message}</p>
   <p><a href={resolve("/")}>Retour à l'accueil</a></p>
 </div>
 
 <style>
-  .erreur-page { box-sizing: border-box; max-inline-size: var(--et-content-max); padding: var(--et-space-2xl) var(--et-space-page-margin); }
+  .erreur-page { padding-block: var(--et-space-2xl); }
   h1 { margin: 0 0 var(--et-space-md); color: var(--et-primary); }
   p { margin: 0 0 var(--et-space-lg); }
 </style>

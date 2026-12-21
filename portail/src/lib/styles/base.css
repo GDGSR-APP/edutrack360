@@ -22,6 +22,19 @@ a:hover {
   color: var(--et-primary-container);
 }
 
+/* Conteneur de page commun (lot 1) : UNE classe, UN jeton de largeur (--et-content-max) et UNE marge laterale de page (--et-space-page-margin).
+   L'en-tete (EnTete.svelte) et le contenu des pages la portent tous : le bord gauche du logo et celui du contenu coincident.
+   Le contenu mesure --et-content-max au plus ; la marge s'ajoute de chaque cote (border-box). Centre par marges automatiques.
+   INTERDIT ici, et sur tout ancetre (html, body, main) : overflow, transform, filter, contain. Ils casseraient les blocs
+   collants de la fiche en direct (EditeurFiche, lot S). Verrou : tests/portail/conteneur-page.test.js. */
+.conteneur-page {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: calc(var(--et-content-max) + 2 * var(--et-space-page-margin));
+  margin-inline: auto;
+  padding-inline: var(--et-space-page-margin);
+}
+
 /* Boutons natifs : secondaire par defaut (contour plein et net, jamais outline-variant), cible tactile de 44 px.
    Le bouton principal est pose par les pages (var(--et-gradient-primary)). */
 button {

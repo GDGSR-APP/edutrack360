@@ -77,7 +77,7 @@
   --et-touch-field-max: 64px;
   --et-row-height: 40px;    /* lignes de tableau dense */
   --et-topbar-height: 56px;
-  --et-content-max: 1360px;
+  --et-content-max: 87.5rem; /* largeur maximale du CONTENU (1400 px a 16 px/rem) : seule definition, utilisee par .conteneur-page (base.css) */
   --et-font-title: "Schibsted Grotesk", system-ui, sans-serif;
   --et-font-body: "PT Sans", system-ui, sans-serif;
   --et-font-mono: "Source Code Pro", ui-monospace, monospace;
