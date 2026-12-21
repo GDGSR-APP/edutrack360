@@ -29,6 +29,8 @@ Se déconnecter quand même ?`)) {
 <!-- Le lien d'evitement et le <main id="contenu"> sont poses UNE fois par le layout racine (ADR 0009). Cet en-tete n'est PAS collant. -->
 <!-- Le nom de l'application n'est PAS un titre : le titre de la page est son <h1>. -->
 <header class="entete">
+  <!-- Le fond occupe toute la largeur ; le contenu porte le conteneur commun (base.css), comme le contenu des pages : memes bords gauche et droit. -->
+  <div class="conteneur-page contenu-entete">
   <div class="marque">
     <span class="plaque"><img class="logo" src={logo} alt="GDGSR" /></span>
     <span class="nom et-title-md">EduTrack360</span>
@@ -41,25 +43,29 @@ Se déconnecter quand même ?`)) {
       <form method="POST" action="/?/logout" onsubmit={avantDeconnexion}><button type="submit" class="et-label-md">Se déconnecter</button></form>
     {/if}
   </div>
+  </div>
 </header>
 <div class="filet" aria-hidden="true"></div>
 
 <style>
   /* Aucune couleur ni dimension en dur : tout vient des jetons --et-* (portail/src/lib/styles/tokens.css). */
   .entete {
+    background: var(--et-surface-container-lowest);
+    color: var(--et-on-surface);
+  }
+  .contenu-entete {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--et-space-md) var(--et-space-xl);
-    padding: var(--et-space-md) max(var(--et-space-page-margin), calc((100% - var(--et-content-max)) / 2));
-    background: var(--et-surface-container-lowest);
-    color: var(--et-on-surface);
+    padding-block: var(--et-space-md);
   }
   .marque, .outils { display: flex; flex-wrap: wrap; align-items: center; gap: var(--et-space-md); }
 
   /* Le logo est bleu : il reste lisible sur sa plaque, y compris en theme sombre. 40 px de haut = 24 + 16 (deux jetons d'espacement). */
-  .plaque { display: inline-flex; padding: var(--et-space-xs) var(--et-space-sm); background: var(--et-logo-plaque); border-radius: var(--et-radius-field); }
+  /* La plaque deborde de sa propre marge interne vers la marge de page : c'est le LOGO (pas la plaque) qui s'aligne sur le bord du contenu. */
+  .plaque { display: inline-flex; padding: var(--et-space-xs) var(--et-space-sm); margin-inline-start: calc(var(--et-space-sm) * -1); background: var(--et-logo-plaque); border-radius: var(--et-radius-field); }
   .logo { display: block; block-size: calc(var(--et-space-xl) + var(--et-space-lg)); inline-size: auto; }
   .nom { color: var(--et-primary); }
 
