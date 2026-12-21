@@ -45,7 +45,7 @@
     </div>
   </div>
 {:else}
-  <div class="accueil">
+  <div class="conteneur-page accueil">
     <h1 class="et-headline-lg">Accueil</h1>
 
     <section class="carte perimetre" aria-labelledby="titre-perimetre">
@@ -147,10 +147,8 @@
   }
 
   /* ---------------------------------------------------------------- accueil */
-  .accueil {
-    box-sizing: border-box;
-    padding: var(--et-space-xl) max(var(--et-space-page-margin), calc((100% - var(--et-content-max)) / 2)) var(--et-space-section);
-  }
+  /* Largeur et marges laterales : classe commune .conteneur-page (base.css) ; ici seulement l'espacement vertical. */
+  .accueil { padding-block: var(--et-space-xl) var(--et-space-section); }
   .accueil h1, .accueil h2 { margin: var(--et-space-xl) 0 var(--et-space-md); color: var(--et-primary); }
   .accueil h1 { margin-block-start: var(--et-space-sm); }
   .perimetre h2 { margin-block-start: 0; }
