@@ -506,61 +506,66 @@
 </section>
 
 <style>
-  .editeur { margin-top: 1rem; }
+  .editeur { margin-top: var(--et-space-lg); }
   /*
    * Blocs collants. PETIT ECRAN (largeur < 48rem) OU FAIBLE HAUTEUR (hauteur < 42rem), zoom a 200 % compris : seule la barre d'etat est collante
    * (top: 0) ; `display: contents` rend l'enveloppe transparente pour que la barre colle a la section entiere, et les chronometres defilent.
    * GRAND ECRAN SANS AVIS : l'enveloppe entiere est collante, les deux blocs sont dans le meme flux, donc jamais d'espace ni de chevauchement quelle
    * que soit la hauteur de la barre d'etat ; elle ne depasse jamais 25 % de la hauteur de la fenetre, le reste defile DANS l'enveloppe.
    * AVEC UN AVIS (classe .avis) : comme sur petit ecran, seule la barre d'etat colle ; un avis n'est donc jamais dans une zone a defilement interne.
+   * Fonds collants OPAQUES (jetons en #RRGGBB, jamais de transparence) : l'enveloppe prend --et-background (le fond de la page, elle s'y fond), la
+   * barre d'etat --et-surface-container-high (ou --et-error-container en alerte), les chronometres --et-surface-container-lowest.
+   * Couleurs, tailles, espacements et traits : uniquement des jetons --et-* (tokens.css). Page forcee en clair tant que la route n'est pas dans PAGES_THEMEES.
    */
   .collant { display: contents; }
-  .etat { position: sticky; top: 0; background: #eef; border: 1px solid #99a; padding: .4rem .8rem; border-radius: .4rem; z-index: 2; font-weight: 600; }
-  .etat.alerte { background: #fdeaea; border-color: #a00; }
+  .etat { position: sticky; top: 0; background: var(--et-surface-container-high); color: var(--et-on-surface); border: var(--et-border-thin) solid var(--et-outline); padding: var(--et-space-sm) var(--et-space-lg); border-radius: var(--et-radius-field); z-index: 2; font-weight: 600; }
+  .etat.alerte { background: var(--et-error-container); color: var(--et-on-error-container); border-color: var(--et-error); }
   .corps { border: 0; padding: 0; margin: 0; min-width: 0; }
-  .champ { display: block; margin: .7rem 0; font-weight: 600; }
+  .champ { display: block; margin: var(--et-space-md) 0; font-weight: 600; }
   .champ span { display: block; }
-  .champ input[type="text"], textarea { display: block; width: 100%; box-sizing: border-box; font-size: 1.1rem; padding: .6rem; min-height: 3rem; }
-  fieldset.duree { border: 0; padding: 0; margin: .7rem 0; }
+  input[type="text"], textarea { color: var(--et-on-surface); background: var(--et-surface-bright); border: var(--et-border-thin) solid var(--et-outline); border-radius: var(--et-radius-field); font-family: inherit; }
+  input[type="text"]::placeholder, textarea::placeholder { color: var(--et-on-surface-variant); }
+  .champ input[type="text"], textarea { display: block; width: 100%; box-sizing: border-box; font-size: var(--et-text-lg); padding: var(--et-space-md); min-height: var(--et-touch-field); }
+  fieldset.duree { border: 0; padding: 0; margin: var(--et-space-md) 0; }
   fieldset.duree legend { font-weight: 600; }
-  fieldset.duree label { display: inline-block; margin-right: 1rem; font-weight: 400; }
-  fieldset.duree input { width: 5.5rem; font-size: 1.1rem; padding: .6rem; min-height: 3rem; }
-  .invalide { border: 2px solid #a00; background: #fff4f4; }
-  .erreur-champ { color: #a00; display: block; }
-  .groupe { border-top: 2px solid #ccd; margin-top: 1rem; }
-  .mesure { margin: .8rem 0; padding: .4rem .8rem; border-left: 4px solid #99a; }
-  .mesure h4 { margin: .2rem 0; }
-  .compteur { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-  .compteur input { width: 6rem; font-size: 1.2rem; text-align: center; padding: .5rem; min-height: 3rem; }
-  .compteur button, .oui-non button, .liste button { min-height: 3rem; min-width: 3rem; padding: 0 1rem; font-size: 1.1rem; }
-  .oui-non { display: flex; gap: .5rem; align-items: center; }
-  .sel { background: #cde; border: 2px solid #348; font-weight: 700; }
-  .liste { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
-  .opt { font-weight: 400; display: flex; gap: .5rem; align-items: center; min-height: 2.6rem; }
-  .opt input { width: 1.6rem; height: 1.6rem; }
-  .releves { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .5rem 1rem; align-items: start; }
-  .indic { border: 2px solid #bbb; border-radius: .5rem; padding: .5rem 1rem; margin: .8rem 0; }
-  .indic.crit { border-color: #c60; }
-  .niveaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem; }
-  .niv { text-align: left; min-height: 4rem; padding: .5rem; display: flex; flex-direction: column; gap: .2rem; font-size: .95rem; }
+  fieldset.duree label { display: inline-block; margin-right: var(--et-space-lg); font-weight: 400; }
+  fieldset.duree input { width: var(--et-field-narrow); font-size: var(--et-text-lg); padding: var(--et-space-md); min-height: var(--et-touch-field); }
+  input.invalide, textarea.invalide { border: var(--et-border-medium) solid var(--et-error); background: var(--et-error-container); color: var(--et-on-error-container); }
+  .erreur-champ { color: var(--et-error); display: block; }
+  .groupe { border-top: var(--et-border-medium) solid var(--et-outline-variant); margin-top: var(--et-space-lg); }
+  .mesure { margin: var(--et-space-md) 0; padding: var(--et-space-sm) var(--et-space-md); border-left: var(--et-border-thick) solid var(--et-outline); }
+  .mesure h4 { margin: var(--et-space-xs) 0; }
+  .compteur { display: flex; gap: var(--et-space-sm); align-items: center; flex-wrap: wrap; }
+  .compteur input { width: var(--et-field-narrow); font-size: var(--et-text-xl); text-align: center; padding: var(--et-space-sm); min-height: var(--et-touch-field); }
+  .compteur button, .oui-non button, .liste button { min-height: var(--et-touch-field); min-width: var(--et-touch-field); padding: 0 var(--et-space-lg); font-size: var(--et-text-lg); }
+  .oui-non { display: flex; gap: var(--et-space-sm); align-items: center; }
+  .sel { background: var(--et-secondary-container); color: var(--et-on-secondary-container); border: var(--et-border-thick) solid var(--et-primary); font-weight: 700; }
+  .liste { display: flex; flex-direction: column; gap: var(--et-space-xs); align-items: flex-start; }
+  .opt { font-weight: 400; display: flex; gap: var(--et-space-sm); align-items: center; min-height: var(--et-touch-min); }
+  .opt input { width: var(--et-check-size); height: var(--et-check-size); }
+  .releves { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--et-space-sm) var(--et-space-lg); align-items: start; }
+  .indic { border: var(--et-border-medium) solid var(--et-outline); border-radius: var(--et-radius-card); padding: var(--et-space-sm) var(--et-space-lg); margin: var(--et-space-md) 0; }
+  .indic.crit { border-color: var(--et-warning); border-width: var(--et-border-thick); }
+  .niveaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--et-space-sm); }
+  .niv { text-align: left; min-height: var(--et-touch-field-max); padding: var(--et-space-sm); display: flex; flex-direction: column; gap: var(--et-space-xs); font-size: var(--et-text-md); }
   .niv.no { justify-content: center; }
-  .badge { background: #fff3cd; border: 1px solid #c90; border-radius: .3rem; padding: 0 .35rem; font-size: .85rem; }
-  .note { color: #555; }
-  .arb { color: #860; }
-  .erreur { border: 3px solid #a00; background: #fdeaea; padding: .6rem 1rem; border-radius: .5rem; }
-  .ok { border: 2px solid #272; background: #eafbea; padding: .5rem 1rem; border-radius: .5rem; }
-  .grand { min-height: 3.2rem; padding: 0 1.2rem; font-size: 1.05rem; }
-  .lien { background: none; border: 0; color: #036; text-decoration: underline; cursor: pointer; }
-  .chronos { background: #fff; border: 2px solid #99a; border-radius: .5rem; padding: .5rem 1rem; margin: .8rem 0; }
-  .ligne { display: flex; align-items: center; gap: 1rem; margin: .3rem 0; }
-  .ligne b { min-width: 7rem; }
-  .ligne output { font-size: 1.6rem; font-variant-numeric: tabular-nums; min-width: 5rem; }
-  .validation { margin-top: 2rem; border-top: 3px solid #99a; }
+  .badge { background: var(--et-warning-container); color: var(--et-on-warning-container); border: var(--et-border-thin) solid var(--et-warning); border-radius: var(--et-radius-field); padding: 0 var(--et-space-xs); font-size: var(--et-text-sm); }
+  .note { color: var(--et-on-surface-variant); }
+  .arb { color: var(--et-warning); }
+  .erreur { border: var(--et-border-thick) solid var(--et-error); background: var(--et-error-container); color: var(--et-on-error-container); padding: var(--et-space-md) var(--et-space-lg); border-radius: var(--et-radius-card); }
+  .ok { border: var(--et-border-medium) solid var(--et-success); background: var(--et-success-container); color: var(--et-on-success-container); padding: var(--et-space-sm) var(--et-space-lg); border-radius: var(--et-radius-card); }
+  .grand { min-height: var(--et-touch-field); padding: 0 var(--et-space-xl); font-size: var(--et-text-lg); }
+  .lien { background: none; border: 0; color: var(--et-primary); text-decoration: underline; cursor: pointer; }
+  .chronos { background: var(--et-surface-container-lowest); color: var(--et-on-surface); border: var(--et-border-medium) solid var(--et-outline); border-radius: var(--et-radius-card); padding: var(--et-space-md) var(--et-space-lg); margin: var(--et-space-md) 0; }
+  .ligne { display: flex; align-items: center; gap: var(--et-space-lg); margin: var(--et-space-xs) 0; }
+  .ligne b { min-width: var(--et-label-min); }
+  .ligne output { font-size: var(--et-text-2xl); font-variant-numeric: tabular-nums; min-width: var(--et-value-min); }
+  .validation { margin-top: var(--et-space-2xl); border-top: var(--et-border-thick) solid var(--et-outline); }
   @media (min-width: 48rem) and (min-height: 42rem) {
-    .collant:not(.avis) { display: block; position: sticky; top: 0; z-index: 2; max-height: 25vh; overflow-y: auto; background: Canvas; }
+    .collant:not(.avis) { display: block; position: sticky; top: 0; z-index: 2; max-height: 25vh; overflow-y: auto; background: var(--et-background); }
     .collant:not(.avis) .etat { position: static; }
     /* les trois chronometres sur une ligne pour tenir dans 25 % de la hauteur ; la note passe dessous, pleine largeur */
-    .collant:not(.avis) .chronos { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+    .collant:not(.avis) .chronos { display: flex; flex-wrap: wrap; gap: 0 var(--et-space-xl); }
     .collant:not(.avis) .chronos .ligne { flex: 1 1 18rem; }
     .collant:not(.avis) .chronos > :not(.ligne) { flex: 1 1 100%; }
   }

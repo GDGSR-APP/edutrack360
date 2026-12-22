@@ -78,6 +78,20 @@
   --et-row-height: 40px;    /* lignes de tableau dense */
   --et-topbar-height: 56px;
   --et-content-max: 87.5rem; /* largeur maximale du CONTENU (1400 px a 16 px/rem) : seule definition, utilisee par .conteneur-page (base.css) */
+  /* Epaisseurs de trait, echelle de texte et dimensions de controle (EditeurFiche, lot 2). Valeurs identiques dans les deux themes :
+     seules les COULEURS changent avec le theme, ces jetons restent donc dans :root (les blocs sombres les heritent). */
+  --et-border-thin: 1px;
+  --et-border-medium: 2px;
+  --et-border-thick: 4px;
+  --et-text-sm: 0.875rem;
+  --et-text-md: 1rem;
+  --et-text-lg: 1.125rem;
+  --et-text-xl: 1.25rem;
+  --et-text-2xl: 1.5rem;     /* valeur d'un chronometre */
+  --et-check-size: 1.5rem;   /* case a cocher */
+  --et-field-narrow: 6rem;   /* champ numerique court (compteur, minutes, secondes) */
+  --et-label-min: 7rem;      /* libelle de chronometre */
+  --et-value-min: 5rem;      /* valeur de chronometre */
   --et-font-title: "Schibsted Grotesk", system-ui, sans-serif;
   --et-font-body: "PT Sans", system-ui, sans-serif;
   --et-font-mono: "Source Code Pro", ui-monospace, monospace;
