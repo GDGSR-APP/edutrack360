@@ -11,8 +11,8 @@
  * L'utilitaire de contraste (luminance WCAG) est le MEME calcul que tests/portail/contrastes-jetons.test.js ; ce fichier-la n'exporte rien et ne doit pas
  * etre modifie, d'ou la copie, verifiee par des temoins (noir sur blanc : 21:1 ; memes valeurs que le test des jetons).
  *
- * NON TESTE : le rendu visuel reel (aucun navigateur ici) et le theme sombre de la fiche : la route /observations/[id] reste hors de PAGES_THEMEES,
- * donc forcee en clair ; les contrastes sombres sont mesures sur les jetons, pas sur un ecran.
+ * NON TESTE : le rendu visuel reel (aucun navigateur ici) et le theme sombre de la fiche : la route /observations/[id] a ete ajoutee a PAGES_THEMEES (lot 5a),
+ * mais ce test ne la rend pas en sombre ; les contrastes sombres sont mesures sur les jetons, pas sur un ecran.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";

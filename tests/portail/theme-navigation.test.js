@@ -21,7 +21,7 @@ const SRC = join(PORTAIL, "src");
 
 describe("themeEffectif : matrice route x choix", () => {
   const themee = PAGES_THEMEES[0];
-  const nonThemee = "/observations/[id]";
+  const nonThemee = "/admin/import";
   it("temoin : la route « themee » l'est bien, l'autre non", () => {
     expect(PAGES_THEMEES).toContain(themee);
     expect(PAGES_THEMEES).not.toContain(nonThemee);
@@ -35,7 +35,7 @@ describe("themeEffectif : matrice route x choix", () => {
   });
   it("toutes les routes de la liste suivent le choix, aucune autre", () => {
     for (const r of PAGES_THEMEES) expect(themeEffectif("dark", r), r).toBe("dark");
-    for (const r of ["/admin/import", "/observations/[id]", "/theme", "/auth/callback"]) expect(themeEffectif("dark", r), r).toBe("light");
+    for (const r of ["/admin/import", "/theme", "/auth/callback"]) expect(themeEffectif("dark", r), r).toBe("light");
   });
 });
 
