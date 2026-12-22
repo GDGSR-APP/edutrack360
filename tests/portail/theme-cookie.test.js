@@ -27,7 +27,7 @@ describe("logique du theme (pure)", () => {
     expect(themeEffectif("dark", "/")).toBe("dark");
     expect(themeEffectif("dark", "/observations")).toBe("dark");
     expect(themeEffectif(null, "/observations")).toBeNull(); // Systeme
-    expect(themeEffectif("dark", "/observations/[id]")).toBe("light");
+    expect(themeEffectif("dark", "/observations/[id]")).toBe("dark"); // fiche migree (lot 5a)
     expect(themeEffectif("dark", "/admin/import")).toBe("light");
     expect(themeEffectif("dark", null)).toBe("light"); // page d'erreur
     expect(themeEffectif(null, "/admin/import")).toBe("light");

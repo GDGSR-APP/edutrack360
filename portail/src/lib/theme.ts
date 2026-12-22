@@ -17,7 +17,7 @@ export const DUREE_COOKIE_THEME_S = 60 * 60 * 24 * 365;
  * (texte gris, fonds clairs...) : en theme sombre leur texte deviendrait illisible. Elles restent donc en theme CLAIR tant qu'elles ne sont pas
  * migrees ; l'ajout d'une route a cette liste est la derniere etape de sa migration.
  */
-export const PAGES_THEMEES: readonly string[] = ["/", "/observations"];
+export const PAGES_THEMEES: readonly string[] = ["/", "/observations", "/observations/[id]"];
 
 /** Valeur du cookie -> choix valide, ou null (absent ou inconnu = Systeme). Liste blanche : toute autre valeur est ignoree. */
 export function lireChoixTheme(valeur: unknown): ChoixTheme | null {
