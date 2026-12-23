@@ -4,16 +4,16 @@ Passation entre sessions. Mis a jour par l'agent au DERNIER commit de chaque tac
 
 ## Reprise en 5 lignes
 
-1. `main` est au commit `4d11732` ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
+1. `main` est au commit `4531b2a` (PR n° 24 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
 2. Les pages `/`, `/observations` et `/observations/[id]` suivent le theme (clair, sombre, Systeme) ; `/admin/import` et les pages d'erreur restent en clair.
-3. `EditeurFiche.svelte` est aux jetons `--et-*` mais n'a AUCUN test de comportement (sauvegarde, copie locale, chronometres, conflits).
-4. Prochaine tache suggeree : l'issue #13, tests de caracterisation de l'editeur (jsdom, comportement actuel fige, defauts compris).
+3. `EditeurFiche.svelte` est aux jetons `--et-*` et ses comportements sont figes par 84 tests de caracterisation en jsdom (`tests/portail/editeur/`), defauts connus compris.
+4. Prochaine tache suggeree : l'issue #14 (copie locale ecrasee a l'ouverture) ; son test « DEFAUT CONNU n°14 » est le premier a passer au comportement corrige.
 5. Une tache = une issue = une branche = une PR ; lire `AGENTS.md`, ce fichier, puis l'issue ; rien d'autre.
 
 ## Tâche en cours
 
-- Issue : aucune (mise en place du processus : AGENTS.md, HANDOFF.md, modeles GitHub, issues #13 a #23, tests statiques).
-- Branche : `docs/processus-agents`, creee depuis `main` (`4d11732`) ; PR non creee a ce stade.
+- Issue : #13 (tests de caracterisation de `EditeurFiche`, phase B).
+- Branche : `test/editeur-caracterisation`, creee depuis `main` (`4531b2a`) ; PR non creee (demande explicite requise).
 - Dernier commit : voir `git log -1` sur la branche (un fichier ne peut pas citer son propre hash).
 - CI : voir l'onglet Actions de la branche (workflows `CI` et `Secret scan`).
 
@@ -28,11 +28,16 @@ Pull requests fusionnees dans `main` :
 - n° 10 : theme reapplique a chaque navigation cote client (`themeEffectif` dans le layout racine).
 - n° 11 : lot 2, bloc `<style>` de `EditeurFiche` aux jetons (jetons de trait, d'echelle de texte, de dimension).
 - n° 12 : lot 5a, `/observations/[id]` ajoutee a `PAGES_THEMEES` ; la fiche suit le theme.
+- n° 24 : processus des agents (AGENTS.md, HANDOFF.md, modeles GitHub, issues #13 a #23).
+
+Sur la branche `test/editeur-caracterisation` (issue #13, PR non creee) : `jsdom` 29.1.1 (version exacte, `npm audit` inchange : 6 vulnerabilites avant et apres),
+configuration Vitest a deux projets (`unitaire` = tout l'existant, environnement node ; `editeur` = `tests/portail/editeur/**` en jsdom), doublures de
+`$app/forms` et `$app/navigation`, 84 tests (14 + 9 + 13 + 17 + 22 en comportement, 9 « DEFAUT CONNU »). Avant : 72 fichiers, 1447 tests ; apres : 78 fichiers, 1531 tests ; aucun test existant perdu ni modifie.
 
 ## Reste à faire
 
 Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
-1. #13 tests de caracterisation de `EditeurFiche` (phase B), puis #14 copie locale ecrasee a l'ouverture (perte de donnees).
+1. #14 copie locale ecrasee a l'ouverture (perte de donnees) : faire passer le test « DEFAUT CONNU n°14 » au comportement corrige.
 2. #15 lot 3 de l'editeur (etats, icones, avis), puis #18 defauts mineurs de l'editeur.
 3. #16 lot 4 : `/admin/import` aux jetons, puis ajout a `PAGES_THEMEES` en derniere etape ; #17 pages d'erreur et theme.
 4. Dettes : #19 triage de `npm audit`, #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
@@ -40,7 +45,7 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 ## Décisions en attente du directeur de projet
 
 - Regle de protection de `main` sur GitHub (a activer par le directeur de projet ; ne pas la configurer).
-- Phase B des tests de l'editeur : valider jsdom 29.1.1 (pas la 31, exigeante sur la version de Node) et la configuration Vitest dediee.
+- Fusion de la branche `test/editeur-caracterisation` (issue #13) : relecture et PR a demander.
 - Matrice des roles non signee : la table `VISIBILITE` des modules d'accueil reste PROVISOIRE.
 - Role `admin_fonctionnel_central` : arbitrage en attente sur l'acces aux fiches (ADR 0008).
 - ADR 0010 : chiffres des exigences non fonctionnelles (utilisateurs, pointes, temps de reponse, RPO/RTO) a renseigner.
@@ -51,6 +56,12 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 - Session forgee : uniquement sur le portail de developpement, compte fictif, apres annonce ET accord explicite du directeur de projet pour
   chaque usage (`docs/dev/regle-sessions-forgees.md`) ; jamais en production ; ne jamais lire ni afficher le secret de session.
 - `EditeurFiche` : l'enveloppe collante, la limite de 25vh et les avis hors zone a defilement sont verrouilles par des tests ; ne pas les toucher sans issue.
+- Tests de l'editeur : `npx vitest run --project editeur` (jsdom, ~12 s). Chaque fichier porte `// @vitest-environment jsdom` ; ne pas mettre jsdom dans le projet `unitaire`.
+  Les doublures (`tests/portail/editeur/doublures/`) remplacent `$app/forms` (vrai decodeur `devalue` du portail) et `$app/navigation`. Le projet `editeur` a besoin
+  du plugin Svelte du portail (`npm ci --prefix portail`) ; sans lui, la configuration se charge quand meme (job `tests/deny + tests/auth`) et ces tests echoueraient bruyamment.
+- Un test « DEFAUT CONNU n°X » decrit le comportement ACTUEL ; le commentaire « A LA CORRECTION » indique l'assertion a inverser. Ne pas l'affaiblir : le reecrire.
+- `fileParallelism: false` est pose a la racine ET dans chaque projet : les fichiers s'executent un par un (mesure : 0 chevauchement avant et apres). L'ordre des fichiers varie d'un lancement a l'autre avec le cache de Vitest (observe entre deux lancements de la configuration actuelle) : ne jamais en dependre ; les tests editeur ne touchent a aucune base.
+- CI : les tests de l'editeur tournent dans le job `portail-csrf-production` (`npx vitest run tests/portail`, Node 24 seulement) ; la matrice Node 22.14.0 ne lance que `tests/deny tests/auth`. Le projet `editeur` a aussi ete execute en local sous Node 22.14.0 (84 tests verts).
 - Aucun `overflow`, `transform`, `filter` ni `contain` sur `html`, `body`, `main` ni le conteneur de page (cela casse les blocs collants).
 - Une route n'entre dans `PAGES_THEMEES` qu'en derniere etape de sa migration aux jetons ; aucune couleur litterale dans une route themee.
 - `npm run db:test:down` efface les volumes : apres, rejouer les etapes de `.github/workflows/ci.yml` avant les tests.
