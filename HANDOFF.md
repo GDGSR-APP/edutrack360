@@ -60,7 +60,8 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
   Les doublures (`tests/portail/editeur/doublures/`) remplacent `$app/forms` (vrai decodeur `devalue` du portail) et `$app/navigation`. Le projet `editeur` a besoin
   du plugin Svelte du portail (`npm ci --prefix portail`) ; sans lui, la configuration se charge quand meme (job `tests/deny + tests/auth`) et ces tests echoueraient bruyamment.
 - Un test « DEFAUT CONNU n°X » decrit le comportement ACTUEL ; le commentaire « A LA CORRECTION » indique l'assertion a inverser. Ne pas l'affaiblir : le reecrire.
-- Vitest ordonne les fichiers d'apres un cache de durees : l'ordre n'est pas stable d'un lancement a l'autre (meme avant cette tache) ; `fileParallelism: false` (racine ET projets) garantit seulement l'execution fichier par fichier.
+- `fileParallelism: false` est pose a la racine ET dans chaque projet : les fichiers s'executent un par un (mesure : 0 chevauchement avant et apres). L'ordre des fichiers varie d'un lancement a l'autre avec le cache de Vitest (observe entre deux lancements de la configuration actuelle) : ne jamais en dependre ; les tests editeur ne touchent a aucune base.
+- CI : les tests de l'editeur tournent dans le job `portail-csrf-production` (`npx vitest run tests/portail`, Node 24 seulement) ; la matrice Node 22.14.0 ne lance que `tests/deny tests/auth`. Le projet `editeur` a aussi ete execute en local sous Node 22.14.0 (84 tests verts).
 - Aucun `overflow`, `transform`, `filter` ni `contain` sur `html`, `body`, `main` ni le conteneur de page (cela casse les blocs collants).
 - Une route n'entre dans `PAGES_THEMEES` qu'en derniere etape de sa migration aux jetons ; aucune couleur litterale dans une route themee.
 - `npm run db:test:down` efface les volumes : apres, rejouer les etapes de `.github/workflows/ci.yml` avant les tests.
