@@ -48,7 +48,8 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 ## Pièges et interdits
 
 - Jamais de donnee reelle, de secret ni de contenu de gouvernance dans le depot, les issues ou les PR.
-- Ne jamais forger de session ; la verification d'interface est faite a l'oeil par le directeur de projet.
+- Session forgee : uniquement sur le portail de developpement, compte fictif, apres annonce ET accord explicite du directeur de projet pour
+  chaque usage (`docs/dev/regle-sessions-forgees.md`) ; jamais en production ; ne jamais lire ni afficher le secret de session.
 - `EditeurFiche` : l'enveloppe collante, la limite de 25vh et les avis hors zone a defilement sont verrouilles par des tests ; ne pas les toucher sans issue.
 - Aucun `overflow`, `transform`, `filter` ni `contain` sur `html`, `body`, `main` ni le conteneur de page (cela casse les blocs collants).
 - Une route n'entre dans `PAGES_THEMEES` qu'en derniere etape de sa migration aux jetons ; aucune couleur litterale dans une route themee.
