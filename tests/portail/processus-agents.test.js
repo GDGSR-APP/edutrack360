@@ -9,7 +9,7 @@
  * NON TESTE : le contenu juste de HANDOFF.md (etat reel du projet) ; c'est une revue humaine.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const RACINE = process.cwd();
@@ -44,8 +44,16 @@ describe("AGENTS.md et CLAUDE.md", () => {
     expect(AGENTS).toMatch(/Jamais de commit direct sur `main`/);
     expect(AGENTS).toMatch(/Definition de termine/);
     expect(AGENTS).toMatch(/DEUX themes/);
-    expect(AGENTS).toMatch(/ne forge JAMAIS de session/);
     expect(AGENTS).toMatch(/DERNIER commit de la tache/);
+  });
+  it("session forgee : AGENTS.md renvoie au document de regle (qui existe) et reprend ses conditions ; l'ancienne interdiction absolue a disparu", () => {
+    expect(AGENTS).toContain("docs/dev/regle-sessions-forgees.md");
+    expect(existsSync(join(RACINE, "docs", "dev", "regle-sessions-forgees.md"))).toBe(true);
+    for (const motif of [/Session forgee/, /portail de DEVELOPPEMENT/, /compte FICTIF/, /annonce/, /accord explicite du directeur de projet pour CHAQUE usage/, /Jamais en production/, /Ne jamais lire ni afficher le secret de session/])
+      expect(AGENTS, String(motif)).toMatch(motif);
+    expect(AGENTS).not.toMatch(/ne forge JAMAIS de session|jamais forger/i);
+    expect(HANDOFF).toContain("docs/dev/regle-sessions-forgees.md");
+    expect(HANDOFF).not.toMatch(/ne jamais forger de session/i);
   });
   it("les trois controles citent des scripts npm qui EXISTENT dans package.json (pas de pnpm)", () => {
     const commandes = { lint: "npm run lint", typecheck: "npm run typecheck", "typecheck:portail": "npm run typecheck:portail", test: "npm test" };
