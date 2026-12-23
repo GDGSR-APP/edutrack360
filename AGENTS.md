@@ -27,7 +27,7 @@ Le resultat des trois est dans le rapport. La CI rejoue lint, types et tests sur
 
 - Le besoin et les criteres d'acceptation de l'issue sont satisfaits ; les trois controles sont verts ; la CI est verte.
 - Tache d'interface : verification A L'OEIL par le directeur de projet, dans les DEUX themes. L'agent fournit la procedure en 5 etapes
-  maximum et ne forge JAMAIS de session (`docs/dev/regle-sessions-forgees.md`).
+  maximum (session forgee : voir la section « Session forgee »).
 - `HANDOFF.md` est mis a jour au DERNIER commit de la tache.
 - Ce qui n'a pas pu etre execute ou verifie est declare explicitement.
 
@@ -45,6 +45,13 @@ gouvernance (direction generale, DPO, texte de loi). La gouvernance vit dans le 
 - Lancer `gh auth status` avant tout push ; si le compte actif n'est pas GDGSR-APP, s'arreter et le dire (le changement de compte est fait par l'humain).
 - En cas de 403 au push : s'arreter et demander. Ne jamais lire, extraire ni utiliser le jeton d'un autre compte, meme une seule fois.
 - Aucune autre session d'agent ne doit etre active dans le meme dossier.
+
+## Session forgee
+
+- Uniquement sur le portail de DEVELOPPEMENT (`infra/dev`, `PORTAIL_ORIGIN` en `localhost`), avec le compte FICTIF, selon
+  `docs/dev/regle-sessions-forgees.md`, apres annonce (compte vise) ET accord explicite du directeur de projet pour CHAQUE usage.
+  Jamais en production, quelle qu'en soit la raison.
+- Ne jamais lire ni afficher le secret de session. Un cookie forge n'est conserve ni dans le depot ni dans une note.
 
 ## Quatre regles non negociables
 
