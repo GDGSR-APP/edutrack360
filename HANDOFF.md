@@ -30,16 +30,10 @@ Pull requests fusionnees dans `main` :
 - n° 12 : lot 5a, `/observations/[id]` ajoutee a `PAGES_THEMEES` ; la fiche suit le theme.
 - n° 24 : processus des agents (AGENTS.md, HANDOFF.md, modeles GitHub, issues #13 a #23).
 
-Sur la branche `test/editeur-caracterisation` (issue #13, PR non creee) : `jsdom` 29.1.1 (version exacte, `npm audit` inchange : 6 vulnerabilites avant et apres),
-configuration Vitest a deux projets (`unitaire` = tout l'existant, environnement node ; `editeur` = `tests/portail/editeur/**` en jsdom), doublures de
-`$app/forms` et `$app/navigation`, 84 tests (14 + 9 + 13 + 17 + 22 en comportement, 9 « DEFAUT CONNU »). Avant : 72 fichiers, 1447 tests ; apres : 78 fichiers, 1531 tests ; aucun test existant perdu ni modifie.
+- n° 26 : tests de caracterisation de l'editeur (issue #13) : `jsdom` 29.1.1, projets Vitest `unitaire` et `editeur`, doublures de `$app/*`, 84 tests (1447 -> 1531 au total).
 
-Sur la branche `fix/editeur-copie-locale` (issue #14, PR non creee) : option B arbitree par le directeur de projet. A l'ouverture, tant qu'une copie locale est
-proposee, le report des chronometres dans la fiche est differe ; il se fait juste apres « Reprendre » ou « Abandonner » (`reprendreCopie`, `abandonnerCopie`) ; un chronometre
-arrete et deja touche l'emporte sur la duree de la copie (les chronometres sont ecrits a chaque geste, en meme temps que la copie, jamais plus anciens qu'elle). Sans copie, rien ne change :
-« Non enregistré » a l'ouverture n'apparait que si une duree locale differe de celle du serveur (`p === dernierPatch`). Tests : 96 (84 + 12), dont 2 « DEFAUT CONNU n°14 » inverses et
-`chronometres-copie-locale.test.js`. Reste : issue #27 (un geste pendant que la banniere est affichee reecrit la copie), fige par 2 tests « DEFAUT CONNU n°27 » ; lien avec #18 (c) : les chronometres
-locaux sans date peuvent encore ecraser des durees plus recentes du serveur (autre appareil).
+Branche `fix/editeur-copie-locale` (issue #14, PR non creee ; option B) : a l'ouverture, le report des chronometres est differe tant qu'une copie est proposee, puis fait apres « Reprendre » ou « Abandonner »
+(le chronometre arrete et touche l'emporte sur la copie). Sans copie, « Non enregistré » n'apparait que si une duree locale differe du serveur. 96 tests. Reste : #27 (geste pendant la banniere, fige par 2 tests « DEFAUT CONNU n°27 ») ; lien avec #18 (c) : chronometres sans date.
 
 ## Reste à faire
 
