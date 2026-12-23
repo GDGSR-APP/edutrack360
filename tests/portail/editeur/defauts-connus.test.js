@@ -118,16 +118,21 @@ describe("DEFAUT CONNU n°18 (issue #18) : defauts mineurs", () => {
     // A LA CORRECTION (issue #18, si retenue) : le rappel masque doit revenir apres un delai, sans rechargement.
   });
 
-  it("DEFAUT CONNU n°18 (c) : un chronometre local de la veille n'expire jamais et ECRASE la duree du serveur", () => {
-    const veille = new Date(new Date(MAINTENANT).getTime() - 2 * 24 * 3600 * 1000);
-    vi.setSystemTime(veille);
+  it("DEFAUT CONNU n°18 (c) : un chronometre local de la veille n'expire jamais (aucune date stockee) : il est relu tel quel", () => {
+    const il_y_a_deux_jours = new Date(MAINTENANT).getTime() - 2 * 24 * 3600 * 1000;
+    // chronometre reste en marche depuis deux jours
+    localStorage.setItem(CLE_CHRONO, chronosEnStockage({ seance: { acc: 0, depuis: il_y_a_deux_jours, touche: true } }));
+    monter();
+    expect(chrono("seance")).toBe("2880:00");
+    demonter();
+    // chronometre arrete d'une ancienne seance : il ECRASE la duree que le serveur donne pour cette fiche
     localStorage.setItem(CLE_CHRONO, chronosEnStockage({ seance: { acc: 5000, depuis: null, touche: true } }));
-    vi.setSystemTime(new Date(MAINTENANT)); // deux jours plus tard
     monter(fiche("direct", { duree_seance_s: 3600 })); // le serveur dit 60 min
     expect(chrono("seance")).toBe("00:05");
     const d = champsDuree("Durée totale de la séance");
     expect([d.min.value, d.sec.value]).toEqual(["0", "5"]);
-    // A LA CORRECTION (issue #18, si retenue) : le chronometre perime est ignore : expect([d.min.value, d.sec.value]).toEqual(["60", "0"]);
+    // A LA CORRECTION (issue #18, si retenue) : le stockage devra porter une date (elle n'existe pas aujourd'hui : acc / depuis / touche seulement) ;
+    // un chronometre perime sera ignore : premier cas expect(chrono("seance")).toBe("00:00") ; second cas expect([d.min.value, d.sec.value]).toEqual(["60", "0"]).
   });
 
   it("DEFAUT CONNU n°18 (d) : vider() enchaine jusqu'a 50 envois SANS DELAI quand le reseau est coupe", async () => {

@@ -135,7 +135,9 @@ describe("EditeurFiche : erreurs d'enregistrement et nouvel essai", () => {
     expect(localStorage.getItem(CLE_BROUILLON)).not.toBeNull();
   });
 
-  it("reponse non JSON : meme comportement qu'une erreur reseau (voir « DEFAUT CONNU n°15 » pour la critique)", async () => {
+  it("reponse non JSON : meme comportement qu'une erreur reseau", async () => {
+    // A LA CORRECTION (issue #15) : une reponse non JSON aura son propre etat explicite (session expiree) : ce test et son pendant
+    // « DEFAUT CONNU n°15 » (defauts-connus.test.js) passent alors au comportement corrige.
     const f = fetchSimule(reponseNonJson());
     monter();
     saisirEffectif("25");
@@ -158,7 +160,7 @@ describe("EditeurFiche : erreurs d'enregistrement et nouvel essai", () => {
   });
 
   it("apres une erreur, un nouvel essai reussi ramene « Enregistré à … » et efface la copie locale", async () => {
-    const f = fetchSimule(reponseNonJson(), succes(2, "2026-12-16T09:32:00+01:00"));
+    const f = fetchSimule(() => { throw new Error("reseau coupe"); }, succes(2, "2026-12-16T09:32:00+01:00"));
     monter();
     saisirEffectif("25");
     await vi.advanceTimersByTimeAsync(1200);
