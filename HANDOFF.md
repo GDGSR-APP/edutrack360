@@ -4,16 +4,16 @@ Passation entre sessions. Mis a jour par l'agent au DERNIER commit de chaque tac
 
 ## Reprise en 5 lignes
 
-1. `main` est au commit `4531b2a` (PR n° 24 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
+1. `main` est au commit `fa4c409` (PR n° 28 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
 2. Les pages `/`, `/observations` et `/observations/[id]` suivent le theme (clair, sombre, Systeme) ; `/admin/import` et les pages d'erreur restent en clair.
 3. `EditeurFiche.svelte` est aux jetons `--et-*` et ses comportements sont figes par 96 tests de caracterisation en jsdom (`tests/portail/editeur/`), defauts connus compris.
-4. Prochaine tache suggeree : l'issue #15 (lot 3 de l'editeur) ; le defaut n°14 est corrige (branche `fix/editeur-copie-locale`, PR a demander), le reste (n°27) est fige par un test « DEFAUT CONNU ».
+4. Prochaine tache suggeree : l'issue #15 (lot 3 de l'editeur) ; le defaut n°14 est corrige et fusionne (PR n° 28), le reste (n°27) est fige par un test « DEFAUT CONNU ».
 5. Une tache = une issue = une branche = une PR ; lire `AGENTS.md`, ce fichier, puis l'issue ; rien d'autre.
 
 ## Tâche en cours
 
-- Issue : #14 (copie locale ecrasee a l'ouverture par les chronometres locaux).
-- Branche : `fix/editeur-copie-locale`, creee depuis `main` (`201ebe9`) ; PR non creee (demande explicite requise).
+- Issue : #19 (triage de `npm audit`, lecture seule : aucune dependance modifiee).
+- Branche : `chore/triage-npm-audit`, creee depuis `main` (`fa4c409`) ; seul `HANDOFF.md` change ; PR non creee (demande explicite requise).
 - Dernier commit : voir `git log -1` sur la branche (un fichier ne peut pas citer son propre hash).
 - CI : voir l'onglet Actions de la branche (workflows `CI` et `Secret scan`).
 
@@ -32,7 +32,7 @@ Pull requests fusionnees dans `main` :
 
 - n° 26 : tests de caracterisation de l'editeur (issue #13) : `jsdom` 29.1.1, projets Vitest `unitaire` et `editeur`, doublures de `$app/*`, 84 tests (1447 -> 1531 au total).
 
-Branche `fix/editeur-copie-locale` (issue #14, PR non creee ; option B) : a l'ouverture, le report des chronometres est differe tant qu'une copie est proposee, puis fait apres « Reprendre » ou « Abandonner »
+- n° 28 : defaut n°14 (issue #14, option B) : a l'ouverture, le report des chronometres est differe tant qu'une copie est proposee, puis fait apres « Reprendre » ou « Abandonner »
 (le chronometre arrete et touche l'emporte sur la copie). Sans copie, « Non enregistré » n'apparait que si une duree locale differe du serveur. 96 tests. Reste : #27 (geste pendant la banniere, fige par 2 tests « DEFAUT CONNU n°27 ») ; lien avec #18 (c) : chronometres sans date.
 
 ## Reste à faire
@@ -41,12 +41,12 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 1. #27 geste pendant que la banniere de copie est affichee (apres #14) ; arbitrage a faire : nouvelle saisie sauvegardee a part ou bloquee jusqu'au choix.
 2. #15 lot 3 de l'editeur (etats, icones, avis), puis #18 defauts mineurs de l'editeur (le cas c est lie a #14).
 3. #16 lot 4 : `/admin/import` aux jetons, puis ajout a `PAGES_THEMEES` en derniere etape ; #17 pages d'erreur et theme.
-4. Dettes : #19 triage de `npm audit`, #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
+4. Dettes : #19 corrections issues du triage de `npm audit` (apres decision), #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
 
 ## Décisions en attente du directeur de projet
 
 - Regle de protection de `main` sur GitHub (a activer par le directeur de projet ; ne pas la configurer).
-- Fusion de la branche `fix/editeur-copie-locale` (issue #14) : verification a l'oeil, relecture et PR a demander.
+- Issue #19 : triage de `npm audit` fait ; decisions sur les corrections a prendre par le directeur de projet (rien n'est applique).
 - Matrice des roles non signee : la table `VISIBILITE` des modules d'accueil reste PROVISOIRE.
 - Role `admin_fonctionnel_central` : arbitrage en attente sur l'acces aux fiches (ADR 0008).
 - ADR 0010 : chiffres des exigences non fonctionnelles (utilisateurs, pointes, temps de reponse, RPO/RTO) a renseigner.
