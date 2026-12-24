@@ -4,18 +4,18 @@ Passation entre sessions. Mis a jour par l'agent au DERNIER commit de chaque tac
 
 ## Reprise en 5 lignes
 
-1. `main` est au commit `53785c9` (PR n° 33 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
+1. `main` est au commit `61933d0` (PR n° 35 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
 2. Les pages `/`, `/observations` et `/observations/[id]` suivent le theme (clair, sombre, Systeme) ; `/admin/import` et les pages d'erreur restent en clair.
 3. `EditeurFiche.svelte` est aux jetons `--et-*` et ses comportements sont figes par 96 tests de caracterisation en jsdom (`tests/portail/editeur/`), defauts connus compris.
-4. Ordre prevu : #31, puis #15 (lot 3 de l'editeur) ; le defaut n°14 est corrige et fusionne (PR n° 28), le reste (n°27) est fige par un test « DEFAUT CONNU ».
+4. Ordre prevu : #15 (lot 3 de l'editeur), apres la fusion de la branche de l'issue #31 ; le defaut n°14 est corrige et fusionne (PR n° 28), le reste (n°27) est fige par un test « DEFAUT CONNU ».
 5. Une tache = une issue = une branche = une PR ; lire `AGENTS.md`, ce fichier, puis l'issue ; rien d'autre.
 
 ## Tâche en cours
 
-- Issue : #30 (controle d'`unzipper-esm`, lecture seule : aucune dependance modifiee). Conclusion postee dans l'issue : non touche. L'issue reste ouverte : sa fermeture revient au directeur de projet.
-- Branche : `chore/controle-unzipper-esm`, creee depuis `main` (`53785c9`) ; seul `HANDOFF.md` change ; PR non creee (demande explicite requise).
+- Issue : #31 (verrouillage racine : `cross-spawn` 7.1.2, `minimatch` 11.0.22, `package.json` inchange). Controles locaux verts ; arbre de production identique.
+- Branche : `chore/maj-verrouillage-31`, creee depuis `main` (`61933d0`) ; PR non creee (demande explicite requise). L'image « migrations » installe les dependances de developpement depuis ce lock.
 - Dernier commit : voir `git log -1` sur la branche (un fichier ne peut pas citer son propre hash).
-- CI : voir l'onglet Actions de la branche (workflows `CI` et `Secret scan`).
+- CI : verte sur le commit du verrouillage (workflows `CI` et `Secret scan`) ; voir l'onglet Actions pour le dernier commit.
 
 ## Fait
 
@@ -41,7 +41,7 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 1. #27 geste pendant que la banniere de copie est affichee (apres #14) ; arbitrage a faire : nouvelle saisie sauvegardee a part ou bloquee jusqu'au choix.
 2. #15 lot 3 de l'editeur (etats, icones, avis), puis #18 defauts mineurs de l'editeur (le cas c est lie a #14).
 3. #16 lot 4 : `/admin/import` aux jetons, puis ajout a `PAGES_THEMEES` en derniere etape ; #17 pages d'erreur et theme.
-4. Dettes issues du triage de `npm audit` : #30 controle d'`unzipper-esm` (fait : non touche ; fermeture a decider), #31 mises a jour du fichier de verrouillage (normale), #32 `node-pg-migrate` 9.0.1 (basse ; autorisation ecrite et un seul changement de production par jour). Autres dettes : #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
+4. Dettes issues du triage de `npm audit` : #30 controle d'`unzipper-esm` (fait : non touche ; fermeture a decider), #31 verrouillage (fait, en attente de PR), #34 durcir la lecture des archives xlsx, #32 `node-pg-migrate` 9.0.1 (basse ; autorisation ecrite et un seul changement de production par jour). Autres dettes : #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
 
 ## Décisions en attente du directeur de projet
 
