@@ -7,12 +7,12 @@ Passation entre sessions. Mis a jour par l'agent au DERNIER commit de chaque tac
 1. `main` est au commit `fa4c409` (PR n° 28 fusionnee) ; portail SvelteKit / Svelte 5 dans `portail/`, modules metier dans `src/`, tests dans `tests/`.
 2. Les pages `/`, `/observations` et `/observations/[id]` suivent le theme (clair, sombre, Systeme) ; `/admin/import` et les pages d'erreur restent en clair.
 3. `EditeurFiche.svelte` est aux jetons `--et-*` et ses comportements sont figes par 96 tests de caracterisation en jsdom (`tests/portail/editeur/`), defauts connus compris.
-4. Prochaine tache suggeree : l'issue #15 (lot 3 de l'editeur) ; le defaut n°14 est corrige et fusionne (PR n° 28), le reste (n°27) est fige par un test « DEFAUT CONNU ».
+4. Ordre prevu : #30, puis #31, puis #15 (lot 3 de l'editeur) ; le defaut n°14 est corrige et fusionne (PR n° 28), le reste (n°27) est fige par un test « DEFAUT CONNU ».
 5. Une tache = une issue = une branche = une PR ; lire `AGENTS.md`, ce fichier, puis l'issue ; rien d'autre.
 
 ## Tâche en cours
 
-- Issue : #19 (triage de `npm audit`, lecture seule : aucune dependance modifiee).
+- Issue : #19 (triage de `npm audit`, lecture seule : aucune dependance modifiee) ; suites : #30, #31, #32.
 - Branche : `chore/triage-npm-audit`, creee depuis `main` (`fa4c409`) ; seul `HANDOFF.md` change ; PR non creee (demande explicite requise).
 - Dernier commit : voir `git log -1` sur la branche (un fichier ne peut pas citer son propre hash).
 - CI : voir l'onglet Actions de la branche (workflows `CI` et `Secret scan`).
@@ -41,12 +41,12 @@ Issues ouvertes (etiquettes `priorite:*` et `type:*`) ; ordre suggere :
 1. #27 geste pendant que la banniere de copie est affichee (apres #14) ; arbitrage a faire : nouvelle saisie sauvegardee a part ou bloquee jusqu'au choix.
 2. #15 lot 3 de l'editeur (etats, icones, avis), puis #18 defauts mineurs de l'editeur (le cas c est lie a #14).
 3. #16 lot 4 : `/admin/import` aux jetons, puis ajout a `PAGES_THEMEES` en derniere etape ; #17 pages d'erreur et theme.
-4. Dettes : #19 corrections issues du triage de `npm audit` (apres decision), #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
+4. Dettes issues du triage de `npm audit` : #30 controle d'`unzipper-esm` (priorite haute, en premier), #31 mises a jour du fichier de verrouillage (normale), #32 `node-pg-migrate` 9.0.1 (basse ; autorisation ecrite et un seul changement de production par jour). Autres dettes : #20 ADR 0010, #21 CSP, #22 test intermittent, #23 navigateurs Firefox et Safari.
 
 ## Décisions en attente du directeur de projet
 
 - Regle de protection de `main` sur GitHub (a activer par le directeur de projet ; ne pas la configurer).
-- Issue #19 : triage de `npm audit` fait ; decisions sur les corrections a prendre par le directeur de projet (rien n'est applique).
+- Issue #19 : triage fait, decisions prises : #30, #31, #32 crees ; rien a corriger pour `exceljs`, `unzipper` 0.10 et `uuid` (dependances de developpement, risque accepte).
 - Matrice des roles non signee : la table `VISIBILITE` des modules d'accueil reste PROVISOIRE.
 - Role `admin_fonctionnel_central` : arbitrage en attente sur l'acces aux fiches (ADR 0008).
 - ADR 0010 : chiffres des exigences non fonctionnelles (utilisateurs, pointes, temps de reponse, RPO/RTO) a renseigner.
