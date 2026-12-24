@@ -131,7 +131,8 @@
     if (!direct) return () => window.removeEventListener("pagehide", envoiDeDerniereChance);
     try {
       const lu = chronosDepuisJson(localStorage.getItem(cleLocale));
-      if (lu) { chronos = lu; reporter(lu); }
+      // une copie locale proposee n'est pas ecrasee avant le choix de l'evaluateur : le report attend « Reprendre » ou « Abandonner » (issue #14)
+      if (lu) { chronos = lu; if (!copieProposee) reporter(lu); }
     } catch { /* idem */ }
     // un autre onglet de la meme fiche a agi sur les chronometres : on adopte son etat (sinon le dernier qui ecrit ecraserait l'autre)
     const surStockage = (e: StorageEvent) => {
@@ -212,10 +213,12 @@
     brut = {};
     invalides = {};
     copieProposee = null; // la modification qui en resulte la recopie et l'enregistre normalement
+    if (direct) reporter(chronos); // les chronometres arretes et touches l'emportent sur les durees de la copie (issue #14)
   }
   function abandonnerCopie() {
     copieProposee = null;
     effacerCopie();
+    if (direct) reporter(chronos); // report des chronometres differe a l'ouverture (issue #14)
   }
   const dateCopie = (b: BrouillonLocal) => formaterHeureMaroc(b.at);
 

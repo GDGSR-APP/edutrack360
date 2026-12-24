@@ -4,7 +4,8 @@
  * Chaque test decrit le comportement ACTUEL, defaut compris. Quand l'issue liee corrige le defaut, c'est CE test qui passe au comportement
  * corrige : l'assertion a inverser est indiquee en commentaire « A LA CORRECTION ». Un test qui echoue apres une correction signale donc
  * que le defaut vise a bien change ; ne jamais l'affaiblir pour le faire passer, le reecrire en comportement corrige.
- *   - n°14 : copie locale ecrasee des l'ouverture (perte de donnees)
+ *   - n°14 : CORRIGE par l'issue #14 (copie locale ecrasee des l'ouverture) ; les tests ont ete inverses (voir plus bas)
+ *   - n°27 : un geste pendant que la banniere de copie locale est affichee reecrit encore la copie (reste de l'issue #14)
  *   - n°15 : reponse non JSON (session expiree, 502) : nouvel essai sans fin, sans invite a se reconnecter
  *   - n°18 : defauts mineurs (a) message du serveur jamais affiche, (b) « Plus tard » = abandon, (c) chronometres locaux sans expiration,
  *            (d) vider() jusqu'a 50 envois sans delai, (e) quitterQuandMeme jamais remis a faux
@@ -18,28 +19,22 @@ afterEach(nettoyer);
 
 const copie = () => racine().querySelector('[data-testid="copie-locale"]');
 
-describe("DEFAUT CONNU n°14 (issue #14) : copie locale en attente ecrasee des l'ouverture", () => {
+describe("Issue #14 (corrigee) : la copie locale proposee a l'ouverture n'est pas ecrasee avant le choix de l'evaluateur", () => {
   const ancienne = () => brouillonEnStockage({ effectif_present: 30 });
   const chronosLocaux = () => chronosEnStockage({ seance: { acc: 5000, depuis: null, touche: true } });
 
-  it("DEFAUT CONNU n°14 : des chronometres locaux relus a l'ouverture REECRIVENT la copie locale proposee et passent l'etat a « Non enregistré »", () => {
+  // Ces deux tests etaient « DEFAUT CONNU n°14 » (issue #13) ; les assertions marquees « A LA CORRECTION » ont ete inversees par l'issue #14.
+  it("des chronometres locaux relus a l'ouverture NE REECRIVENT PAS la copie locale proposee et ne passent pas l'etat a « Non enregistré »", () => {
     const avant = ancienne();
     localStorage.setItem(CLE_BROUILLON, avant);
     localStorage.setItem(CLE_CHRONO, chronosLocaux());
     monter();
-    expect(copie()).not.toBeNull(); // la copie est bien proposee a l'ecran...
-    // ... mais le stockage a deja ete ecrase, avant tout choix de l'evaluateur
-    expect(localStorage.getItem(CLE_BROUILLON)).not.toBe(avant);
-    const apres = JSON.parse(localStorage.getItem(CLE_BROUILLON));
-    expect(apres.patch.duree_seance_s).toBe(5); // la duree du chronometre
-    expect(apres.patch.effectif_present).toBeNull(); // la saisie d'origine (30) a disparu du stockage
-    // la simple ouverture marque la fiche comme modifiee, sans aucun geste
-    expect(etat()).toBe("Non enregistré");
-    // A LA CORRECTION (issue #14) : remplacer les trois assertions ci-dessus par
-    //   expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant);  et  expect(etat()).toBe("Aucune modification");
+    expect(copie()).not.toBeNull();
+    expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant); // avant : ecrase par la duree du chronometre et effectif_present remis a null
+    expect(etat()).toBe("Aucune modification"); // avant : « Non enregistré » sans aucun geste
   });
 
-  it("DEFAUT CONNU n°14 : recharger sans choisir fait PERDRE la copie : la nouvelle copie proposee n'a plus la saisie d'origine", () => {
+  it("recharger sans choisir NE FAIT PLUS PERDRE la copie : « Reprendre » rend la saisie d'origine", () => {
     localStorage.setItem(CLE_BROUILLON, ancienne());
     localStorage.setItem(CLE_CHRONO, chronosLocaux());
     monter();
@@ -47,8 +42,7 @@ describe("DEFAUT CONNU n°14 (issue #14) : copie locale en attente ecrasee des l
     monter();
     expect(copie()).not.toBeNull();
     cliquer("Reprendre ces modifications");
-    expect(champEffectif().value).toBe(""); // l'effectif « 30 » est perdu
-    // A LA CORRECTION (issue #14) : expect(champEffectif().value).toBe("30");
+    expect(champEffectif().value).toBe("30"); // avant : "" (l'effectif etait perdu)
   });
 
   it("sans chronometres locaux (mode differe), la copie proposee reste intacte en stockage : seul le mode direct est touche", () => {
@@ -164,5 +158,37 @@ describe("DEFAUT CONNU n°18 (issue #18) : defauts mineurs", () => {
     globalThis.__avantNavigation(seconde);
     expect(seconde.cancel).not.toHaveBeenCalled(); // la fiche est « sale » mais la navigation passe
     // A LA CORRECTION (issue #18, si retenue) : expect(seconde.cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DEFAUT CONNU n°27 (issue #27) : un geste pendant que la bannière de copie locale est affichée réécrit la copie avant le choix", () => {
+  const ancienne = () => brouillonEnStockage({ effectif_present: 30 });
+
+  it("DEFAUT CONNU n°27 : une saisie dans un champ remplace la copie proposee (la saisie d'origine, 30, disparait du stockage)", () => {
+    const avant = ancienne();
+    localStorage.setItem(CLE_BROUILLON, avant);
+    monter();
+    expect(copie()).not.toBeNull();
+    saisirEffectif("12");
+    expect(localStorage.getItem(CLE_BROUILLON)).not.toBe(avant);
+    expect(JSON.parse(localStorage.getItem(CLE_BROUILLON)).patch.effectif_present).toBe(12);
+    // A LA CORRECTION (issue #27) : remplacer les deux assertions ci-dessus par  expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant);
+    //   (ou, si l'arbitrage prevoit une sauvegarde a part, verifier que la copie proposee reste intacte ET que la nouvelle saisie est conservee ailleurs).
+  });
+
+  it("DEFAUT CONNU n°27 : un geste sur un chronometre (reprise puis pause) remplace la copie proposee (effectif 30 remis a null)", () => {
+    const avant = ancienne();
+    localStorage.setItem(CLE_BROUILLON, avant);
+    localStorage.setItem(CLE_CHRONO, chronosEnStockage({ seance: { acc: 5000, depuis: null, touche: true } }));
+    monter();
+    expect(copie()).not.toBeNull();
+    expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant); // intacte a l'ouverture (issue #14)
+    cliquer("Reprendre", { contient: false }); // relance la seance
+    cliquer("Mettre en pause"); // l'arret reporte la duree dans la fiche
+    expect(localStorage.getItem(CLE_BROUILLON)).not.toBe(avant);
+    const apres = JSON.parse(localStorage.getItem(CLE_BROUILLON));
+    expect(apres.patch.duree_seance_s).toBe(5);
+    expect(apres.patch.effectif_present).toBeNull();
+    // A LA CORRECTION (issue #27) : remplacer les assertions ci-dessus par  expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant);  (meme arbitrage que ci-dessus)
   });
 });
