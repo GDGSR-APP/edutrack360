@@ -16,7 +16,7 @@ Passation entre sessions. Mis a jour par l'agent au DERNIER commit de chaque tac
 - Branche : `feat/editeur-lot3-etats`, depuis `main` (`b9b8d54`) ; PR non creee (demande explicite requise).
 - Dernier commit : voir `git log -1` sur la branche (un fichier ne peut pas citer son propre hash).
 - CI : voir l'onglet Actions de la branche (workflows `CI` et `Secret scan`).
-- Reste avant fusion : verification A L'OEIL par le directeur de projet (clair et sombre), jugement des textes des deux nouveaux etats (provisoires).
+- Verification a l'oeil (clair et sombre) : conforme ; correctifs ensuite (alignement des icones, texte de l'avis « session expiree ») a revoir a l'oeil avant fusion ; textes des deux nouveaux etats toujours provisoires.
 - Le defaut n°15 est corrige (son test « DEFAUT CONNU » est devenu un test du comportement corrige) ; extension de perimetre actee sur l'issue : `src/observation/autosave.ts`.
 
 ## Fait

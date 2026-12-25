@@ -456,7 +456,7 @@
       {@render icone("deconnexion")}
       <div class="avis-corps">
         <p><b>Votre session a expiré</b> : vos dernières modifications <b>ne sont pas enregistrées</b> sur le serveur. Une copie reste sur cet appareil.</p>
-        <p>Reconnectez-vous dans un nouvel onglet, puis revenez ici et choisissez « Réessayer ».</p>
+        <p>Reconnectez-vous, puis revenez ici et choisissez « Réessayer ».</p>
         <a href={resolve("/")} target="_blank" rel="noopener noreferrer" aria-label="Se reconnecter (s'ouvre dans un nouvel onglet)">Se reconnecter</a>
         <button type="button" class="grand" onclick={reessayer}>Réessayer</button>
       </div>
@@ -505,7 +505,7 @@
         <div class="erreur attention avec-icone" data-etat="rappel" role="alert" data-testid="rappel">
           {@render icone("horloge")}
           <div class="avis-corps">
-            Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
+            <p>Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.</p>
             <button type="button" class="grand" onclick={() => allerAuReleve(rappel)}>Saisir maintenant</button>
             <button type="button" class="lien" onclick={() => (rappelsIgnores[rappel] = true)}>Plus tard</button>
           </div>
@@ -645,8 +645,12 @@
   .avec-icone { display: flex; align-items: flex-start; gap: var(--et-space-md); }
   .avis-corps { flex: 1; min-width: 0; }
   .avis-corps a { display: inline-flex; align-items: center; min-block-size: var(--et-touch-min); margin-inline-end: var(--et-space-lg); }
-  .etat-ligne { display: flex; align-items: center; gap: var(--et-space-sm); }
-  .icone { flex: none; inline-size: var(--et-space-lg); block-size: var(--et-space-lg); }
+  /* Icone = hauteur d'UNE ligne de texte (interligne 1,5 de base.css x 1 rem = 24 px = --et-space-xl) et alignee sur la PREMIERE ligne : elle est donc
+     centree sur elle. Le premier paragraphe d'un avis n'a pas de marge haute, sinon le texte descendrait sous l'icone. */
+  .etat-ligne { display: flex; align-items: flex-start; gap: var(--et-space-sm); }
+  .icone { flex: none; inline-size: var(--et-space-xl); block-size: var(--et-space-xl); }
+  .avis-corps > :first-child { margin-block-start: 0; }
+  .avis-corps > :last-child { margin-block-end: 0; }
   .ok { border: var(--et-border-medium) solid var(--et-success); background: var(--et-success-container); color: var(--et-on-success-container); padding: var(--et-space-sm) var(--et-space-lg); border-radius: var(--et-radius-card); }
   .grand { min-height: var(--et-touch-field); padding: 0 var(--et-space-xl); font-size: var(--et-text-lg); }
   .lien { background: none; border: 0; color: var(--et-primary); text-decoration: underline; cursor: pointer; }
