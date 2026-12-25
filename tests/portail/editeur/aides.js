@@ -105,6 +105,10 @@ export const echec = (cause, message = "message du serveur", status = 409) => en
 export const reponseNonJson = () => ({ text: async () => "<html>connexion</html>" });
 /** Reponse JSON valide mais d'un type que le composant n'attend pas (redirection). */
 export const reponseInattendue = () => ({ text: async () => JSON.stringify({ type: "redirect", status: 303, location: "/connexion" }) });
+/** Session expiree : l'action du serveur fait redirect(303, "/"), que SvelteKit renvoie en JSON { type: "redirect", status, location } (issue #15). */
+export const reponseSessionExpiree = () => ({ text: async () => JSON.stringify({ type: "redirect", status: 303, location: "/" }) });
+/** Erreur serveur rendue par SvelteKit pour une action (JSON { type: "error", status, error }). */
+export const reponseErreurServeur = () => ({ text: async () => JSON.stringify({ type: "error", status: 500, error: { message: "Internal Error" } }) });
 export const fetchSimule = (...reponses) => {
   const f = vi.fn();
   reponses.forEach((r, i) => (i === reponses.length - 1 ? f.mockImplementation(async () => (typeof r === "function" ? r() : r)) : f.mockImplementationOnce(async () => (typeof r === "function" ? r() : r))));

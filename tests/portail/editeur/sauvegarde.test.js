@@ -135,20 +135,27 @@ describe("EditeurFiche : erreurs d'enregistrement et nouvel essai", () => {
     expect(localStorage.getItem(CLE_BROUILLON)).not.toBeNull();
   });
 
-  it("reponse non JSON : meme comportement qu'une erreur reseau", async () => {
-    // A LA CORRECTION (issue #15) : une reponse non JSON aura son propre etat explicite (session expiree) : ce test et son pendant
-    // « DEFAUT CONNU n°15 » (defauts-connus.test.js) passent alors au comportement corrige.
+  it("reponse non JSON (issue #15) : plus le meme comportement qu'une erreur reseau : 3 essais espaces de 5 s, puis etat « serveur indisponible »", async () => {
+    // Ce test etait « reponse non JSON : meme comportement qu'une erreur reseau » (issue #13) ; son commentaire « A LA CORRECTION » prevoyait ce changement.
     const f = fetchSimule(reponseNonJson());
     monter();
     saisirEffectif("25");
     await vi.advanceTimersByTimeAsync(1200);
     flushSync();
-    expect(etat()).toBe("Non enregistré : nouvel essai en cours");
+    expect(etat()).toBe("Non enregistré : nouvel essai en cours"); // la serie d'essais est en cours
     await vi.advanceTimersByTimeAsync(5000);
     expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    flushSync();
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(etat()).toBe("Non enregistré : serveur indisponible"); // puis arret : plus d'essai sans fin
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(localStorage.getItem(CLE_BROUILLON)).not.toBeNull(); // la copie locale reste
   });
 
-  it("reponse JSON d'un type inattendu (redirection) : meme etat d'erreur, nouvel essai toutes les 5 s", async () => {
+  it("reponse JSON d'un type inattendu (redirection AILLEURS que vers « / ») : traitee comme un serveur indisponible, 3 essais puis arret", async () => {
+    // Ce test figeait « meme etat d'erreur, nouvel essai toutes les 5 s » sans fin (issue #13). Une redirection vers « / » est, elle, une session expiree (session-serveur.test.js).
     const f = fetchSimule(reponseInattendue());
     monter();
     saisirEffectif("25");
@@ -157,6 +164,12 @@ describe("EditeurFiche : erreurs d'enregistrement et nouvel essai", () => {
     expect(etat()).toBe("Non enregistré : nouvel essai en cours");
     await vi.advanceTimersByTimeAsync(5000);
     expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    flushSync();
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(etat()).toBe("Non enregistré : serveur indisponible");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it("apres une erreur, un nouvel essai reussi ramene « Enregistré à … » et efface la copie locale", async () => {

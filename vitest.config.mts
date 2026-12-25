@@ -60,6 +60,7 @@ export default defineConfig({
           alias: {
             "$app/forms": chemin("./tests/portail/editeur/doublures/app-forms.js"),
             "$app/navigation": chemin("./tests/portail/editeur/doublures/app-navigation.js"),
+            "$app/paths": chemin("./tests/portail/editeur/doublures/app-paths.js"),
           },
         },
         test: {

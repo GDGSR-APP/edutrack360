@@ -6,18 +6,19 @@
  * que le defaut vise a bien change ; ne jamais l'affaiblir pour le faire passer, le reecrire en comportement corrige.
  *   - n°14 : CORRIGE par l'issue #14 (copie locale ecrasee des l'ouverture) ; les tests ont ete inverses (voir plus bas)
  *   - n°27 : un geste pendant que la banniere de copie locale est affichee reecrit encore la copie (reste de l'issue #14)
- *   - n°15 : reponse non JSON (session expiree, 502) : nouvel essai sans fin, sans invite a se reconnecter
+ *   - n°15 : CORRIGE par l'issue #15 (session expiree et serveur indisponible : etats d'arret explicites) ; le test a ete inverse (voir plus bas)
  *   - n°18 : defauts mineurs (a) message du serveur jamais affiche, (b) « Plus tard » = abandon, (c) chronometres locaux sans expiration,
  *            (d) vider() jusqu'a 50 envois sans delai, (e) quitterQuandMeme jamais remis a faux
  * Donnees fictives.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { installer, nettoyer, monter, demonter, racine, etat, champEffectif, saisirEffectif, fetchSimule, succes, echec, reponseNonJson, fiche, cliquer, champsDuree, chrono, brouillonEnStockage, chronosEnStockage, CLE_BROUILLON, CLE_CHRONO, MAINTENANT, vi, flushSync } from "./aides.js";
+import { installer, nettoyer, monter, demonter, racine, etat, champEffectif, saisirEffectif, fetchSimule, succes, echec, reponseNonJson, reponseSessionExpiree, fiche, cliquer, champsDuree, chrono, brouillonEnStockage, chronosEnStockage, CLE_BROUILLON, CLE_CHRONO, MAINTENANT, vi, flushSync } from "./aides.js";
 
 beforeEach(installer);
 afterEach(nettoyer);
 
 const copie = () => racine().querySelector('[data-testid="copie-locale"]');
+const cliquerExiste = (texte) => [...racine().querySelectorAll("button")].some((b) => b.textContent.trim() === texte);
 
 describe("Issue #14 (corrigee) : la copie locale proposee a l'ouverture n'est pas ecrasee avant le choix de l'evaluateur", () => {
   const ancienne = () => brouillonEnStockage({ effectif_present: 30 });
@@ -55,8 +56,9 @@ describe("Issue #14 (corrigee) : la copie locale proposee a l'ouverture n'est pa
   });
 });
 
-describe("DEFAUT CONNU n°15 (issue #15) : reponse non JSON (session expiree, erreur 502)", () => {
-  it("DEFAUT CONNU n°15 : libelle « nouvel essai en cours », nouvel essai toutes les 5 s SANS FIN, aucune invite a se reconnecter", async () => {
+describe("Issue #15 (corrigee) : reponse non JSON (502) ou session expiree : etat d'arret explicite, plus de nouvel essai sans fin", () => {
+  // Ce test etait « DEFAUT CONNU n°15 » (issue #13) ; les assertions marquees « A LA CORRECTION » ont ete inversees par l'issue #15.
+  it("reponse non JSON : 3 essais espaces de 5 s (et non 41 en 200 s), puis etat « serveur indisponible » avec invite a reessayer", async () => {
     const f = fetchSimule(reponseNonJson());
     monter();
     saisirEffectif("25");
@@ -65,12 +67,23 @@ describe("DEFAUT CONNU n°15 (issue #15) : reponse non JSON (session expiree, er
     expect(f).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(5000 * 40); // 200 s
     flushSync();
-    expect(f).toHaveBeenCalledTimes(41); // un essai toutes les 5 s, sans plafond
-    expect(etat()).toBe("Non enregistré : nouvel essai en cours");
-    expect(racine().textContent).not.toMatch(/reconnect|session|connexion expir/i);
-    expect(racine().querySelector("a[href*='connexion']")).toBeNull();
-    // A LA CORRECTION (issue #15) : un etat explicite « session expiree » (texte + icone + invite a se reconnecter) remplace le libelle
-    // « nouvel essai en cours », et le nombre d'appels cesse de croitre : remplacer ces assertions.
+    expect(f).toHaveBeenCalledTimes(3); // plafonne : avant la correction, un essai toutes les 5 s sans fin (41 appels)
+    expect(etat()).toBe("Non enregistré : serveur indisponible"); // avant : « nouvel essai en cours »
+    expect(racine().querySelector('[data-etat="serveur-indisponible"]')).not.toBeNull();
+    expect(cliquerExiste("Réessayer")).toBe(true);
+  });
+  it("redirection vers l'accueil (session expiree) : arret immediat, invite a se reconnecter", async () => {
+    const f = fetchSimule(reponseSessionExpiree());
+    monter();
+    saisirEffectif("25");
+    await vi.advanceTimersByTimeAsync(1200);
+    flushSync();
+    await vi.advanceTimersByTimeAsync(5000 * 40);
+    flushSync();
+    expect(f).toHaveBeenCalledTimes(1); // avant : 41 appels
+    expect(etat()).toBe("Non enregistré : session expirée");
+    expect(racine().textContent).toMatch(/session/i);
+    expect(racine().querySelector("a[href='/'][target='_blank']")).not.toBeNull(); // avant : aucune invite a se reconnecter
   });
 });
 

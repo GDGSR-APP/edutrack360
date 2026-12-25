@@ -253,6 +253,11 @@ const TEXTE = () => [
   ["avis d'information : lecture seule", dans(".erreur.info", "color"), dans(".erreur.info", "background")],
   ["lien-bouton dans un avis d'attention (copie locale, rappel)", dans(".lien", "color"), dans(".erreur.attention", "background")],
   ["lien-bouton dans un avis d'information", dans(".lien", "color"), dans(".erreur.info", "background")],
+  // lien « Se reconnecter » (balise a : couleur de base.css), au repos et au survol, sur chaque famille d'avis
+  ["lien « Se reconnecter » dans un avis d'erreur", dansBase("a", "color"), dans(".erreur", "background")],
+  ["lien « Se reconnecter » dans un avis d'erreur, au survol", dansBase("a:hover", "color"), dans(".erreur", "background")],
+  ["lien dans un avis d'attention, au survol", dansBase("a:hover", "color"), dans(".erreur.attention", "background")],
+  ["lien dans un avis d'information, au survol", dansBase("a:hover", "color"), dans(".erreur.info", "background")],
   ["avis : fiche complete", dans(".ok", "color"), dans(".ok", "background")],
   ["badge CRITIQUE", dans(".badge", "color"), dans(".badge", "background")],
 ];

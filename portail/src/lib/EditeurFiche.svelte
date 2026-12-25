@@ -2,6 +2,7 @@
   import { untrack, onMount, tick } from "svelte";
   import { enhance, deserialize } from "$app/forms";
   import { beforeNavigate, goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import type { Referentiel, IndicateurRef, Valeur } from "#src/observation/calcul.ts";
   import { verifier } from "#src/observation/calcul.ts";
   import { verifierMesures } from "#src/observation/mesures.ts";
@@ -167,33 +168,50 @@
     clearTimeout(minuteur);
     minuteur = setTimeout(envoyer, ms);
   }
+  /**
+   * Classe la reponse du serveur (issue #15) : succes, echec metier (conflit, fiche validee), SESSION EXPIREE (l'action redirige vers l'accueil :
+   * arret immediat), ou SERVEUR INDISPONIBLE (reponse illisible : page HTML d'un 502, erreur serveur, redirection ailleurs : 3 essais, puis arret).
+   */
+  function traiterReponse(texte: string, instantane: string) {
+    let r: ReturnType<typeof deserialize>;
+    try {
+      r = deserialize(texte);
+    } catch {
+      appliquer({ type: "echec", cause: "serveur", message: "réponse illisible du serveur" });
+      return;
+    }
+    if (r.type === "success" && r.data && typeof r.data === "object" && "enregistre" in r.data) {
+      const e = r.data.enregistre as { revision: number; maj_le: string };
+      revisionPourValidation = e.revision;
+      appliquer({ type: "succes", revision: e.revision, majLe: e.maj_le });
+      // le serveur a confirme EXACTEMENT ce contenu : la copie locale n'a plus lieu d'etre (sinon une saisie plus recente la garde)
+      if (JSON.stringify(construirePatch(etat)) === instantane) effacerCopie();
+    } else if (r.type === "failure") {
+      const d = (r.data ?? {}) as { cause?: string; message?: string };
+      appliquer({ type: "echec", cause: d.cause === "conflit" ? "conflit" : d.cause === "etat" ? "etat" : "autre", message: d.message });
+    } else if (r.type === "redirect" && r.location === "/") {
+      appliquer({ type: "echec", cause: "session", message: "redirection vers l'accueil" }); // seule une redirection vers « / » est une session expiree
+    } else {
+      appliquer({ type: "echec", cause: "serveur", message: "réponse inattendue du serveur" });
+    }
+  }
   async function envoyer() {
     if (!peutEnvoyer(auto)) return;
     const instantane = JSON.stringify(construirePatch(etat));
     const base = auto.revision;
     appliquer({ type: "envoi" });
+    let texte: string | null = null;
     try {
       const fd = new FormData();
       fd.set("id", o.id);
       fd.set("revision", String(base));
       fd.set("patch", instantane);
       const rep = await fetch("?/enregistrer", { method: "POST", body: fd, headers: { "x-sveltekit-action": "true" } });
-      const r = deserialize(await rep.text());
-      if (r.type === "success" && r.data && typeof r.data === "object" && "enregistre" in r.data) {
-        const e = r.data.enregistre as { revision: number; maj_le: string };
-        revisionPourValidation = e.revision;
-        appliquer({ type: "succes", revision: e.revision, majLe: e.maj_le });
-        // le serveur a confirme EXACTEMENT ce contenu : la copie locale n'a plus lieu d'etre (sinon une saisie plus recente la garde)
-        if (JSON.stringify(construirePatch(etat)) === instantane) effacerCopie();
-      } else if (r.type === "failure") {
-        const d = (r.data ?? {}) as { cause?: string; message?: string };
-        appliquer({ type: "echec", cause: d.cause === "conflit" ? "conflit" : d.cause === "etat" ? "etat" : "autre", message: d.message });
-      } else {
-        appliquer({ type: "echec", cause: "autre", message: "réponse inattendue du serveur" });
-      }
+      texte = await rep.text();
     } catch {
-      appliquer({ type: "echec", cause: "autre", message: "serveur injoignable" });
+      appliquer({ type: "echec", cause: "autre", message: "serveur injoignable" }); // coupure reseau : nouvel essai sans plafond
     }
+    if (texte !== null) traiterReponse(texte, instantane);
     if (auto.etat === "erreur") planifier(REESSAI_MS);
     else if (peutEnvoyer(auto)) planifier(0);
   }
@@ -264,7 +282,7 @@
   async function vider(): Promise<boolean> {
     clearTimeout(minuteur);
     for (let i = 0; i < 50; i++) {
-      if (auto.etat === "conflit" || auto.etat === "lecture_seule") return false;
+      if (auto.etat === "conflit" || auto.etat === "lecture_seule" || auto.etat === "session_expiree" || auto.etat === "serveur_indisponible") return false; // arrets : inutile d'insister
       if (!auto.sale && !auto.enCours) return true;
       if (peutEnvoyer(auto)) await envoyer();
       else await new Promise((r) => setTimeout(r, 100));
@@ -284,10 +302,15 @@
     formData.set("revision", String(auto.revision));
   };
 
+  /** « Réessayer » : relance une serie d'essais depuis l'un des deux etats d'arret (issue #15). */
+  function reessayer() {
+    appliquer({ type: "reprise" });
+    if (peutEnvoyer(auto)) planifier(0);
+  }
   const statutAutosave = $derived(libelleAutosave(auto));
   const bloque = $derived(auto.etat === "conflit" || auto.etat === "lecture_seule");
   // une icone par etat de la barre : le sens est porte par l'icone ET par le texte, jamais par la couleur seule (issue #15)
-  const ICONE_BARRE: Record<string, string> = { inactif: "cercle", modifie: "crayon", enregistrement: "synchro", enregistre: "coche", erreur: "alerte", conflit: "conflit", lecture_seule: "cadenas" };
+  const ICONE_BARRE: Record<string, string> = { inactif: "cercle", modifie: "crayon", enregistrement: "synchro", enregistre: "coche", erreur: "alerte", conflit: "conflit", lecture_seule: "cadenas", session_expiree: "deconnexion", serveur_indisponible: "serveur" };
   const iconeBarre = $derived(ICONE_BARRE[auto.etat] ?? "cercle");
 </script>
 
@@ -307,6 +330,8 @@
     {:else if nom === "appareil"}<rect x="6" y="3" width="12" height="18" rx="2" /><path d="M11 18h2" />
     {:else if nom === "question"}<circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5" />
     {:else if nom === "horloge"}<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+    {:else if nom === "deconnexion"}<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
+    {:else if nom === "serveur"}<rect x="4" y="4" width="16" height="6" rx="1" /><rect x="4" y="14" width="16" height="6" rx="1" /><path d="M3 3l18 18" />
     {/if}
   </svg>
 {/snippet}
@@ -401,8 +426,8 @@
     Des qu'un AVIS est affiche (copie locale proposee, conflit, lecture seule, mesures inconnues, rappel de releve), elle porte la classe « avis » :
     plus rien n'est collant sauf la barre d'etat, et l'avis defile normalement, toujours en entier (jamais dans une zone a defilement interne).
   -->
-  <div class="collant" class:avis={Boolean(copieProposee) || auto.etat === "conflit" || (auto.etat === "lecture_seule" && editable) || lignePlan.inconnues.length > 0 || rappel !== null}>
-  <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement"><span class="etat-ligne">{@render icone(iconeBarre)}<span>{statutAutosave}</span></span></div>
+  <div class="collant" class:avis={Boolean(copieProposee) || auto.etat === "conflit" || auto.etat === "session_expiree" || auto.etat === "serveur_indisponible" || (auto.etat === "lecture_seule" && editable) || lignePlan.inconnues.length > 0 || rappel !== null}>
+  <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur" || auto.etat === "session_expiree" || auto.etat === "serveur_indisponible"} role="status" aria-live="polite" data-testid="etat-enregistrement"><span class="etat-ligne">{@render icone(iconeBarre)}<span>{statutAutosave}</span></span></div>
 
   {#if copieProposee}
     <div class="erreur attention avec-icone" data-etat="copie-locale" role="alert" data-testid="copie-locale">
@@ -423,6 +448,26 @@
       <div class="avis-corps">
         <p>Cette fiche a été modifiée ailleurs (un autre onglet ou appareil). Vos dernières modifications <b>ne sont pas enregistrées</b>.</p>
         <p><button type="button" class="grand" onclick={() => location.reload()}>Recharger la fiche</button> pour reprendre depuis la version enregistrée.</p>
+      </div>
+    </div>
+  {:else if auto.etat === "session_expiree"}
+    <!-- TEXTES PROVISOIRES (issue #15) : le choix des mots revient au directeur de projet. Le lien s'ouvre dans un NOUVEL onglet : la fiche et sa copie locale restent ici. -->
+    <div class="erreur avec-icone" data-etat="session-expiree" role="alert">
+      {@render icone("deconnexion")}
+      <div class="avis-corps">
+        <p><b>Votre session a expiré</b> : vos dernières modifications <b>ne sont pas enregistrées</b> sur le serveur. Une copie reste sur cet appareil.</p>
+        <p>Reconnectez-vous dans un nouvel onglet, puis revenez ici et choisissez « Réessayer ».</p>
+        <a href={resolve("/")} target="_blank" rel="noopener noreferrer" aria-label="Se reconnecter (s'ouvre dans un nouvel onglet)">Se reconnecter</a>
+        <button type="button" class="grand" onclick={reessayer}>Réessayer</button>
+      </div>
+    </div>
+  {:else if auto.etat === "serveur_indisponible"}
+    <div class="erreur avec-icone" data-etat="serveur-indisponible" role="alert">
+      {@render icone("serveur")}
+      <div class="avis-corps">
+        <p><b>Le serveur ne répond pas correctement</b> : vos dernières modifications <b>ne sont pas enregistrées</b>. Les essais automatiques sont arrêtés ; une copie reste sur cet appareil.</p>
+        <p>Modifier la fiche relance les essais, ou choisissez « Réessayer ».</p>
+        <button type="button" class="grand" onclick={reessayer}>Réessayer</button>
       </div>
     </div>
   {:else if auto.etat === "lecture_seule" && editable}
@@ -599,6 +644,7 @@
   .erreur.info { background: var(--et-secondary-container); color: var(--et-on-secondary-container); border-color: var(--et-secondary); }
   .avec-icone { display: flex; align-items: flex-start; gap: var(--et-space-md); }
   .avis-corps { flex: 1; min-width: 0; }
+  .avis-corps a { display: inline-flex; align-items: center; min-block-size: var(--et-touch-min); margin-inline-end: var(--et-space-lg); }
   .etat-ligne { display: flex; align-items: center; gap: var(--et-space-sm); }
   .icone { flex: none; inline-size: var(--et-space-lg); block-size: var(--et-space-lg); }
   .ok { border: var(--et-border-medium) solid var(--et-success); background: var(--et-success-container); color: var(--et-on-success-container); padding: var(--et-space-sm) var(--et-space-lg); border-radius: var(--et-radius-card); }
