@@ -26,8 +26,8 @@ describe("EditeurFiche : copie locale proposee a l'ouverture", () => {
     expect(copie().getAttribute("role")).toBe("alert");
     expect(aUnAvis()).toBe(true);
     expect(copie().textContent).toContain("Des modifications de cet appareil n'ont pas été enregistrées");
-    expect(boutons("Reprendre ces modifications")).toHaveLength(1);
-    expect(boutons("Les abandonner")).toHaveLength(1);
+    expect(boutons("Utiliser la copie de cet appareil")).toHaveLength(1);
+    expect(boutons("Garder la version du serveur")).toHaveLength(1);
     // proposee, jamais appliquee en silence
     expect(champEffectif().value).toBe("");
   });
@@ -42,7 +42,7 @@ describe("EditeurFiche : copie locale proposee a l'ouverture", () => {
     const f = fetchSimule(succes());
     localStorage.setItem(CLE_BROUILLON, brouillonEnStockage({ effectif_present: 30 }));
     monter();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(copie()).toBeNull();
     expect(champEffectif().value).toBe("30");
     expect(etat()).toBe("Non enregistré");
@@ -57,7 +57,7 @@ describe("EditeurFiche : copie locale proposee a l'ouverture", () => {
     const f = fetchSimule(succes());
     localStorage.setItem(CLE_BROUILLON, brouillonEnStockage({ effectif_present: 30 }));
     monter();
-    cliquer("Les abandonner");
+    cliquer("Garder la version du serveur");
     expect(copie()).toBeNull();
     expect(aUnAvis()).toBe(false);
     expect(localStorage.getItem(CLE_BROUILLON)).toBeNull();

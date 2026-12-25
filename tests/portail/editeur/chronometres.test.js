@@ -44,12 +44,12 @@ describe("EditeurFiche : chronometres", () => {
     expect(s.actif).toEqual({ acc: 0, depuis: null, touche: false });
   });
 
-  it("pause : le chronometre s'arrete, le bouton devient « Reprendre », la duree est reportee dans la fiche (min / s)", async () => {
+  it("pause : le chronometre s'arrete, le bouton devient « Reprendre la séance », la duree est reportee dans la fiche (min / s)", async () => {
     monter();
     demarrerSeance();
     await avancer(65_000);
     cliquer("Mettre en pause");
-    expect(boutons("Reprendre")).toHaveLength(1);
+    expect(boutons("Reprendre la séance")).toHaveLength(1);
     await avancer(10_000);
     expect(chrono("seance")).toBe("01:05");
     const d = champsDuree("Durée totale de la séance");
@@ -63,7 +63,7 @@ describe("EditeurFiche : chronometres", () => {
     await avancer(5000);
     cliquer("Mettre en pause");
     await avancer(20_000);
-    cliquer("Reprendre");
+    cliquer("Reprendre la séance");
     await avancer(3000);
     expect(chrono("seance")).toBe("00:08");
   });

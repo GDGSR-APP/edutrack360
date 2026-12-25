@@ -132,7 +132,7 @@
     if (!direct) return () => window.removeEventListener("pagehide", envoiDeDerniereChance);
     try {
       const lu = chronosDepuisJson(localStorage.getItem(cleLocale));
-      // une copie locale proposee n'est pas ecrasee avant le choix de l'evaluateur : le report attend « Reprendre » ou « Abandonner » (issue #14)
+      // une copie locale proposee n'est pas ecrasee avant le choix de l'evaluateur : le report attend « Utiliser la copie de cet appareil » ou « Garder la version du serveur » (issues #14 et #15)
       if (lu) { chronos = lu; if (!copieProposee) reporter(lu); }
     } catch { /* idem */ }
     // un autre onglet de la meme fiche a agi sur les chronometres : on adopte son etat (sinon le dernier qui ecrit ecraserait l'autre)
@@ -437,8 +437,8 @@
         {#if serveurPlusRecent(o, copieProposee)}
           <p>La fiche a été modifiée ailleurs depuis cette copie : la reprendre <b>remplacera</b> ces changements.</p>
         {/if}
-        <button type="button" class="grand" onclick={reprendreCopie}>Reprendre ces modifications</button>
-        <button type="button" class="lien" onclick={abandonnerCopie}>Les abandonner</button>
+        <button type="button" class="grand" onclick={reprendreCopie}>Utiliser la copie de cet appareil</button>
+        <button type="button" class="lien" onclick={abandonnerCopie}>Garder la version du serveur</button>
       </div>
     </div>
   {/if}
@@ -490,7 +490,7 @@
     <section class="chronos" data-testid="chronos" aria-label="Chronomètres de la séance">
       <div class="ligne">
         <b>Séance</b> <output data-testid="chrono-seance">{affichage("seance")}</output>
-        <button type="button" class="grand" onclick={gesteSeance}>{enMarche(chronos.seance) ? "Mettre en pause" : chronos.seance.touche ? "Reprendre" : "Démarrer la séance"}</button>
+        <button type="button" class="grand" onclick={gesteSeance}>{enMarche(chronos.seance) ? "Mettre en pause" : chronos.seance.touche ? "Reprendre la séance" : "Démarrer la séance"}</button>
       </div>
       <div class="ligne">
         <b>Temps actif</b> <output data-testid="chrono-actif">{affichage("actif")}</output>

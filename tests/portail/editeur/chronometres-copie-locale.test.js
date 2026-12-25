@@ -49,7 +49,7 @@ describe("ouverture avec copie proposee et chronometre arrete et touche", () => 
     localStorage.setItem(CLE_BROUILLON, copieDiff());
     localStorage.setItem(CLE_CHRONO, chronosArretes());
     monter();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(champEffectif().value).toBe("30");
     expect(dureeSeance()).toEqual(["0", "5"]);
     expect(etat()).toBe("Non enregistré");
@@ -62,11 +62,11 @@ describe("ouverture avec copie proposee et chronometre arrete et touche", () => 
     localStorage.setItem(CLE_BROUILLON, copieDiff());
     localStorage.setItem(CLE_CHRONO, chronosArretes());
     monter();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     demonter();
     monter();
     expect(copie()).not.toBeNull();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(champEffectif().value).toBe("30");
     expect(dureeSeance()).toEqual(["0", "5"]);
     expect(chrono("seance")).toBe("00:05");
@@ -76,7 +76,7 @@ describe("ouverture avec copie proposee et chronometre arrete et touche", () => 
     localStorage.setItem(CLE_BROUILLON, copieDiff());
     localStorage.setItem(CLE_CHRONO, chronosArretes());
     monter();
-    cliquer("Les abandonner");
+    cliquer("Garder la version du serveur");
     expect(copie()).toBeNull();
     expect(champEffectif().value).toBe(""); // la saisie abandonnee volontairement
     expect(dureeSeance()).toEqual(["0", "5"]);
@@ -87,12 +87,12 @@ describe("ouverture avec copie proposee et chronometre arrete et touche", () => 
     localStorage.setItem(CLE_BROUILLON, copieDiff());
     localStorage.setItem(CLE_CHRONO, chronosArretes());
     monter();
-    cliquer("Les abandonner");
+    cliquer("Garder la version du serveur");
     demonter();
     monter();
     expect(localStorage.getItem(CLE_CHRONO)).toBe(chronosArretes());
     expect(copie()).not.toBeNull(); // la copie ecrite apres le report porte la duree
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(dureeSeance()).toEqual(["0", "5"]);
     expect(chrono("seance")).toBe("00:05");
   });
@@ -101,7 +101,7 @@ describe("ouverture avec copie proposee et chronometre arrete et touche", () => 
     localStorage.setItem(CLE_BROUILLON, copieDiff());
     localStorage.setItem(CLE_CHRONO, chronosEnStockage()); // aucun chronometre touche
     monter();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(dureeSeance()).toEqual(["2", "0"]); // 120 s de la copie
   });
 });
@@ -130,7 +130,7 @@ describe("fermeture avec la banniere affichee : rien n'est envoye, rien n'est pe
     expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant);
     demonter();
     monter();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(champEffectif().value).toBe("30");
     expect(dureeSeance()).toEqual(["0", "5"]);
   });

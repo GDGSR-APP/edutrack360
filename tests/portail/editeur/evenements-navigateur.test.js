@@ -244,7 +244,7 @@ describe("EditeurFiche : validation par use:enhance (« Valider la fiche »)", (
     await vi.advanceTimersByTimeAsync(0);
     await attente;
     flushSync();
-    expect(boutons("Reprendre")).toHaveLength(1);
+    expect(boutons("Reprendre la séance")).toHaveLength(1);
     const d = champsDuree("Durée totale de la séance");
     expect([d.min.value, d.sec.value]).toEqual(["0", "6"]);
     expect(JSON.parse(f.mock.calls[0][1].body.get("patch")).duree_seance_s).toBe(6);

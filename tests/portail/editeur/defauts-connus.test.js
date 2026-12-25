@@ -42,7 +42,7 @@ describe("Issue #14 (corrigee) : la copie locale proposee a l'ouverture n'est pa
     demonter(); // rechargement de la page sans avoir choisi
     monter();
     expect(copie()).not.toBeNull();
-    cliquer("Reprendre ces modifications");
+    cliquer("Utiliser la copie de cet appareil");
     expect(champEffectif().value).toBe("30"); // avant : "" (l'effectif etait perdu)
   });
 
@@ -196,7 +196,7 @@ describe("DEFAUT CONNU n°27 (issue #27) : un geste pendant que la bannière de 
     monter();
     expect(copie()).not.toBeNull();
     expect(localStorage.getItem(CLE_BROUILLON)).toBe(avant); // intacte a l'ouverture (issue #14)
-    cliquer("Reprendre", { contient: false }); // relance la seance
+    cliquer("Reprendre la séance", { contient: false }); // relance la seance
     cliquer("Mettre en pause"); // l'arret reporte la duree dans la fiche
     expect(localStorage.getItem(CLE_BROUILLON)).not.toBe(avant);
     const apres = JSON.parse(localStorage.getItem(CLE_BROUILLON));
