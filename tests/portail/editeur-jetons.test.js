@@ -248,6 +248,11 @@ const TEXTE = () => [
   ["indication d'un champ vide (placeholder)", dans('input[type="text"]::placeholder', "color"), dans('input[type="text"]', "background")],
   ["champ invalide", dans("input.invalide", "color"), dans("input.invalide", "background")],
   ["avis : conflit, copie locale, lecture seule, mesures inconnues, rappel", dans(".erreur", "color"), dans(".erreur", "background")],
+  // lot 3 (issue #15) : deux familles d'avis en plus de l'erreur (conflit) ; chacune est lue dans le bloc <style>
+  ["avis d'attention : copie locale, mesures inconnues, rappel", dans(".erreur.attention", "color"), dans(".erreur.attention", "background")],
+  ["avis d'information : lecture seule", dans(".erreur.info", "color"), dans(".erreur.info", "background")],
+  ["lien-bouton dans un avis d'attention (copie locale, rappel)", dans(".lien", "color"), dans(".erreur.attention", "background")],
+  ["lien-bouton dans un avis d'information", dans(".lien", "color"), dans(".erreur.info", "background")],
   ["avis : fiche complete", dans(".ok", "color"), dans(".ok", "background")],
   ["badge CRITIQUE", dans(".badge", "color"), dans(".badge", "background")],
 ];
@@ -271,6 +276,10 @@ const NON_TEXTE = () => [
   ["bouton selectionne : bordure / la page", dans(".sel", "border-color"), PAGE],
   ["bordure d'un avis / la page", dans(".erreur", "border-color"), PAGE],
   ["bordure d'un avis / son fond", dans(".erreur", "border-color"), dans(".erreur", "background")],
+  ["bordure d'un avis d'attention / la page", dans(".erreur.attention", "border-color"), PAGE],
+  ["bordure d'un avis d'attention / son fond", dans(".erreur.attention", "border-color"), dans(".erreur.attention", "background")],
+  ["bordure d'un avis d'information / la page", dans(".erreur.info", "border-color"), PAGE],
+  ["bordure d'un avis d'information / son fond", dans(".erreur.info", "border-color"), dans(".erreur.info", "background")],
   ["bordure « fiche complete » / la page", dans(".ok", "border-color"), PAGE],
   ["bordure « fiche complete » / son fond", dans(".ok", "border-color"), dans(".ok", "background")],
   ["bordure d'un badge / son fond", dans(".badge", "border-color"), dans(".badge", "background")],
@@ -282,17 +291,21 @@ const NON_TEXTE = () => [
   ["anneau de focus / la page", ANNEAU, PAGE],
   ["anneau de focus / les chronometres", ANNEAU, dans(".chronos", "background")],
   ["anneau de focus / un avis", ANNEAU, dans(".erreur", "background")],
+  ["anneau de focus / un avis d'attention", ANNEAU, dans(".erreur.attention", "background")],
+  ["anneau de focus / un avis d'information", ANNEAU, dans(".erreur.info", "background")],
   ["anneau de focus / un champ", ANNEAU, dans('input[type="text"]', "background")],
   ["anneau de focus / un bouton selectionne", ANNEAU, dans(".sel", "background")],
 ];
 
 describe("contrastes de l'editeur : paires LUES dans le bloc <style> (aucune recopiee)", () => {
   it("les paires sont bien lues (temoin contre une lecture vide ou fausse)", () => {
-    expect(TEXTE().length).toBeGreaterThanOrEqual(19);
-    expect(NON_TEXTE().length).toBeGreaterThanOrEqual(29);
+    expect(TEXTE().length).toBeGreaterThanOrEqual(23);
+    expect(NON_TEXTE().length).toBeGreaterThanOrEqual(35);
     expect(TEXTE().find((p) => p[0] === "barre d'etat").slice(1)).toEqual(["on-surface", "surface-container-high"]);
     expect(TEXTE().find((p) => p[0].startsWith("avis : conflit")).slice(1)).toEqual(["on-error-container", "error-container"]);
     expect(ANNEAU).toBe("primary");
+    expect(TEXTE().find((p) => p[0].startsWith("avis d'attention")).slice(1)).toEqual(["on-warning-container", "warning-container"]);
+    expect(TEXTE().find((p) => p[0].startsWith("avis d'information")).slice(1)).toEqual(["on-secondary-container", "secondary-container"]);
   });
   it("toute regle de l'editeur qui pose un jeton de couleur est couverte : chaque jeton d'avant-plan et de fond employe figure dans au moins une paire", () => {
     const employes = new Set(TEXTE().flatMap((p) => [p[1], p[2]]).concat(NON_TEXTE().flatMap((p) => [p[1], p[2]])));

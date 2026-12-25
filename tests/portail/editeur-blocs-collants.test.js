@@ -134,7 +134,8 @@ describe("EditeurFiche : rendu serveur, mode direct", () => {
     expect(chronos).toBeGreaterThan(avis);
     expect(corps).toBeGreaterThan(chronos);
     expect(html).toContain("mesure-fictive-zz : type de mesure inconnu : type-inconnu-zz");
-    expect(html).toMatch(/role="alert"><b\b[^>]*>Mesures que cet écran/);
+    // lot 3 (issue #15) : l'avis porte maintenant une icone decorative (aria-hidden) avant son corps ; l'assertion exige l'icone, puis le texte en tete du corps
+    expect(html).toMatch(/data-etat="mesure-inconnue" role="alert"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><!----> <div class="avis-corps[^"]*"><b\b[^>]*>Mesures que cet écran/);
     // aucune zone a defilement interne posee en ligne autour de l'avis, et les chronometres sont toujours la
     expect(html).not.toMatch(/overflow|max-height/);
     expect(html).toContain('data-testid="chrono-seance"');

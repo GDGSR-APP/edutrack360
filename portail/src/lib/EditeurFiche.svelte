@@ -286,7 +286,30 @@
 
   const statutAutosave = $derived(libelleAutosave(auto));
   const bloque = $derived(auto.etat === "conflit" || auto.etat === "lecture_seule");
+  // une icone par etat de la barre : le sens est porte par l'icone ET par le texte, jamais par la couleur seule (issue #15)
+  const ICONE_BARRE: Record<string, string> = { inactif: "cercle", modifie: "crayon", enregistrement: "synchro", enregistre: "coche", erreur: "alerte", conflit: "conflit", lecture_seule: "cadenas" };
+  const iconeBarre = $derived(ICONE_BARRE[auto.etat] ?? "cercle");
 </script>
+
+<!--
+  Icones en ligne (aucune ressource externe), decoratives : aria-hidden, non focalisables ; le texte voisin porte le sens. Couleur = currentColor
+  (celle du texte de l'avis : meme contraste que le texte). `data-icone` est un repere stable pour les tests.
+-->
+{#snippet icone(nom: string)}
+  <svg class="icone" data-icone={nom} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    {#if nom === "cercle"}<circle cx="12" cy="12" r="8" />
+    {:else if nom === "crayon"}<path d="M4 20l1-4L16 5l3 3L8 19z" /><path d="M14 7l3 3" />
+    {:else if nom === "synchro"}<path d="M20 12a8 8 0 0 1-14 5M4 12a8 8 0 0 1 14-5" /><path d="M18 3v4h-4M6 21v-4h4" />
+    {:else if nom === "coche"}<path d="M5 12l5 5 9-10" />
+    {:else if nom === "alerte"}<path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" />
+    {:else if nom === "conflit"}<path d="M4 8h13l-3-3M20 16H7l3 3" />
+    {:else if nom === "cadenas"}<rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    {:else if nom === "appareil"}<rect x="6" y="3" width="12" height="18" rx="2" /><path d="M11 18h2" />
+    {:else if nom === "question"}<circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5" />
+    {:else if nom === "horloge"}<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+    {/if}
+  </svg>
+{/snippet}
 
 {#snippet entierChamp(cle: string, courant: number | null, appliquerN: (n: number | null) => void, libelle: string, aide?: string)}
   <label class="champ">
@@ -379,30 +402,42 @@
     plus rien n'est collant sauf la barre d'etat, et l'avis defile normalement, toujours en entier (jamais dans une zone a defilement interne).
   -->
   <div class="collant" class:avis={Boolean(copieProposee) || auto.etat === "conflit" || (auto.etat === "lecture_seule" && editable) || lignePlan.inconnues.length > 0 || rappel !== null}>
-  <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement">{statutAutosave}</div>
+  <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement"><span class="etat-ligne">{@render icone(iconeBarre)}<span>{statutAutosave}</span></span></div>
 
   {#if copieProposee}
-    <div class="erreur" data-etat="copie-locale" role="alert" data-testid="copie-locale">
-      <p><b>Des modifications de cet appareil n'ont pas été enregistrées</b> (copie de {dateCopie(copieProposee)}).</p>
-      {#if serveurPlusRecent(o, copieProposee)}
-        <p>La fiche a été modifiée ailleurs depuis cette copie : la reprendre <b>remplacera</b> ces changements.</p>
-      {/if}
-      <button type="button" class="grand" onclick={reprendreCopie}>Reprendre ces modifications</button>
-      <button type="button" class="lien" onclick={abandonnerCopie}>Les abandonner</button>
+    <div class="erreur attention avec-icone" data-etat="copie-locale" role="alert" data-testid="copie-locale">
+      {@render icone("appareil")}
+      <div class="avis-corps">
+        <p><b>Des modifications de cet appareil n'ont pas été enregistrées</b> (copie de {dateCopie(copieProposee)}).</p>
+        {#if serveurPlusRecent(o, copieProposee)}
+          <p>La fiche a été modifiée ailleurs depuis cette copie : la reprendre <b>remplacera</b> ces changements.</p>
+        {/if}
+        <button type="button" class="grand" onclick={reprendreCopie}>Reprendre ces modifications</button>
+        <button type="button" class="lien" onclick={abandonnerCopie}>Les abandonner</button>
+      </div>
     </div>
   {/if}
   {#if auto.etat === "conflit"}
-    <div class="erreur" data-etat="conflit" role="alert">
-      <p>Cette fiche a été modifiée ailleurs (un autre onglet ou appareil). Vos dernières modifications <b>ne sont pas enregistrées</b>.</p>
-      <p><button type="button" class="grand" onclick={() => location.reload()}>Recharger la fiche</button> pour reprendre depuis la version enregistrée.</p>
+    <div class="erreur avec-icone" data-etat="conflit" role="alert">
+      {@render icone("conflit")}
+      <div class="avis-corps">
+        <p>Cette fiche a été modifiée ailleurs (un autre onglet ou appareil). Vos dernières modifications <b>ne sont pas enregistrées</b>.</p>
+        <p><button type="button" class="grand" onclick={() => location.reload()}>Recharger la fiche</button> pour reprendre depuis la version enregistrée.</p>
+      </div>
     </div>
   {:else if auto.etat === "lecture_seule" && editable}
-    <div class="erreur" data-etat="lecture-seule" role="status">Cette fiche vient d'être validée : elle est en lecture seule.</div>
+    <div class="erreur info avec-icone" data-etat="lecture-seule" role="status">
+      {@render icone("cadenas")}
+      <div class="avis-corps">Cette fiche vient d'être validée : elle est en lecture seule.</div>
+    </div>
   {/if}
   {#if lignePlan.inconnues.length}
-    <div class="erreur" data-etat="mesure-inconnue" role="alert">
-      <b>Mesures que cet écran ne sait pas afficher :</b>
-      <ul>{#each lignePlan.inconnues as u (u.code)}<li>{u.code} : {u.raison}</li>{/each}</ul>
+    <div class="erreur attention avec-icone" data-etat="mesure-inconnue" role="alert">
+      {@render icone("question")}
+      <div class="avis-corps">
+        <b>Mesures que cet écran ne sait pas afficher :</b>
+        <ul>{#each lignePlan.inconnues as u (u.code)}<li>{u.code} : {u.raison}</li>{/each}</ul>
+      </div>
     </div>
   {/if}
 
@@ -422,10 +457,13 @@
       </div>
       <p class="note">Temps actif et temps mort ne courent jamais ensemble ; la pause de la séance arrête les deux. Les durées sont reportées dans la fiche à l'arrêt. Les chronomètres restent utilisables même si la fiche est en conflit : la mesure est locale, rien n'est perdu au rechargement.</p>
       {#if rappel !== null}
-        <div class="erreur" data-etat="rappel" role="alert" data-testid="rappel">
-          Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
-          <button type="button" class="grand" onclick={() => allerAuReleve(rappel)}>Saisir maintenant</button>
-          <button type="button" class="lien" onclick={() => (rappelsIgnores[rappel] = true)}>Plus tard</button>
+        <div class="erreur attention avec-icone" data-etat="rappel" role="alert" data-testid="rappel">
+          {@render icone("horloge")}
+          <div class="avis-corps">
+            Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
+            <button type="button" class="grand" onclick={() => allerAuReleve(rappel)}>Saisir maintenant</button>
+            <button type="button" class="lien" onclick={() => (rappelsIgnores[rappel] = true)}>Plus tard</button>
+          </div>
         </div>
       {/if}
       <button type="button" class="lien" data-testid="declencher-releve" onclick={() => allerAuReleve(prochainReleveVide(etat.engages))}>Déclencher un relevé d'engagement</button>
@@ -556,6 +594,13 @@
   .note { color: var(--et-on-surface-variant); }
   .arb { color: var(--et-warning); }
   .erreur { border: var(--et-border-thick) solid var(--et-error); background: var(--et-error-container); color: var(--et-on-error-container); padding: var(--et-space-md) var(--et-space-lg); border-radius: var(--et-radius-card); }
+  /* lot 3 : familles d'avis. Meme gabarit (.erreur), couleurs par jetons existants ; le sens est porte par l'icone ET le texte, jamais par la couleur seule. */
+  .erreur.attention { background: var(--et-warning-container); color: var(--et-on-warning-container); border-color: var(--et-warning); }
+  .erreur.info { background: var(--et-secondary-container); color: var(--et-on-secondary-container); border-color: var(--et-secondary); }
+  .avec-icone { display: flex; align-items: flex-start; gap: var(--et-space-md); }
+  .avis-corps { flex: 1; min-width: 0; }
+  .etat-ligne { display: flex; align-items: center; gap: var(--et-space-sm); }
+  .icone { flex: none; inline-size: var(--et-space-lg); block-size: var(--et-space-lg); }
   .ok { border: var(--et-border-medium) solid var(--et-success); background: var(--et-success-container); color: var(--et-on-success-container); padding: var(--et-space-sm) var(--et-space-lg); border-radius: var(--et-radius-card); }
   .grand { min-height: var(--et-touch-field); padding: 0 var(--et-space-xl); font-size: var(--et-text-lg); }
   .lien { background: none; border: 0; color: var(--et-primary); text-decoration: underline; cursor: pointer; }
