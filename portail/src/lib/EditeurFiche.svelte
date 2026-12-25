@@ -382,7 +382,7 @@
   <div class="etat" class:alerte={auto.etat === "conflit" || auto.etat === "erreur"} role="status" aria-live="polite" data-testid="etat-enregistrement">{statutAutosave}</div>
 
   {#if copieProposee}
-    <div class="erreur" role="alert" data-testid="copie-locale">
+    <div class="erreur" data-etat="copie-locale" role="alert" data-testid="copie-locale">
       <p><b>Des modifications de cet appareil n'ont pas été enregistrées</b> (copie de {dateCopie(copieProposee)}).</p>
       {#if serveurPlusRecent(o, copieProposee)}
         <p>La fiche a été modifiée ailleurs depuis cette copie : la reprendre <b>remplacera</b> ces changements.</p>
@@ -392,15 +392,15 @@
     </div>
   {/if}
   {#if auto.etat === "conflit"}
-    <div class="erreur" role="alert">
+    <div class="erreur" data-etat="conflit" role="alert">
       <p>Cette fiche a été modifiée ailleurs (un autre onglet ou appareil). Vos dernières modifications <b>ne sont pas enregistrées</b>.</p>
       <p><button type="button" class="grand" onclick={() => location.reload()}>Recharger la fiche</button> pour reprendre depuis la version enregistrée.</p>
     </div>
   {:else if auto.etat === "lecture_seule" && editable}
-    <div class="erreur" role="alert">Cette fiche vient d'être validée : elle est en lecture seule.</div>
+    <div class="erreur" data-etat="lecture-seule" role="status">Cette fiche vient d'être validée : elle est en lecture seule.</div>
   {/if}
   {#if lignePlan.inconnues.length}
-    <div class="erreur" role="alert">
+    <div class="erreur" data-etat="mesure-inconnue" role="alert">
       <b>Mesures que cet écran ne sait pas afficher :</b>
       <ul>{#each lignePlan.inconnues as u (u.code)}<li>{u.code} : {u.raison}</li>{/each}</ul>
     </div>
@@ -422,7 +422,7 @@
       </div>
       <p class="note">Temps actif et temps mort ne courent jamais ensemble ; la pause de la séance arrête les deux. Les durées sont reportées dans la fiche à l'arrêt. Les chronomètres restent utilisables même si la fiche est en conflit : la mesure est locale, rien n'est perdu au rechargement.</p>
       {#if rappel !== null}
-        <div class="erreur" role="alert" data-testid="rappel">
+        <div class="erreur" data-etat="rappel" role="alert" data-testid="rappel">
           Relevé d'engagement {rappel + 1} ({["début", "milieu", "fin"][rappel]} de séance) à saisir.
           <button type="button" class="grand" onclick={() => allerAuReleve(rappel)}>Saisir maintenant</button>
           <button type="button" class="lien" onclick={() => (rappelsIgnores[rappel] = true)}>Plus tard</button>
